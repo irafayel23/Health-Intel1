@@ -428,11 +428,43 @@ test('Superadmin startup, ledger Sync and canceled backup survive script separat
     assert.deepEqual(p.errors,[]);
     assert.equal(p.requests.filter(r=>r.url.includes('/api/superadmin/')).length,0);
     await p.s.loadSystemHealth({success:true,data:{total_logs:0,db_size:1,uptime:1}});
-    assert.equal(p.elements['status-db'].innerText,'Connected');
+    assert.equal(p.elements['sys-status-text'].textContent,'API and database responded.');
     p.s.response=()=>({success:true,data:[{user_id:'FIXTURE-BHW',role:'BHW',action:'Patient Encoded',created_at:'2026-09-30',details:'Fixture case'}]});
     await p.s.loadAuditLogs();assert.match(p.elements['audit-table-body'].innerHTML,/FIXTURE-BHW/);
     await p.s.backupDB();assert.equal(p.elements['backup-download-button'].disabled,false);assert.equal(p.downloads.length,0);
     p.s.toggleSuperTheme();assert.equal(p.s.document.documentElement.classList.contains('dark'),true);
+});
+
+test('Superadmin System Health distinguishes failed services from an unreachable check and recovers', async()=>{
+    const p=page('superadmin.html');p.load();
+    p.s.AbortSignal=AbortSignal;
+    let available=false;
+    p.s.fetch=async url=>{
+        if(url.endsWith('/readyz')) {
+            if(available===null) throw Error('No connection');
+            return {ok:available,status:available?200:503,json:async()=>({status:available?'ready':'unavailable',
+                checks:{database:available,forecast_assets:true}})};
+        }
+        return {ok:available===true,json:async()=>({success:true,data:{total_logs:0,db_size:1,uptime:65}})};
+    };
+    await p.s.loadSystemHealth();
+    assert.equal(p.elements['status-api'].textContent,'Responding');
+    assert.equal(p.elements['status-db'].textContent,'Check failed');
+    assert.equal(p.elements['status-forecast'].textContent,'Available');
+    assert.equal(p.elements['health-summary-title'].textContent,'A service needs attention');
+
+    available=null;
+    await p.s.loadSystemHealth();
+    assert.equal(p.elements['status-db'].textContent,'Not verified');
+    assert.match(p.elements['health-checked-at'].textContent,/^Last attempt .* PHT$/);
+    assert.equal(p.elements['stat-uptime'].textContent,'—');
+
+    available=true;
+    await p.s.loadSystemHealth();
+    assert.equal(p.elements['health-summary-title'].textContent,'All service checks passed');
+    assert.equal(p.elements['health-refresh'].disabled,false);
+    assert.equal(p.elements['stat-uptime'].textContent,'1m');
+    assert.match(p.html,/<details class="hi-health-card hi-health-recovery">/);
 });
 
 test('Superadmin account and ledger tooltips follow the pointer and stay inside the viewport', async () => {

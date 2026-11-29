@@ -15,8 +15,6 @@
       @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 
-#sys-status-bar { width:100%; }
-
 /* Keep ledger columns stable across filters/pages, including long unbroken references. */
 .hi-ledger-table { width: 100%; min-width: 900px; table-layout: fixed; }
 .hi-ledger-table th, .hi-ledger-table td { overflow-wrap: anywhere; vertical-align: middle; }
@@ -41,11 +39,123 @@
 #audit-page-buttons button:first-child, #audit-page-buttons button:last-child { width: 64px; }
 #audit-page-buttons button:disabled { opacity: .45; cursor: default; }
 
-/* Fill the remaining workspace without changing the backup card's contents. */
-/* Pass the main workspace height through the intermediate view wrapper. */
-.hi-superadmin-views:has(> #view-db.active) { display: flex; flex-direction: column; }
-#view-db.active { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-#view-db > div { flex: 1; }
+/* Snapshot of application readiness and access to recovery tools. */
+.hi-health-card {
+  --health-surface: #fff;
+  --health-inset: #f8fafc;
+  --health-border: #dbe4ee;
+  --health-text: #0f2340;
+  --health-muted: #475569;
+  --health-accent: #08756c;
+  --health-tint: #e6f4f2;
+  background: var(--health-surface);
+  color: var(--health-text);
+  border: 1px solid var(--health-border);
+  border-radius: 16px;
+  min-width: 0;
+}
+.dark .hi-health-card {
+  --health-surface: #171717;
+  --health-inset: #202124;
+  --health-border: #383f47;
+  --health-text: #f1f5f9;
+  --health-muted: #cbd5e1;
+  --health-accent: #9ae6da;
+  --health-tint: #163633;
+}
+.hi-system-health { max-width: 72rem; margin-inline: auto; }
+.hi-system-health > * + * { margin-top: 16px; }
+.hi-health-hero, .hi-health-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: clamp(16px, 3vw, 26px);
+}
+.hi-health-hero {
+  border-inline-start: 4px solid var(--health-accent);
+  background: linear-gradient(105deg, var(--health-tint), var(--health-surface) 76%);
+}
+.hi-health-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.hi-health-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  border-radius: 10px;
+  color: var(--health-accent);
+  background: var(--health-tint);
+}
+.hi-health-icon svg, .hi-health-button svg, .hi-health-recovery summary > svg { width: 18px; height: 18px; flex: none; }
+.hi-health-card h2, .hi-health-card h3 { margin: 0; font-weight: 700; }
+.hi-health-hero:has(h2[data-state="unknown"]) { background: var(--health-surface); border-inline-start-color: var(--health-border); }
+.hi-health-hero:has(h2[data-state="issue"]) { background: var(--health-surface); border-inline-start-color: #b45309; }
+.hi-health-hero h2 { font-size: clamp(1.125rem, 2vw, 1.4rem); line-height: 1.3; }
+.hi-health-card p, .hi-health-card small, .hi-health-check time { color: var(--health-muted); font-size: .875rem; }
+.hi-health-card p { margin: 4px 0 0; }
+.hi-health-check { display: grid; justify-items: end; gap: 6px; }
+.hi-health-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--health-border);
+  border-radius: 9px;
+  color: var(--health-text);
+  background: var(--health-surface);
+  font-size: .875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.hi-health-button:hover, .hi-health-recovery summary:hover { background: var(--health-inset); }
+.hi-health-button:focus-visible, .hi-health-recovery summary:focus-visible { outline: 2px solid var(--health-accent); outline-offset: 3px; }
+.hi-health-button:disabled { opacity: .65; cursor: wait; }
+.hi-health-primary { background: #08756c; border-color: #08756c; color: #fff; }
+.hi-health-primary:hover { background: #065e57; }
+.hi-health-services header, .hi-health-details { padding: 16px 20px; }
+.hi-health-service {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  border-top: 1px solid var(--health-border);
+  padding: 13px 20px;
+}
+.hi-health-service dt { display: flex; align-items: center; gap: 12px; }
+.hi-health-service small, .hi-health-recovery small { display: block; margin-top: 2px; }
+.hi-health-badge {
+  margin: 0;
+  width: fit-content;
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-size: .8125rem;
+  font-weight: 650;
+  color: var(--health-muted);
+  background: var(--health-inset);
+}
+.hi-health-badge[data-state="ok"] { color: var(--health-accent); background: var(--health-tint); }
+.hi-health-badge[data-state="issue"] { color: #92400e; background: #fef3c7; }
+.dark .hi-health-badge[data-state="issue"] { color: #fde68a; background: #4d3011; }
+.hi-health-details dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.hi-health-details dl > div { padding: 12px 14px; border-radius: 10px; background: var(--health-inset); }
+.hi-health-details dt { font-size: .875rem; color: var(--health-muted); }
+.hi-health-details dd { margin: 4px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hi-health-recovery summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-radius: inherit; cursor: pointer; list-style: none; }
+.hi-health-recovery summary::-webkit-details-marker { display: none; }
+.hi-health-recovery[open] summary > svg { transform: rotate(180deg); }
+.hi-health-recovery-body { padding: 16px 20px 20px; border-top: 1px solid var(--health-border); }
+.hi-health-recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.hi-health-recovery ol { margin: 8px 0 0; padding-inline-start: 20px; list-style: decimal; color: var(--health-muted); font-size: .875rem; }
+.hi-health-recovery li + li { margin-top: 5px; }
+@media (max-width: 520px) {
+  .hi-health-check { justify-items: start; }
+  .hi-health-service, .hi-health-services header, .hi-health-details, .hi-health-recovery summary, .hi-health-recovery-body { padding-inline: 14px; }
+  .hi-health-recovery-actions > button { width: 100%; }
+}
 .hi-superadmin-dialogs .swal2-actions { box-sizing: border-box; justify-content: flex-end; width: 100%; padding: 0 24px; }
 .hi-superadmin-dialogs .swal2-close { position: absolute; right: 12px; top: 12px; border-radius: 8px; }
 .hi-superadmin-dialogs .swal2-title { padding-left: 48px; padding-right: 48px; }

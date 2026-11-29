@@ -22,7 +22,7 @@
           HealthIntelTheme.toggle();
       }
     </script>
-    <link rel="stylesheet" href="assets/css/superadmin/superadmin-page.css?v=20261124-action-colors" />
+    <link rel="stylesheet" href="assets/css/superadmin/superadmin-page.css?v=20261129-system-health" />
     <link rel="stylesheet" href="assets/css/shared/portal-responsive.css?v=20261120-loading">
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
     <link rel="stylesheet" href="assets/css/shared/mobile-portal-layout.css?v=20261119-scroll">
@@ -53,7 +53,7 @@
           <i data-lucide="database" class="w-4 h-4"></i> <span class="sidebar-label">Activity Log</span>
         </button>
         <button class="nav-item" id="nav-db" onclick="switchMainView('view-db', 'nav-db')">
-          <i data-lucide="hard-drive" class="w-4 h-4"></i> <span class="sidebar-label">DB Backup</span>
+          <i data-lucide="activity" class="w-4 h-4" aria-hidden="true"></i> <span class="sidebar-label">System Health</span>
         </button>
       </div>
 
@@ -85,7 +85,7 @@
         <!-- DASHBOARD VIEW -->
         <div id="view-dashboard" class="view-section active space-y-6"><div id="role-overview" data-overview-role="superadmin" class="space-y-6" aria-busy="true">
  <div class="flex flex-wrap items-start justify-between gap-4"><div><h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">System overview</h1><p class="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">Oversee administrator access, accountability and system recovery.</p></div><button type="button" id="overview-refresh" aria-label="Refresh overview" title="Refresh overview" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-100 dark:hover:bg-neutral-800"><i data-lucide="refresh-cw" class="h-5 w-5" aria-hidden="true"></i></button></div>
- <section class="relative overflow-hidden rounded-2xl superadmin-overview-hero p-6 text-white shadow-sm"><div class="flex flex-wrap items-center justify-between gap-5"><div class="min-w-0 flex-1"><p class="text-xs font-medium uppercase tracking-widest text-emerald-100">Super administrator workspace</p><h2 id="overview-welcome" class="mt-2 break-words text-2xl font-bold tracking-tight">Welcome to your workspace</h2><p id="overview-hero-title" class="mt-3 font-semibold text-white">Your system, organized and within reach</p><p class="mt-1 max-w-xl text-sm text-emerald-100">Keep administrator access, system records and encrypted recovery backups within reach.</p></div><button type="button" data-overview-open="backup" class="superadmin-overview-cta shrink-0 rounded-xl bg-white px-4 py-3 text-sm font-semibold shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Open database backup</button></div></section>
+ <section class="relative overflow-hidden rounded-2xl superadmin-overview-hero p-6 text-white shadow-sm"><div class="flex flex-wrap items-center justify-between gap-5"><div class="min-w-0 flex-1"><p class="text-xs font-medium uppercase tracking-widest text-emerald-100">Super administrator workspace</p><h2 id="overview-welcome" class="mt-2 break-words text-2xl font-bold tracking-tight">Welcome to your workspace</h2><p id="overview-hero-title" class="mt-3 font-semibold text-white">Your system, organized and within reach</p><p class="mt-1 max-w-xl text-sm text-emerald-100">Manage staff access and review system activity.</p></div></div></section>
  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"><button type="button" data-overview-open="directory" class="group min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900 p-5 text-left transition-colors hover:border-emerald-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
  <span class="flex items-center justify-between gap-3"><span class="text-sm font-medium font-medium text-slate-700 dark:text-slate-200">System accounts</span><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><i data-lucide="users-round" class="h-5 w-5" aria-hidden="true"></i></span></span>
  <span id="overview-system-accounts" class="mt-3 block text-3xl font-bold tabular-nums tracking-tight text-slate-900 dark:text-white">—</span>
@@ -99,9 +99,18 @@
  <span class="flex items-center justify-between gap-3"><span class="text-sm font-medium font-medium text-slate-700 dark:text-slate-200">Audit entries</span><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><i data-lucide="scroll-text" class="h-5 w-5" aria-hidden="true"></i></span></span>
  <span id="stat-total-logs" class="mt-3 block text-3xl font-bold tabular-nums tracking-tight text-slate-900 dark:text-white">—</span>
  <span class="mt-2 flex items-center justify-between gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">View the activity log<i data-lucide="arrow-up-right" class="h-4 w-4 shrink-0" aria-hidden="true"></i></span></button></div>
- <div class="grid items-start gap-5 xl:grid-cols-2"><section class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900"><header class="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/80 px-5 py-4 dark:border-neutral-800 dark:bg-neutral-800/60"><h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white"><span class="flex items-center gap-3"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"><i data-lucide="shield-check" class="h-5 w-5" aria-hidden="true"></i></span>Awaiting activation</span></h2><button type="button" data-overview-open="activation" class="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-900 transition-colors hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 dark:border-emerald-800 dark:bg-neutral-900 dark:text-emerald-200 dark:hover:bg-emerald-950">View accounts</button></header><div id="overview-pending-list"><p class="p-5 text-sm font-medium text-slate-700 dark:text-slate-200">Loading accounts…</p></div></section>
+ <div class="grid items-start gap-5 xl:grid-cols-2"><section class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900"><header class="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/80 px-5 py-4 dark:border-neutral-800 dark:bg-neutral-800/60"><h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white"><span class="flex items-center gap-3"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"><i data-lucide="shield-check" class="h-5 w-5" aria-hidden="true"></i></span>Awaiting activation <strong id="overview-pending" class="text-sm">—</strong></span></h2><button type="button" data-overview-open="activation" class="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-900 transition-colors hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 dark:border-emerald-800 dark:bg-neutral-900 dark:text-emerald-200 dark:hover:bg-emerald-950">View accounts</button></header><div id="overview-pending-list"><p class="p-5 text-sm font-medium text-slate-700 dark:text-slate-200">Loading accounts…</p></div></section>
  <section class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900"><header class="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/80 px-5 py-4 dark:border-neutral-800 dark:bg-neutral-800/60"><h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white"><span class="flex items-center gap-3"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"><i data-lucide="history" class="h-5 w-5" aria-hidden="true"></i></span>Recent activity</span></h2><button type="button" data-overview-open="audit" class="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-900 transition-colors hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 dark:border-emerald-800 dark:bg-neutral-900 dark:text-emerald-200 dark:hover:bg-emerald-950">View activity log</button></header><div id="overview-recent-list"><p class="p-5 text-sm font-medium text-slate-700 dark:text-slate-200">Loading activity…</p></div></section></div>
- <section class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900 p-6"><div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white"><span class="flex items-center gap-3"><i data-lucide="radio-tower" class="h-5 w-5 text-emerald-800 dark:text-emerald-300" aria-hidden="true"></i>Connection status</span></h2><button type="button" onclick="loadSystemHealth()" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-100 dark:hover:bg-neutral-800">Check connections</button></div><p id="sys-status-text" class="mt-3 rounded-lg bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 dark:bg-neutral-800 dark:text-slate-100" role="status">Checking server and database…</p><div class="hidden" aria-hidden="true"><div id="sys-status-bar" class="h-full bg-slate-300"></div></div><dl class="mt-5 grid gap-3 text-sm md:grid-cols-3"><div class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-neutral-700 dark:bg-neutral-800"><dt class="font-semibold text-slate-700 dark:text-slate-200">MySQL database</dt><dd id="status-db" class="mt-2 font-bold text-slate-900 dark:text-white">Checking…</dd></div><div class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-neutral-700 dark:bg-neutral-800"><dt class="font-semibold text-slate-700 dark:text-slate-200">Node.js API</dt><dd id="status-api" class="mt-2 font-bold text-slate-900 dark:text-white">Checking…</dd></div><div class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-neutral-700 dark:bg-neutral-800"><dt class="font-semibold text-slate-700 dark:text-slate-200">Access controls</dt><dd class="mt-2 font-bold text-slate-900 dark:text-white">Assigned role permissions</dd></div></dl><div class="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-slate-200 pt-4 text-sm font-medium text-slate-700 dark:border-neutral-700 dark:text-slate-200"><span>Awaiting activation: <strong id="overview-pending">—</strong></span><span>Process uptime: <strong id="stat-uptime">—</strong></span><span>Database size: <strong id="stat-db-size">—</strong></span></div></section><section class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900 flex flex-wrap items-center justify-between gap-4 p-5"><div><h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">Recovery and accountability</h2><p class="mt-1 text-sm font-medium text-slate-700 dark:text-slate-200">Keep backups secure and review saved actions in the activity log.</p></div><div class="flex flex-wrap gap-2"><button type="button" data-overview-open="backup" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-950 transition-colors hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-100 dark:hover:bg-neutral-800"><i data-lucide="hard-drive-download" class="h-5 w-5 shrink-0" aria-hidden="true"></i>Database backup</button><button type="button" data-overview-open="audit" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-950 transition-colors hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-100 dark:hover:bg-neutral-800"><i data-lucide="scroll-text" class="h-5 w-5 shrink-0" aria-hidden="true"></i>Activity Log</button><button type="button" onclick="restartServices()" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-950 transition-colors hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-100 dark:hover:bg-neutral-800" aria-label="View manual server restart instructions"><i data-lucide="info" class="h-5 w-5 shrink-0" aria-hidden="true"></i>View instructions</button></div></section>
+        <section class="hi-health-card hi-health-summary">
+          <div class="hi-health-heading">
+            <span class="hi-health-icon"><i data-lucide="activity" aria-hidden="true"></i></span>
+            <div>
+              <h2>System Health</h2>
+              <p id="sys-status-text" role="status">Checking the connection…</p>
+            </div>
+          </div>
+          <button type="button" data-overview-open="backup" class="hi-health-button">Open System Health <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+        </section>
  <p id="overview-load-status" class="text-sm font-medium text-slate-700 dark:text-slate-200" role="status">Loading saved overview data…</p>
  </div></div>
 
@@ -219,57 +228,74 @@
         </div>
 
         <!-- DB BACKUP VIEW -->
-        <div id="view-db" class="view-section space-y-6">
-            <div class="bg-white dark:bg-neutral-900 rounded-3xl p-8 w-full">
-                <h2 class="text-2xl font-bold text-slate-900 dark:text-white mb-2">Database Backup</h2>
-                <p class="text-slate-600 dark:text-neutral-400 text-sm mb-8">Download an encrypted backup containing the database tables and records. Keep a verified copy outside the server so it is available during an outage.</p>
-                
-                <div class="bg-slate-100 dark:bg-neutral-950 rounded-2xl border border-slate-300 dark:border-neutral-800 p-6 hi-stack-small flex items-center justify-between mb-6">
-                    <div class="flex items-center gap-4">
-                        <div class="w-12 h-12 bg-white dark:bg-neutral-900 rounded-xl flex items-center justify-center border border-slate-300 dark:border-neutral-800">
-                            <i data-lucide="database" class="w-6 h-6 text-slate-900 dark:text-white"></i>
-                        </div>
-                        <div>
-                            <h2 class="text-slate-900 dark:text-white font-bold">Encrypted database backup (.zip)</h2>
-                            <p class="text-slate-700 dark:text-neutral-400 text-xs">Contains users, cases, the disease registry and the Activity Log.</p>
-                        </div>
-                    </div>
-                    <button id="backup-download-button" onclick="backupDB()" class="px-6 py-3 bg-slate-200 dark:bg-neutral-800 text-slate-800 dark:text-white hover:bg-slate-300 dark:hover:bg-neutral-700 font-bold rounded-full text-sm transition flex items-center gap-2 disabled:opacity-50 disabled:cursor-wait">
-                        <i data-lucide="download" class="w-4 h-4"></i> Download encrypted backup
-                    </button>
-                </div>
+        <div id="view-db" class="view-section hi-system-health">
+          <section class="hi-health-card hi-health-hero" aria-labelledby="health-summary-title">
+            <div class="hi-health-heading">
+              <span class="hi-health-icon"><i data-lucide="activity" aria-hidden="true"></i></span>
+              <div>
+                <h2 id="health-summary-title" aria-live="polite" data-state="unknown">Service status</h2>
+                <p>Check your connection to Health-Intel and the services it depends on.</p>
+              </div>
             </div>
-            <section class="rounded-3xl border border-slate-200 bg-white p-6 dark:border-neutral-800 dark:bg-neutral-900" aria-labelledby="recovery-guide-title">
-                <div class="flex flex-wrap items-start justify-between gap-4">
-                    <h2 id="recovery-guide-title" class="text-2xl font-bold text-slate-900 dark:text-white">Recover when Health-Intel is offline</h2>
-                    <button id="recovery-guide-download" type="button" onclick="downloadRecoveryGuide()" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-100 dark:hover:bg-neutral-800"><i data-lucide="download" class="h-5 w-5 shrink-0" aria-hidden="true"></i>Save guide for offline use (.txt)</button>
-                </div>
-                <div class="mt-4 flex flex-wrap items-center gap-3">
-                    <button type="button" onclick="openDatabaseBackupActivity()" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-100">View backup activity</button>
-                    <p class="text-sm text-slate-700 dark:text-slate-200">The activity log records portal backup activity. Use your browser’s Downloads list to confirm the encrypted ZIP was saved.</p>
-                </div>
-                <div id="recovery-guide-steps" class="mt-4 grid gap-4 text-sm text-slate-700 dark:text-slate-200">
-                    <div class="rounded-xl border border-slate-200 p-4 dark:border-neutral-700">
-                        <h3 class="font-bold text-slate-900 dark:text-white">Backup availability</h3>
-                        <p class="mt-2">Manual encrypted backups are available. Select Download encrypted backup and find the ZIP in the Downloads list in your browser. Keep a copy in approved storage outside the server. Automatic backups require a private LGU storage destination and are not yet enabled.</p>
-                        <p class="mt-2"><strong>Planned automatic schedule</strong> Every day at 9:00 PM Philippine time (every 24 hours).</p>
-                    </div>
-                    <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-neutral-700 dark:bg-neutral-800">
-                        <h3 class="font-bold text-slate-900 dark:text-white">Before an outage: download and store</h3>
-                        <p class="mt-2">Save this guide on the separate office computer or drive where backups are kept. Open DB Backup and choose Download encrypted backup. Look in your browser’s Downloads list for health_intel_backup_*.zip. Copy the ZIP to approved storage on a separate drive or office PC. Keep the recovery password separately so it is available if the main computer fails.</p>
-                    </div>
-                    <div>
-                        <h3 class="font-bold text-slate-900 dark:text-white">During an outage: open the copies you saved</h3>
-                        <ol class="mt-2 grid gap-3">
-                            <li><strong>1. Open the saved guide.</strong> The Superadmin opens the saved text file and backup folder on another working computer. Both should already be available in separate storage.</li>
-                            <li><strong>2. Check whether the database is working.</strong> If the database is healthy, use server access to troubleshoot the portal. If data was lost or the database cannot be recovered, retrieve the latest verified encrypted ZIP from before the incident.</li>
-                            <li><strong>3. Restore to a separate database.</strong> Open the ZIP with the recovery password using a tool that supports AES-encrypted ZIP files. Use your database access to import health_intel_backup.sql into an empty test database on a working computer or server. If a trusted SHA-256 checksum is available, compare it with the ZIP before importing.</li>
-                            <li><strong>4. Verify before reopening.</strong> Check case and consultation counts, audit history, and BHW and MHO access. Confirm the application files, configuration and saved forecasting files are available as well. Record which backup was used, who restored it and the test results. Make the recovered database available to staff only after verification.</li>
-                        </ol>
-                    </div>
-                    <p><strong>If the latest backup is missing.</strong> Use the most recent verified copy that predates the loss. Entries saved after that copy may need to be re-entered. If the original data and every usable backup are gone, the lost records cannot be restored.</p>
-                </div>
-            </section>
+            <div class="hi-health-check">
+              <button type="button" id="health-refresh" class="hi-health-button hi-health-primary" onclick="loadSystemHealth()">
+                <i data-lucide="refresh-cw" aria-hidden="true"></i><span>Check now</span>
+              </button>
+              <time id="health-checked-at">Waiting for the first check</time>
+            </div>
+          </section>
+
+          <section class="hi-health-card hi-health-services" aria-labelledby="health-services-title">
+            <header><h2 id="health-services-title">Services</h2></header>
+            <dl>
+              <div class="hi-health-service">
+                <dt><span class="hi-health-icon"><i data-lucide="server" aria-hidden="true"></i></span><span><strong>Application API</strong><small>Responds to requests from the portal.</small></span></dt>
+                <dd id="status-api" class="hi-health-badge" data-state="unknown">Not checked</dd>
+              </div>
+              <div class="hi-health-service">
+                <dt><span class="hi-health-icon"><i data-lucide="database" aria-hidden="true"></i></span><span><strong>Database</strong><small>Checks the connection and required tables.</small></span></dt>
+                <dd id="status-db" class="hi-health-badge" data-state="unknown">Not checked</dd>
+              </div>
+              <div class="hi-health-service">
+                <dt><span class="hi-health-icon"><i data-lucide="chart-line" aria-hidden="true"></i></span><span><strong>Forecast files</strong><small>Checks that required forecast files are present on the server.</small></span></dt>
+                <dd id="status-forecast" class="hi-health-badge" data-state="unknown">Not checked</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="hi-health-card hi-health-details" aria-labelledby="health-details-title">
+            <h2 id="health-details-title">System details</h2>
+            <dl>
+              <div><dt>API process uptime</dt><dd id="stat-uptime">—</dd></div>
+              <div><dt>Database size</dt><dd id="stat-db-size">—</dd></div>
+            </dl>
+          </section>
+
+          <details class="hi-health-card hi-health-recovery">
+            <summary>
+              <span class="hi-health-heading">
+                <span class="hi-health-icon"><i data-lucide="shield-check" aria-hidden="true"></i></span>
+                <span><strong>Backup &amp; Recovery</strong><small>Encrypted database export, activity log, and offline guide</small></span>
+              </span>
+              <i data-lucide="chevron-down" aria-hidden="true"></i>
+            </summary>
+            <div class="hi-health-recovery-body">
+              <div class="hi-health-recovery-actions">
+                <button type="button" id="backup-download-button" class="hi-health-button hi-health-primary" onclick="backupDB()"><i data-lucide="download" aria-hidden="true"></i>Download encrypted backup</button>
+                <button type="button" class="hi-health-button" onclick="openDatabaseBackupActivity()">View backup activity</button>
+                <button type="button" class="hi-health-button" onclick="restartServices()" aria-label="View manual server restart instructions">View instructions</button>
+                <button type="button" id="recovery-guide-download" class="hi-health-button" onclick="downloadRecoveryGuide()">Download offline guide</button>
+              </div>
+              <h3 id="recovery-guide-title">Recover when Health-Intel is offline</h3>
+              <div id="recovery-guide-steps">
+                <ol>
+                  <li>Save the encrypted ZIP and this guide in approved storage outside the server. Keep the password separately.</li>
+                  <li>During an outage, ask the designated IT or Azure operator to check the service and locate the latest verified backup.</li>
+                  <li>If recovery is needed, have the operator restore into a separate database first and verify the records and account access before reopening.</li>
+                </ol>
+              </div>
+            </div>
+          </details>
         </div>
 
       </div>
@@ -278,8 +304,8 @@
     <div id="superadmin-row-tooltip" aria-hidden="true"></div>
     <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
     <script src="assets/js/shared/role-overview.js?v=20261124-fast-staff"></script>
-    <script src="assets/js/superadmin/superadmin-shell.js?v=20261124-fast-staff"></script>
-    <script src="assets/js/superadmin/superadmin-health.js?v=20261124-fast-staff"></script>
+    <script src="assets/js/superadmin/superadmin-shell.js?v=20261129-system-health"></script>
+    <script src="assets/js/superadmin/superadmin-health.js?v=20261129-system-health"></script>
     <script src="assets/js/shared/registration-review.js?v=20261115-centered-result"></script>
     <script src="assets/js/shared/staff-access.js?v=20261129-barangay-placeholder"></script>
     <script src="assets/js/superadmin/superadmin-users.js?v=20261125-roster"></script>
