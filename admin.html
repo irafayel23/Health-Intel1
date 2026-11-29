@@ -339,13 +339,14 @@
             <div class="admin-list-card">
               <header class="admin-list-header">
                 <h1 id="admin-analytics-title">Data &amp; Predictions</h1>
-                <p>Manage monthly datasets, train models, and review published forecasts.</p>
+                <p>Manage monthly datasets, train models, review publications, and explore predictive analytics.</p>
               </header>
               <div class="admin-list-body">
                 <div id="aa-tabs" class="sub-tabs admin-list-tabs" role="tablist" aria-label="Data and predictions">
                   <button type="button" id="aa-tab-datasets" class="sub-tab-btn active" role="tab" aria-controls="aa-panel-datasets" aria-selected="true">Datasets</button>
                   <button type="button" id="aa-tab-training" class="sub-tab-btn" role="tab" aria-controls="view-admin-training" aria-selected="false" tabindex="-1">Model Training</button>
                   <button type="button" id="aa-tab-predictions" class="sub-tab-btn" role="tab" aria-controls="aa-panel-predictions" aria-selected="false" tabindex="-1">Published Predictions</button>
+                  <button type="button" id="aa-tab-predictive" class="sub-tab-btn" role="tab" aria-controls="aa-panel-predictive" aria-selected="false" tabindex="-1">Predictive Analytics</button>
                 </div>
                 <div class="admin-analytics aa-workspace">
                   <div id="aa-panel-datasets" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-datasets" tabindex="0">
@@ -377,7 +378,7 @@
                     </section>
                   </div>
                   <div id="aa-panel-predictions" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-predictions" tabindex="0" hidden>
-                    <section class="forecast-board" data-forecast-board="admin" aria-label="Published and preview predictions"></section>
+                    <section class="forecast-board" data-forecast-board="admin" aria-label="Published predictions and saved drafts"></section>
                     <section class="aa-panel" aria-labelledby="aa-published-title" hidden>
                       <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="search"></i></span><div><h3 id="aa-published-title">Prediction lookup</h3><p>Look up the one-month SARIMA estimate and any available COM-Poisson probabilities.</p></div></header>
                       <form id="aa-published-form" class="aa-filter aa-lookup">
@@ -393,6 +394,13 @@
                         <p id="aa-cmp-status" class="aa-status" role="status"></p>
                       </section>
                     </section>
+                  </div>
+                  <div id="aa-panel-predictive" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-predictive" tabindex="0" hidden>
+                    <header>
+                      <h2 class="text-2xl font-bold tracking-tight">Predictive Analytics</h2>
+                      <p class="mt-1 text-sm text-muted-foreground">Explore estimated monthly disease cases and the history behind them.</p>
+                    </header>
+                    <section class="forecast-board" data-forecast-board="admin" data-prediction-source="demo" aria-label="Monthly disease predictions"></section>
                   </div>
                   <div id="view-admin-training" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-training" tabindex="0" hidden>
                     <section id="monthly-updates" class="admin-monthly">
@@ -629,7 +637,7 @@
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261125-details"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261128-predictive-preview"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261128-admin-predictive-tab"></script>
   </body>
 </html>
 

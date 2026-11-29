@@ -10,7 +10,7 @@ const current = { id: '22222222-2222-4222-8222-222222222222', status: 'published
 const earlier = { id: '33333333-3333-4333-8333-333333333333', status: 'published', cutoff: '2026-08' };
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-function workspace(role, response) {
+function workspace(role, response, predictionSource) {
     const calls = [], navigation = [];
     class Element {
         constructor(tag = 'div') {
@@ -29,9 +29,10 @@ function workspace(role, response) {
     }
     const host = new Element();
     host.dataset.forecastBoard = role;
+    if (predictionSource) host.dataset.predictionSource = predictionSource;
     vm.runInNewContext(board, {
         window: { HealthIntelAdminAnalytics: { openTab: tab => navigation.push(tab) } },
-        document: { querySelector: () => host, createElement: tag => new Element(tag) },
+        document: { querySelectorAll: () => [host], createElement: tag => new Element(tag) },
         Option: function(text, value) { return { text, value }; },
         MutationObserver: class { observe() {} }, URLSearchParams, AbortSignal,
         fetch: async rawUrl => {
@@ -76,10 +77,21 @@ test('without saved drafts Admin can open training or the explicitly labelled de
     assert.deepEqual(view.actions().map(action => action.textContent), ['Go to Model Training', 'View predictive preview']);
     view.actions()[0].handlers.click();
     assert.deepEqual(view.navigation, ['training']);
-    await view.actions()[1].handlers.click();
-    assert.equal(view.source().value, 'demo');
-    assert.equal(view.calls.at(-1).searchParams.toString(), 'source=demo');
-    assert.equal(view.calls.length, 2, 'the demonstration does not request publication versions');
+    view.actions()[1].handlers.click();
+    assert.deepEqual(view.navigation, ['training', 'predictive']);
+    assert.equal(view.calls.length, 1, 'the published tab only links to the separate preview');
+});
+
+test('the Admin Predictive Analytics tab requests the study preview directly and can retry', async () => {
+    const view = workspace('admin', () => ({ success: false, error: 'Fixture boundary', status: 503 }), 'demo');
+    await settle();
+    assert.equal(view.calls.length, 1);
+    assert.equal(view.calls[0].pathname, '/api/admin/operational-predictions/overview');
+    assert.equal(view.calls[0].searchParams.toString(), 'source=demo');
+    assert.equal(view.panel().children[0].textContent, 'Couldn’t load the predictive preview');
+    await view.actions()[0].handlers.click();
+    assert.equal(view.calls.length, 2);
+    assert.equal(view.calls[1].searchParams.toString(), 'source=demo');
 });
 
 test('published views retain the active pointer and only list other previously issued versions', async () => {

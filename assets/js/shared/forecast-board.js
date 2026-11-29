@@ -1,9 +1,8 @@
-(() => {
+document.querySelectorAll('[data-forecast-board]').forEach(function mountForecastBoard(host) {
     'use strict';
 
-    const host = document.querySelector('[data-forecast-board]');
-    if (!host) return;
     const role = host.dataset.forecastBoard;
+    const isStudyPreview = role === 'admin' && host.dataset.predictionSource === 'demo';
     const endpoint = '/api/' + role + '/operational-predictions';
     const number = (value, digits = 0) => value == null ? 'Unavailable' : Number(value).toLocaleString('en-PH', { maximumFractionDigits: digits });
     const monthLabel = (period, month = 'short') => new Intl.DateTimeFormat('en-PH', { month, year: 'numeric', timeZone: 'UTC' }).format(new Date(period + '-01T00:00:00Z'));
@@ -83,11 +82,10 @@
     const source = control('Prediction source', [
         ['published', 'Published predictions'],
         ['draft', 'Saved drafts'],
-        ['demo', 'Predictive preview'],
     ], value => selectAdminSource(value));
     const history = control('Version', [], () => load());
     history.wrapper.hidden = true;
-    if (role === 'admin') toolbar.append(source.wrapper, history.wrapper);
+    if (role === 'admin' && !isStudyPreview) toolbar.append(source.wrapper, history.wrapper);
     toolbar.append(meta);
     host.append(toolbar, forecastBody);
 
@@ -914,7 +912,7 @@
             (select?.parentElement.querySelector('.hi-select-trigger') || select)?.focus({ preventScroll: true });
         });
         forecastBody.replaceChildren(workspace);
-        if (role === 'admin') forecastBody.append(compare(data));
+        if (role === 'admin' && !isStudyPreview) forecastBody.append(compare(data));
         const resize = new ResizeObserver(entries => {
             const width = Math.floor(entries[0].contentRect.width);
             if (width === resize.width) return;
@@ -965,13 +963,13 @@
                 hasDrafts ? 'A saved draft is ready for Admin review. Published predictions will appear here after an operational version is approved.' :
                     'Complete reporting, then train and review an operational version in Model Training. Published versions will appear here.',
             primary,
-            ['View predictive preview', () => selectAdminSource('demo', true)]
+            ['View predictive preview', () => window.HealthIntelAdminAnalytics.openTab('predictive')]
         );
     }
 
     async function load() {
         const token = ++sequence;
-        const selection = role === 'admin' ? source.select.value : 'auto';
+        const selection = isStudyPreview ? 'demo' : role === 'admin' ? source.select.value : 'auto';
         let hasDrafts = false;
         meta.classList.remove('forecast-admin-sr-status');
         meta.textContent = 'Loading saved predictions…';
@@ -980,7 +978,7 @@
         host.setAttribute('aria-busy', 'true');
         try {
             const query = new URLSearchParams({ source: selection === 'draft' ? 'published' : selection });
-            if (role === 'admin' && selection !== 'demo') {
+            if (role === 'admin' && !isStudyPreview) {
                 const previous = history.select.value;
                 const { versions, active } = await request('/versions');
                 if (token !== sequence) return;
@@ -1040,7 +1038,9 @@
             render(data);
         } catch (error) {
             if (token !== sequence) return;
-            if (error.code === 'OPERATIONAL_PREDICTIONS_UNPUBLISHED') {
+            if (isStudyPreview) {
+                adminStatusPanel('Couldn’t load the predictive preview', 'Try again to refresh this view.', ['Retry', () => load()], null, true);
+            } else if (error.code === 'OPERATIONAL_PREDICTIONS_UNPUBLISHED') {
                 if (role === 'admin') showUnavailablePublication(selection, hasDrafts);
                 else meta.textContent = 'No operational predictions are published yet.';
             } else if (role === 'admin') {
@@ -1060,8 +1060,18 @@
 
     function onVisible() {
         const next = !!host.getClientRects().length;
-        if (next && !visible) void load();
+        if (next === visible) return;
         visible = next;
+        if (visible) {
+            void load();
+        } else if (role === 'admin') {
+            // Only the active Admin panel should own the shared chart and dialog IDs.
+            sequence++;
+            disposeDrawer();
+            disposeDrawer = () => {};
+            forecastBody.replaceChildren();
+            host.removeAttribute('aria-busy');
+        }
     }
     const panel = host.closest('[role="tabpanel"], .view-section');
     const view = host.closest('.view-section');
@@ -1069,4 +1079,4 @@
     observer.observe(panel, { attributes: true, attributeFilter: ['class', 'hidden'] });
     if (view !== panel) observer.observe(view, { attributes: true, attributeFilter: ['class', 'hidden'] });
     onVisible();
-})();
+});
