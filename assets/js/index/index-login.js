@@ -23,32 +23,35 @@ async function activateStaffAccount(reset = false) {
     </div>`;
     const passwordFields = `${passwordField('password', 'New password')}
         ${passwordField('confirm_password', 'Confirm password')}`;
+    const title = reset ? 'Reset staff password' : 'Activate staff account';
+    const icon = reset ? 'key-round' : 'user-plus';
+    const intro = reset ? 'Use the reset code from HRIS to set a new password.'
+        : 'Use the activation code from HRIS to set your password.';
+    const passwordHint = reset ? 'Use at least 8 characters and choose a different password.'
+        : 'Use at least 8 characters.';
     const result = await Swal.fire({
-        title: reset
-            ? '<span class="staff-reset-title"><span class="staff-reset-title-icon" aria-hidden="true"><i data-lucide="key-round"></i></span><span>Reset staff password</span></span>'
-            : 'Activate staff account',
-        width: reset ? '34rem' : '36rem', heightAuto: false,
-        customClass: { popup: reset ? 'staff-activation-popup staff-reset-popup' : 'staff-activation-popup' },
-        html: reset ? `<p class="staff-activation-intro">Use the reset code from HRIS to set a new password.</p>
-            <fieldset class="staff-reset-group">
+        title: `<span class="staff-access-title"><span class="staff-access-title-icon" aria-hidden="true"><i data-lucide="${icon}"></i></span><span>${title}</span></span>`,
+        width: '34rem', heightAuto: false,
+        customClass: { popup: 'staff-activation-popup staff-access-popup' },
+        html: `<p class="staff-activation-intro">${intro}</p>
+            <fieldset class="staff-access-group">
                 <legend>Account details</legend>
                 <div class="staff-activation-fields">${accountFields}</div>
             </fieldset>
-            <fieldset class="staff-reset-group" aria-describedby="staff-reset-password-help">
-                <legend>Choose a new password</legend>
+            <fieldset class="staff-access-group" aria-describedby="staff-access-password-help">
+                <legend>Choose a password</legend>
                 <div class="staff-activation-fields">${passwordFields}</div>
-                <p class="staff-reset-help" id="staff-reset-password-help">Use at least 8 characters and choose a different password.</p>
-            </fieldset>` : `<p class="staff-activation-intro">Use your System ID and the activation code from HRIS.</p>
-            <div class="staff-activation-fields">${accountFields}${passwordFields}</div>`,
+                <p class="staff-access-help" id="staff-access-password-help">${passwordHint}</p>
+            </fieldset>`,
         showCancelButton: true, confirmButtonText: reset ? 'Save new password' : 'Activate account',
-        reverseButtons: reset, focusConfirm: !reset,
+        reverseButtons: true, focusConfirm: false,
         confirmButtonColor: '#007d82', showLoaderOnConfirm: true,
         allowOutsideClick: () => !Swal.isLoading(),
         didOpen: popup => {
             const id = popup.querySelector('[name="system_id"]');
             const code = popup.querySelector('[name="code"]');
             const status = popup.querySelector('[data-paste-status]');
-            if (reset) id.focus({ preventScroll: true });
+            id.focus({ preventScroll: true });
             function fillActivation(text) {
                 const copiedCode = text.match(/\b[A-F0-9]{32}\b|\b[A-F0-9]{8}(?:[-\s]+[A-F0-9]{8}){3}\b/gi);
                 if (copiedCode?.length !== 1) return false;
