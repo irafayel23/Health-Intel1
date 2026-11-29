@@ -300,6 +300,13 @@
     $('map-year').addEventListener('change',() => {updateMapMonths(); loadMap();});
     const workspace = document.getElementById('view-admin-analytics');
     const tabs = [...$('tabs').querySelectorAll('[role="tab"]')];
+    function loadMetadata() {
+        if (!metadata) status('coverage','Loading historical coverage…');
+        void getData().catch(error => {
+            status('coverage',error.message,true);
+            if (!metadata) status('versions-status','Saved uploads could not be loaded.',true);
+        });
+    }
     function selectAnalyticsTab(next) {
         if (next.getAttribute('aria-selected') === 'true') return;
         for (const tab of tabs) {
@@ -309,7 +316,9 @@
             tab.tabIndex = selected ? 0 : -1;
             document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
         }
-        window.HealthIntelMonthlyUpdates?.setActive(next === $('tab-training') && workspace.classList.contains('active'));
+        const active = workspace.classList.contains('active');
+        window.HealthIntelMonthlyUpdates?.setActive(next === $('tab-training') && active);
+        if (active && next !== $('tab-predictive')) loadMetadata();
     }
     tabs.forEach((tab, index) => {
         tab.addEventListener('click', () => selectAnalyticsTab(tab));
@@ -344,11 +353,7 @@
                 void loadMap();
                 return;
             }
-            if (!metadata) status('coverage','Loading historical coverage…');
-            void getData().catch(error => {
-                status('coverage',error.message,true);
-                if (!metadata) status('versions-status','Saved uploads could not be loaded.',true);
-            });
+            if ($('tab-predictive').getAttribute('aria-selected') !== 'true') loadMetadata();
         }
     };
 })();

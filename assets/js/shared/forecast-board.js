@@ -972,7 +972,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         const selection = isStudyPreview ? 'demo' : role === 'admin' ? source.select.value : 'auto';
         let hasDrafts = false;
         meta.classList.remove('forecast-admin-sr-status');
-        meta.textContent = 'Loading saved predictions…';
+        meta.textContent = 'Loading forecasts…';
         disposeDrawer();
         forecastBody.replaceChildren();
         host.setAttribute('aria-busy', 'true');
