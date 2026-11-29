@@ -75,7 +75,7 @@
                   <label>Employee ID<input class="${field}" name="employee_id" maxlength="50" required></label>
                   <label>Role<select class="${field}" name="role" required><option value="" selected disabled hidden>Choose role</option><option value="bhw">BHW</option><option value="mho">MHO</option><option value="admin">Admin</option></select></label>
                 </div>
-                <label hidden>Assigned barangay<select class="${field}" name="barangay_id" disabled><option value="" selected disabled hidden>Choose barangay</option>${options.map(row => option(row.id,row.name)).join('')}</select></label>
+                <label hidden>Assigned barangay<select class="${field}" name="barangay_id" disabled><option value="" selected disabled hidden>Select a barangay</option>${options.map(row => option(row.id,row.name)).join('')}</select></label>
                 <label>Verified Gmail (optional)<input class="${field}" type="email" name="email" maxlength="255" autocomplete="off"></label>
                 ${checked}`;
             form.elements.role.addEventListener('change', () => {

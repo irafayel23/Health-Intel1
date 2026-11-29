@@ -138,7 +138,7 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         assert.equal((await counts()).to_assess,1);
         const assessment={...patient,patient_mode:'existing',resident_id:record.resident_id,barangay_id:f.own,
             intake_id:saved.id,date_recorded:date,disease:'Synthetic disease',
-            severity:'Mild',visit:{transaction_mode:'Referral',nature_of_visit:'New consultation/case',referral_reason:input.referral_reason,
+            visit:{transaction_mode:'Referral',nature_of_visit:'New consultation/case',referral_reason:input.referral_reason,
                 consultation_time:'10:00',blood_pressure:'120/80',temperature_c:'36.5',height_cm:'160',weight_kg:'55'}};
         const assessed=await request('mho','/mho/walk-in-cases','POST',assessment);
         assert.equal(assessed.status,201,assessed.error);
@@ -153,6 +153,13 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
             visit:{...walkIn.visit,transaction_mode:'Walk-in',next_followup_date:date}
         });
         assert.equal(scheduled.status,201,scheduled.error);
+        for (const saved of [assessed, scheduled]) {
+            const [[stored]] = await f.db.execute(
+                'SELECT h.severity AS case_severity, v.severity AS visit_severity FROM health_cases h JOIN case_visits v ON v.case_id=h.id WHERE h.id=? AND v.id=?',
+                [saved.id, saved.visit_id]
+            );
+            assert.deepEqual(stored, {case_severity:null, visit_severity:null});
+        }
         const clinic=await request('mho','/mho/followups?bucket=today');
         assert.equal(clinic.data[0].case_id,scheduled.id);
         assert.deepEqual((await request('mho','/mho/referrals?view=followups')).data,[]);

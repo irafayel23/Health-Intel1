@@ -5,7 +5,7 @@
     let recentRows=[],viewingArchive=false;
     const returning=()=>returnCase!==null||['New admission','Follow-up visit'].includes(value('walkin-nature'));
     let step=0,patientPicker,activeReferral=null;
-    const stepLabels=['Patient','Consultation','Measurements','Disease & notes'];
+    const stepLabels=['Patient','Consultation','Measurements','Condition & notes'];
     function showStep(index,focus=false){
         step=index;
         const sections=[...field('mho-walkin-form').querySelectorAll(':scope > .walkin-section')];
@@ -31,7 +31,7 @@
             if(step===1){
                 consultationTime();updateAge();
                 if(!value('walkin-date')||value('walkin-date')<'1900-01-01'||value('walkin-date')>todayInManila()||value('walkin-age')==='')fail('walkin-date','Check the consultation date and birthdate; the age must be between 0 and 130.');
-                if(!['Walk-in','Visited','Referral'].includes(value('walkin-transaction')))fail('walkin-transaction','Select the mode of transaction.');
+                if(!['Walk-in','Referral'].includes(value('walkin-transaction')))fail('walkin-transaction','Select the mode of transaction.');
                 if(!['New consultation/case','New admission','Follow-up visit'].includes(value('walkin-nature')))fail('walkin-nature','Select a visit type.');
                 if(returning()&&!matches.some(row=>String(row.id)===value('walkin-existing-case')))fail('walkin-existing-case','Select the original disease case.');
                 if(value('walkin-transaction')==='Referral'&&!value('walkin-referral-reason'))fail('walkin-referral-reason','Enter the referral reason.');
@@ -92,7 +92,7 @@
     function updateSummary() {
         const selected=matches.find(row=>String(row.id)===value('walkin-existing-case'));
         field('walkin-save-summary').textContent=returning()
-            ?selected?value('walkin-nature')?`Saving a ${value('walkin-nature').toLowerCase()} under #REC-${selected.id} · ${HealthIntelEncoding.conditionLabel(selected)}. The original disease case count, status and severity stay unchanged.`
+            ?selected?value('walkin-nature')?`Saving a ${value('walkin-nature').toLowerCase()} under #REC-${selected.id} · ${HealthIntelEncoding.conditionLabel(selected)}. The original disease case count and status stay unchanged.`
                 :`Choose Follow-up Visit for #REC-${selected.id} · ${HealthIntelEncoding.conditionLabel(selected)}. Enter measurements and notes from this visit.`
                 :'Select the original disease case. This consultation will appear in resident history without adding another disease case.'
             :'Saving one new disease case and its consultation details to the selected resident barangay.';
@@ -156,7 +156,7 @@
     }
     function consultation() {
         const mode=value('walkin-transaction'),nature=value('walkin-nature');
-        if(!['Walk-in','Visited','Referral'].includes(mode))fail('walkin-transaction','Select the mode of transaction.');
+        if(!['Walk-in','Referral'].includes(mode))fail('walkin-transaction','Select the mode of transaction.');
         if(!['New consultation/case','New admission','Follow-up visit'].includes(nature))fail('walkin-nature','Select a visit type.');
         const time=consultationTime();
         const original=returning()?matches.find(row=>String(row.id)===value('walkin-existing-case')):null;
@@ -328,7 +328,7 @@
     async function openReturnVisit(detail){
         const current=++openVersion,person=detail?.person,caseId=detail?.caseId;
         if(isSaving||!person||person.is_deceased||!Number.isSafeInteger(caseId)||caseId<1)return;
-        const draftIds=['walkin-first','walkin-last','walkin-suffix','walkin-birthdate','walkin-barangay','walkin-purok','walkin-time-hour','walkin-time-minute','walkin-time-period','walkin-existing-case','walkin-referred-by','walkin-referral-reason','walkin-bp','walkin-temperature','walkin-height','walkin-weight','walkin-disease','walkin-reported','walkin-source','walkin-severity','walkin-remarks'];
+        const draftIds=['walkin-first','walkin-last','walkin-suffix','walkin-birthdate','walkin-barangay','walkin-purok','walkin-time-hour','walkin-time-minute','walkin-time-period','walkin-existing-case','walkin-referred-by','walkin-referral-reason','walkin-bp','walkin-temperature','walkin-height','walkin-weight','walkin-disease','walkin-reported','walkin-source','walkin-remarks'];
         const hasDraft=[...draftIds,'walkin-next-followup','walkin-followup-instructions'].some(id=>value(id))||value('walkin-transaction')!=='Walk-in'||value('walkin-nature')!=='New consultation/case'||value('walkin-date')!==todayInManila();
         if(hasDraft){
             const answer=await Swal.fire({icon:'question',titleText:'Replace unfinished consultation?',text:'The current form has entered details. Replace them with this patient and start a fresh visit?',showCancelButton:true,confirmButtonText:'Start fresh visit',cancelButtonText:'Keep current form',customClass:{popup:'hi-dialog'}});
@@ -349,7 +349,7 @@
         try{
             if(current!==openVersion)return;
             field('walkin-barangay').value=String(person.barangay_id);
-            for(const id of ['walkin-suffix','walkin-barangay','walkin-nature','walkin-transaction','walkin-severity','walkin-time-period','walkin-disease'])field(id)._hiSelect?.refresh();
+            for(const id of ['walkin-suffix','walkin-barangay','walkin-nature','walkin-transaction','walkin-time-period','walkin-disease'])field(id)._hiSelect?.refresh();
             await patientPicker?.useExisting(Number(person.id));if(Number(patientPicker?.selected?.id)!==Number(person.id))return;returnCase=caseId;field('walkin-nature').value='Follow-up visit';field('walkin-nature')._hiSelect?.refresh();
             updateAge();visitFields();scheduleMatches();showStep(1);focusField('walkin-nature');
         }catch(error){optionsFailed(error);}
@@ -374,7 +374,7 @@
         barangay.addEventListener('change',purokSuggestions.close);
         form.addEventListener('reset',purokSuggestions.close);
         HealthIntelEncoding.bindCondition('walkin');HealthIntelEncoding.enhanceSelect(barangay,{searchable:true});
-        for(const id of ['walkin-severity','walkin-transaction','walkin-nature','walkin-time-period','walkin-existing-case','walkin-suffix'])HealthIntelEncoding.enhanceSelect(field(id),{allowEmpty:['walkin-suffix','walkin-time-period'].includes(id),searchable:id==='walkin-existing-case',searchPlaceholder:'Search case ID, disease or date…'});
+        for(const id of ['walkin-transaction','walkin-nature','walkin-time-period','walkin-existing-case','walkin-suffix'])HealthIntelEncoding.enhanceSelect(field(id),{allowEmpty:['walkin-suffix','walkin-time-period'].includes(id),searchable:id==='walkin-existing-case',searchPlaceholder:'Search case ID, disease or date…'});
         field('walkin-transaction').addEventListener('change',visitFields);
         field('walkin-nature').addEventListener('change',()=>{if(value('walkin-nature')==='New consultation/case')returnCase=null;visitFields();scheduleMatches();});
         const identityChanged=()=>{returnCase=null;++openVersion;visitFields();scheduleMatches();};
@@ -402,11 +402,10 @@
                 if(!birthdate)fail('walkin-birthdate','Enter a real birthdate as MM/DD/YYYY.');
                 if(!value('walkin-date')||value('walkin-date')<'1900-01-01'||value('walkin-date')>todayInManila()||value('walkin-age')==='')fail('walkin-date','Check the consultation date and birthdate; the age must be between 0 and 130.');
                 if(!value('walkin-barangay'))fail('walkin-barangay','Select the resident barangay.');
-                if(!value('walkin-severity'))fail('walkin-severity','Select the recorded visit severity.');
                 const details=consultation();
                 payload={...patientPicker?.payload(),first_name:value('walkin-first'),last_name:value('walkin-last'),suffix:value('walkin-suffix'),birthdate,
                     date_recorded:value('walkin-date'),barangay_id:Number(value('walkin-barangay')),purok:value('walkin-purok'),
-                    ...details.condition,visit:details.visit,severity:value('walkin-severity'),remarks:value('walkin-remarks'),status:'Active',
+                    ...details.condition,visit:details.visit,remarks:value('walkin-remarks'),status:'Active',
                     ...(activeReferral?{intake_id:activeReferral.id}:{})};
             }catch(error){showStatus(error.message,'error');if(error.field)fieldError(error.field,error.message);return;}
             isSaving=true;save.disabled=true;showStatus('Saving case / consultation…');
@@ -417,7 +416,7 @@
                 }
                 if(!response.ok||!result.success)throw Error(result.error||'The consultation could not be saved.');
                 activeReferral=null;returnCase=null;++openVersion;form.reset();patientPicker?.reset();field('walkin-nature').querySelector('option[value=""]')?.remove();field('walkin-unlisted').hidden=true;date.value=todayInManila();
-                for(const id of ['walkin-disease','walkin-severity','walkin-barangay','walkin-suffix','walkin-nature','walkin-transaction','walkin-time-period'])field(id).dispatchEvent(new Event('change',{bubbles:true}));
+                for(const id of ['walkin-disease','walkin-barangay','walkin-suffix','walkin-nature','walkin-transaction','walkin-time-period'])field(id).dispatchEvent(new Event('change',{bubbles:true}));
                 updateAge();renderCategories();visitFields();scheduleMatches();
                 showStatus(result.new_case===false?`Consultation saved under #REC-${result.id}. Disease case totals are unchanged.`:`Case #REC-${result.id} and its consultation saved.${result.review_status==='Pending'?' The condition needs MHO review.':' Assigned to the selected barangay.'}`,'success');
                 window.HealthIntelModal.close(field('walkin-record-panel'));

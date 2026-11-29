@@ -105,7 +105,7 @@
         group.setAttribute('role','group');group.setAttribute('aria-label','Blood pressure in mmHg');
         const fields=['systolic','diastolic'].map((name,index)=>{
             const label=document.createElement('label');label.className='!mb-0 !text-sm !font-medium min-w-0';label.textContent=index===0?'Systolic (top)':'Diastolic (bottom)';
-            const control=document.createElement('input');control.id=prefix+'-bp-'+name;control.type='text';control.inputMode='numeric';control.maxLength=3;control.required=true;control.autocomplete='off';control.placeholder=index===0?'e.g. 120':'e.g. 80';control.className='!mt-2 !text-base min-w-0';
+            const control=document.createElement('input');control.id=prefix+'-bp-'+name;control.type='text';control.inputMode='numeric';control.maxLength=3;control.required=true;control.autocomplete='off';if(input.hasAttribute('placeholder'))control.placeholder=index===0?'e.g. 120':'e.g. 80';control.className='!mt-2 !text-base min-w-0';
             label.htmlFor=control.id;label.append(control);group.append(label);return control;
         });
         const originalLabel=document.querySelector(`label[for="${prefix}-bp"]`);if(originalLabel)originalLabel.htmlFor=fields[0].id;

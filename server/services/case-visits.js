@@ -61,14 +61,24 @@ async function migrateCaseVisits(db) {
         referred_by VARCHAR(500) NULL, referral_reason VARCHAR(1000) NULL,
         blood_pressure VARCHAR(7) NULL, temperature_c DECIMAL(5,2) NULL,
         height_cm DECIMAL(6,2) NULL, weight_kg DECIMAL(7,2) NULL,
-        severity ENUM('Mild','Monitored','High Risk') NOT NULL, remarks TEXT NULL,
+        severity ENUM('Mild','Monitored','High Risk') NULL DEFAULT NULL, remarks TEXT NULL,
         encoded_by VARCHAR(50) NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_case_visits_case_date (case_id, consultation_date, id),
         CONSTRAINT fk_case_visits_case FOREIGN KEY (case_id) REFERENCES health_cases(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
     const [visitColumns] = await db.query('SHOW COLUMNS FROM case_visits');
+    await allowUnclassifiedVisitSeverity(db, visitColumns);
     if (!visitColumns.some(c => c.Field === 'next_followup_date')) await db.query('ALTER TABLE case_visits ADD COLUMN next_followup_date DATE NULL');
     if (!visitColumns.some(c => c.Field === 'followup_instructions')) await db.query('ALTER TABLE case_visits ADD COLUMN followup_instructions VARCHAR(2000) NULL');
+}
+
+// Existing installations can make visit severity optional without rewriting historical values.
+async function allowUnclassifiedVisitSeverity(db, columns) {
+    if (!columns) [columns] = await db.query("SHOW COLUMNS FROM case_visits LIKE 'severity'");
+    const severity = columns.find(column => column.Field === 'severity');
+    if (severity?.Null === 'NO') {
+        await db.query("ALTER TABLE case_visits MODIFY COLUMN severity ENUM('Mild','Monitored','High Risk') NULL DEFAULT NULL");
+    }
 }
 
 async function saveVisit(connection, caseId, patient, visit, systemId) {
@@ -111,4 +121,4 @@ async function caseVisits(db, caseId, user) {
     return rows.map(require('./age-groups').visitFields);
 }
 
-module.exports = { validateVisit, migrateCaseVisits, saveVisit, saveExistingVisit, caseVisits };
+module.exports = { validateVisit, migrateCaseVisits, allowUnclassifiedVisitSeverity, saveVisit, saveExistingVisit, caseVisits };

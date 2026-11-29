@@ -9,7 +9,7 @@ const body=source.slice(source.indexOf(marker)+marker.length,source.lastIndexOf(
 async function submit(result,ok=true,{changes={},invalidCondition=false,activeReferral=null}={}){
     const popups=[],statuses=[],payloads=[];
     const input={hidden:false,querySelector:()=>null,dispatchEvent(){}};
-    const values={'walkin-last':'Fixture','walkin-first':'Test','walkin-purok':'Test zone','walkin-date':'2026-10-30','walkin-age':'26','walkin-barangay':'1','walkin-severity':'Mild',...changes};
+    const values={'walkin-last':'Fixture','walkin-first':'Test','walkin-purok':'Test zone','walkin-date':'2026-10-30','walkin-age':'26','walkin-barangay':'1',...changes};
     const context={patientPicker:null,step:3,isSaving:false,save:{disabled:false},optionsReady:true,returnCase:null,openVersion:0,activeReferral,
         clearFieldErrors(){},value:id=>values[id]||'',field:()=>input,
         fail:(_id,message)=>{throw Error(message);},HealthIntelDate:{parseBirthdate:()=> '2000-01-01'},todayInManila:()=> '2026-10-30',
@@ -31,6 +31,7 @@ test('MHO confirms a saved return visit without claiming another disease case',a
 test('MHO attaches the referral ID to the clinical submission and clears it after success',async()=>{
     const result=await submit({success:true,id:123},true,{activeReferral:{id:14}});
     assert.equal(result.payloads[0].intake_id,14);
+    assert.equal(Object.hasOwn(result.payloads[0], 'severity'), false);
     assert.equal(result.activeReferral,null);
 });
 test('MHO never shows success for an HTTP failure or unsuccessful save',async()=>{
@@ -39,8 +40,8 @@ test('MHO never shows success for an HTTP failure or unsuccessful save',async()=
     }
 });
 
-test('MHO final Save does not submit until all required earlier fields, severity and condition are complete',async()=>{
- for(const id of ['walkin-last','walkin-first','walkin-purok','walkin-date','walkin-age','walkin-barangay','walkin-severity']){
+test('MHO final Save does not submit until all required earlier fields and condition are complete',async()=>{
+ for(const id of ['walkin-last','walkin-first','walkin-purok','walkin-date','walkin-age','walkin-barangay']){
   const r=await submit({success:true,id:123},true,{changes:{[id]:''}});assert.equal(r.popups.length,0,id);assert.equal(r.statuses.at(-1)[1],'error',id);
  }
  const r=await submit({success:true,id:123},true,{invalidCondition:true});assert.equal(r.popups.length,0);assert.equal(r.statuses.at(-1)[1],'error');

@@ -19,7 +19,7 @@ function textField(value, label, max, required=true) {
     if ((required && !text) || text.length>max || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text) || (required && /[<>\r\n]/.test(text))) throw new Error(`Enter a valid ${label.toLowerCase()} (maximum ${max} characters).`);
     return text;
 }
-function validatePatient(body) {
+function validatePatient(body, { recordSeverity = true } = {}) {
     const first_name=textField(body.first_name,'First name',100);
     const last_name=textField(body.last_name,'Last name',100);
     const suffix=validateSuffix(body.suffix);
@@ -34,10 +34,10 @@ function validatePatient(body) {
     if (birthdate>date_recorded) throw new Error('Birthdate must be on or before the case date.');
     const age=ageOnDate(birthdate,date_recorded);
     if (age<0 || age>130) throw new Error('Check the birthdate and case date; the recorded age must be between 0 and 130.');
-    if (!['Mild','Monitored','High Risk'].includes(body.severity)) throw new Error('Select the recorded severity: Mild, Monitored or High Risk.');
+    if (recordSeverity && !['Mild','Monitored','High Risk'].includes(body.severity)) throw new Error('Select the recorded severity: Mild, Monitored or High Risk.');
     const status=body.status === undefined ? 'Active' : body.status;
     if (!['Active','Cleared'].includes(status)) throw new Error('Select a valid case status.');
-    return {first_name,last_name,suffix,patient_name:first_name+' '+last_name+(suffix?' '+suffix:''),birthdate,age,purok,disease,remarks,date_recorded,severity:body.severity,status};
+    return {first_name,last_name,suffix,patient_name:first_name+' '+last_name+(suffix?' '+suffix:''),birthdate,age,purok,disease,remarks,date_recorded,severity:recordSeverity ? body.severity : null,status};
 }
 function validateSuffix(value) {
     const suffix=value === undefined ? '' : textField(value,'Suffix',20,false);

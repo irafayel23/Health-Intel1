@@ -84,7 +84,7 @@ function registerCaseRoutes(app, db, corrections) {
     async function savePatientCase(req, res, brgy_id, actorRole) {
         let patient;
         try {
-            patient = validatePatient(req.body);
+            patient = validatePatient(req.body, { recordSeverity: actorRole !== 'MHO' });
             if (req.body.visit === undefined) throw new Error('Complete the consultation details and all four measurements before saving this record.');
         } catch (error) {
             return res.status(400).json({ success: false, error: error.message });

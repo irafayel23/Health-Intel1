@@ -10,6 +10,7 @@ function attempt(step,changes={},badMeasurements=false){
 test('Continue blocks missing patient details, referral reason and measurements at their steps',()=>{
  for(const id of ['walkin-first','walkin-last','walkin-purok','walkin-barangay','walkin-birthdate']){const r=attempt(0,{[id]:''});assert.equal(r.moves.length,0);assert.equal(r.errors[0].id,id);}
  let r=attempt(1,{'walkin-transaction':'Referral'});assert.equal(r.moves.length,0);assert.equal(r.errors[0].id,'walkin-referral-reason');
+ r=attempt(1,{'walkin-transaction':'Visited'});assert.equal(r.moves.length,0);assert.equal(r.errors[0].id,'walkin-transaction');
  r=attempt(2,{},true);assert.equal(r.moves.length,0);assert.equal(r.errors[0].id,'walkin-temperature');
 });
 test('Continue requires complete time and validates AM/PM',()=>{
@@ -20,7 +21,7 @@ test('Continue requires complete time and validates AM/PM',()=>{
 test('MHO entry opens/closes through the existing accessible modal and keeps history on the page',()=>{
  const calls=[],listeners={};const els={};
  const field=id=>els[id]||(els[id]={addEventListener:(name,fn)=>listeners[id+name]=fn});
- const c={field,isSaving:false,step:0,showStep:(...x)=>calls.push(['step',...x]),loadRecent:()=>calls.push(['refresh']),window:{HealthIntelModal:{open:x=>calls.push(['open',x]),close:x=>calls.push(['close',x])}}};
+ const c={field,isSaving:false,step:0,showStep:(...x)=>calls.push(['step',...x]),loadRecent:()=>calls.push(['refresh']),window:{addEventListener:(name,fn)=>listeners[name]=fn,HealthIntelModal:{open:x=>calls.push(['open',x]),close:x=>calls.push(['close',x])}}};
  vm.runInNewContext(source.slice(source.indexOf('    function closeEntry()'),source.indexOf('    async function openReturnVisit'))+';bindViews()',c);
  listeners['walkin-record-tabclick']();assert.equal(calls[0][0],'open');
  listeners['walkin-cancelclick']();assert.equal(calls.at(-1)[0],'close');
