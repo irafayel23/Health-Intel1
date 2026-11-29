@@ -565,7 +565,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 <p class="prediction-section-context">${esc(disease)} · ${target}</p>
                 <div class="models">
                     <section>
-                        <div class="row"><h3>SARIMA</h3>${infoButton('sarima', 'About this SARIMA prediction')}</div>
+                        <div class="row"><h3>Expected cases <small class="prediction-model-label">SARIMA</small></h3>${infoButton('sarima', 'About this SARIMA prediction')}</div>
                         <p class="cardScope">${esc(scope)}</p>
                         <div class="prediction-hero"><strong class="caseNumber">${fmt(value)}</strong>${value == null ? '' : '<span>predicted cases</span>'}</div>
                         <p>Unrounded expected count · ${fixed(value)}</p>
@@ -574,9 +574,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                         <button id="explain" class="prediction-action">How was this calculated?</button>
                     </section>
                     <section>
-                        <div class="row"><h3>COM-Poisson</h3><div class="filters">
+                        <div class="row"><h3>Case-count probabilities <small class="prediction-model-label">COM-Poisson</small></h3><div class="filters">
                             ${infoButton('poisson', 'About COM-Poisson probabilities')}</div></div>
-                        <p class="note">Each percentage is the estimated chance of a case count in one barangay during one month.</p>
+                        <p class="note">COM-Poisson uses the expected case count and the fitted spread of counts to estimate how likely each monthly total is in the selected barangay.</p>
                         <div class="prediction-probability-scope">
                             <div><p class="cardScope">Barangay-level probabilities</p>
                                 <p class="note">${municipal ? 'This barangay filter also updates the action preview.' : esc(barangay)}</p></div>
@@ -682,18 +682,26 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             });
             const breakdown = (sort ? ranking(place,month) : diseases.slice().sort()).map(name => [esc(name), ...forecastCells(name)]);
             const ranked = ranking(place, month);
+            const counts = ranked.map(name => mean(name, place, month));
+            const complete = counts.every(Number.isFinite);
+            const total = complete ? counts.reduce((sum, count) => sum + count, 0) : null;
             return `<article class="prediction-outlook">
                     ${sectionHeading('Predicted cases by disease', ps() + months())}
-                    <p class="prediction-section-context">${monthLabel(periods[month].target,'long')} · ${esc(place)} · All study diseases</p>
+                    <p class="prediction-section-context">${monthLabel(periods[month].target,'long')} · ${esc(place)} · All study diseases <small class="prediction-model-label">SARIMA</small></p>
                     ${upcomingIndex < 0 ? '<p class="note">This version has no supported prediction month for ' + monthLabel(nextMonth,'long') + '. Showing its saved window.</p>' : ''}
                     <div class="prediction-outlook-grid"><div class="prediction-ranking">
                         ${bars(ranked, name => mean(name,place,month), name => 'aria-haspopup="dialog" data-d="'+esc(name)+'" data-p="'+esc(place)+'" data-i="'+month+'"', true)}
                     </div><aside class="prediction-planning">
-                        <h3>First planning review</h3>${volumePlanning(ranked)}
+                        <p class="note">Expected cases across all study diseases</p>
+                        <strong class="prediction-month-value">${fmt(total)}</strong>
+                        <p class="note">${complete ? 'Total rounded after adding the disease estimates.' : 'A complete total requires an estimate for every disease.'}</p>
+                        <hr><h3>First planning review</h3>${volumePlanning(ranked)}
                     </aside></div>
                     <details class="prediction-reading-guide"><summary>How to read predicted cases</summary>
-                        <p class="note">A case counts one recorded disease episode. A person can have several cases, and a case can have several visits. These totals measure workload. Comparing population rates requires approved population figures for the same areas and period.</p>
-                        ${role === 'mho' ? '<p class="note">Clinical urgency is assessed for each patient by the receiving clinician. The MHO records the assessment at the consultation.</p>' : ''}
+                        <p class="note">A forecast of 10 cases means about 10 disease episodes in the selected area during the selected month. One resident can have several episodes. Follow-up visits for the same episode still count as one case.</p>
+                        <p class="note">For barangays with different populations, compare expected cases per 10,000 residents using the expected count divided by the approved population, multiplied by 10,000. This screen shows counts until matching population figures are available.</p>
+                        <p class="note">COM-Poisson percentages describe the chance of a monthly case count in one barangay. They do not measure the percentage of residents who will get sick.</p>
+                        ${role === 'mho' ? '<p class="note">Clinical urgency is assessed for each patient by the receiving clinician. The clinician uses the consultation findings. Forecast volume helps the MHO plan supplies and staffing.</p>' : ''}
                     </details>
                 </article>
                 <section class="prediction-model-control" aria-labelledby="prediction-model-heading">
@@ -701,6 +709,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     <button type="button" id="toggleModels" class="prediction-action prediction-disclosure" aria-controls="prediction-model-results" aria-expanded="${modelsOpen}">${modelsOpen ? 'Hide' : 'Show'} SARIMA and COM-Poisson results</button>
                 </section>
                 <div id="prediction-model-results"${modelsOpen ? '' : ' hidden'}>
+                <article>${sectionHeading('SARIMA case counts by month','<button id="sort" class="prediction-action">Sort by '+(sort?'name':'estimate')+'</button>')}
+                    ${htmlTable(['Disease',...captions],breakdown,{region:'Monthly prediction breakdown'})}
+                </article>
                 <div class="cards">${monthCards}</div>
                 <article>
                     ${sectionHeading('Historical and predicted cases',ds()+select('History',[[12,'12 months'],[24,'24 months'],[60,'All months']],span,'span'))}
@@ -712,9 +723,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     ${htmlTable(['Predicted cases',...captions],[[esc(disease),...forecastCells(disease)]])}
                 </article>
                 <article id="detailsBox"></article>
-                <article>${sectionHeading('Monthly breakdown','<button id="sort" class="prediction-action">Sort by '+(sort?'name':'estimate')+'</button>')}
-                    ${htmlTable(['Disease',...captions],breakdown,{region:'Monthly prediction breakdown'})}
-                </article></div>
+                </div>
                 <article id="actionBox"></article>`;
         }
         function barangayAnalysis() {
@@ -824,7 +833,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             if (estimate.target === data.missing) body.append(element('p', 'Actual report unavailable', 'note'));
             const summary = element('div', undefined, 'prediction-dialog-estimate');
             summary.append(element('strong', fmt(value), 'prediction-month-value'));
-            if (value != null) summary.append(element('span', ' predicted cases'), element('p', 'Unrounded expected count · ' + fixed(value)));
+            if (value != null) summary.append(element('span', ' predicted cases'), element('small', 'SARIMA', 'prediction-model-label'), element('p', 'Unrounded expected count · ' + fixed(value)));
             body.append(summary);
             if (probability) {
                 body.append(element('h3', 'COM-Poisson probabilities'), table(['Measure', 'Saved result'], [

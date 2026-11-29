@@ -55,6 +55,20 @@
 .forecast-panel h2 { font-size: 1.125rem; margin-bottom: .35rem; }
 .forecast-panel h3 { font-size: 1rem; }
 .forecast-board p { margin: 0; }
+.prediction-model-label {
+    display: inline-block;
+    margin-inline-start: .35em;
+    padding: .15em .55em;
+    border: 1px solid var(--line);
+    border-radius: .4rem;
+    color: var(--fb-secondary);
+    background: var(--bg);
+    font-size: .75rem;
+    font-weight: 600;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
 .forecast-info { color: var(--fb-secondary); font-size: .84rem; }
 .forecast-leaders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-top: .75rem; }
 .forecast-leader { background: var(--fb-tint); padding: .7rem .85rem; border-radius: .7rem; border-inline-start: 3px solid var(--fb-accent); }
