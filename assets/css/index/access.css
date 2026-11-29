@@ -251,10 +251,7 @@ body { display:block; overflow-x:clip; min-height:100svh; }
 .staff-activation-popup .swal2-actions { margin:16px auto 0; gap:8px; }
 .staff-activation-popup .swal2-styled { margin:0; min-height:42px; padding:8px 14px; font-size:.875rem; }
 .staff-activation-intro { margin:0; font-size:.875rem; line-height:1.45; }
-.staff-activation-fields { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); align-items:start; gap:12px; margin-top:14px; text-align:left; }
-.staff-activation-id { grid-column:span 2; }
-.staff-activation-token { grid-column:span 4; }
-.staff-activation-secret { grid-column:span 3; }
+.staff-activation-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:12px; margin-top:14px; text-align:left; }
 .staff-activation-fields label { display:grid; gap:5px; margin:0; color:#103b50; font-size:.875rem; font-weight:600; }
 .staff-activation-fields input { box-sizing:border-box; width:100%; min-height:44px; padding:8px 10px; border:1px solid #b9cbd5; border-radius:10px; background:#f8fbfc; color:#102c40; font:inherit; font-size:1rem; }
 .staff-activation-fields input:focus-visible { outline:2px solid #007d82; outline-offset:-3px; }
@@ -269,8 +266,7 @@ body { display:block; overflow-x:clip; min-height:100svh; }
 .staff-activation-fields [data-paste-status]:empty { display:none; }
 
 @media (max-width: 540px) {
-    .staff-activation-fields { gap:8px; }
-    .staff-activation-fields > * { grid-column:1 / -1; }
+    .staff-activation-fields { grid-template-columns:minmax(0,1fr); }
 }
 
 .staff-access-popup.swal2-popup {
@@ -345,6 +341,5 @@ body { display:block; overflow-x:clip; min-height:100svh; }
 .staff-access-popup .swal2-cancel { border: 1px solid #b9cbd5; background: #fff; color: var(--navy); }
 .staff-access-popup .swal2-styled:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 @media (max-width: 480px) {
-    .staff-access-popup .staff-activation-fields > * { grid-column: 1 / -1; }
     .staff-access-popup .swal2-actions:not(.swal2-loading) .swal2-styled { flex: 1 1 auto; }
 }
