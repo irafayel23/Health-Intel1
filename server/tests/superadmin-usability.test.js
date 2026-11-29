@@ -21,7 +21,28 @@ test('all four profiles require confirmation and send only current/new password'
   assert.equal(dialog.reverseButtons,true);assert.equal(dialog.focusConfirm,false);
   assert.match(dialog.html,new RegExp('QA-'+role.toUpperCase()));
   assert.match(dialog.html,new RegExp(({bhw:'Barangay Health Worker',mho:'Municipal Health Officer',admin:'Admin',superadmin:'Superadmin'})[role]));
-  for(const id of Object.keys(valid))assert.match(dialog.html,new RegExp('label for="'+id+'"'));
+  const inputs = Object.fromEntries(Object.keys(valid).map(id => [id, {type:'password', focus(){}}]));
+  p.context.document.getElementById = id => inputs[id];
+  const buttons = Object.keys(inputs).map(id => {
+    assert.match(dialog.html, new RegExp('label for="'+id+'"'));
+    assert.match(dialog.html, new RegExp('type="button" aria-controls="'+id+'" aria-label="Show '));
+    return {
+      id, dataset:{passwordLabel:id.slice('account-'.length).replaceAll('-',' ')},
+      getAttribute(){return id;}, setAttribute(name,value){this[name]=value;},
+      addEventListener(name, handler){this[name]=handler;}
+    };
+  });
+  dialog.didOpen({querySelectorAll: () => buttons});
+  for (const button of buttons) {
+    button.click();
+    assert.equal(inputs[button.id].type, 'text');
+    assert.match(button['aria-label'], /^Hide /);
+    assert.match(button.innerHTML, /eye-off/);
+    for (const other of buttons.filter(item => item !== button)) assert.equal(inputs[other.id].type,'password');
+    button.click();
+    assert.equal(inputs[button.id].type, 'password');
+    assert.match(button['aria-label'], /^Show /);
+  }
   assert.deepEqual(JSON.parse(p.requests[1].options.body),{current_password:valid['account-current-password'],new_password:valid['account-new-password']});
   assert.equal(p.cleared(),false);assert.equal(p.redirect(),undefined);assert.equal(p.dialogs.at(-1).title,'Password updated');
  }
@@ -100,7 +121,7 @@ test('account errors never submit a password if the session cannot be loaded',as
 test('opening profile focuses the current password and loading blocks dismissal',async()=>{
  const p=profile(valid);let focused=false;
  p.context.document.getElementById=id=>({value:valid[id],focus(){focused=true;}});
- await p.context.HealthIntelAccount.open();const dialog=p.dialogs[0];dialog.didOpen();
+ await p.context.HealthIntelAccount.open();const dialog=p.dialogs[0];dialog.didOpen({querySelectorAll: () => []});
  assert.equal(focused,true);assert.equal(dialog.allowEscapeKey(),true);
  p.context.Swal.isLoading=()=>true;assert.equal(dialog.allowEscapeKey(),false);assert.equal(dialog.allowOutsideClick(),false);
 });

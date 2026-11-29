@@ -8,7 +8,13 @@
             const user = result.user;
             const escape = HealthIntelText.escape;
             const roles = {bhw:'Barangay Health Worker',mho:'Municipal Health Officer',admin:'Admin',superadmin:'Superadmin'};
-            const field = (id, label, autocomplete) => `<div class="hi-account-field"><label for="${id}">${label}</label><input id="${id}" type="password" autocomplete="${autocomplete}" aria-describedby="account-password-help" required></div>`;
+            const field = (id, label, autocomplete) => `<div class="hi-account-field">
+                <label for="${id}">${label}</label>
+                <div class="hi-account-password-wrap">
+                    <input id="${id}" type="password" autocomplete="${autocomplete}" aria-describedby="account-password-help" required>
+                    <button class="hi-account-password-toggle" type="button" aria-controls="${id}" aria-label="Show ${label.toLowerCase()}" data-password-label="${label.toLowerCase()}"><i data-lucide="eye" aria-hidden="true"></i></button>
+                </div>
+            </div>`;
             const answer = await Swal.fire({
                 titleText: 'Profile & security',
                 customClass: {container:'hi-account-container',popup:'hi-account-dialog',confirmButton:'hi-account-save',cancelButton:'hi-account-cancel'},
@@ -18,7 +24,17 @@
                 reverseButtons: true, focusConfirm: false, returnFocus: true,
                 showLoaderOnConfirm: true, allowOutsideClick: () => !Swal.isLoading(),
                 allowEscapeKey: () => !Swal.isLoading(),
-                didOpen: () => {
+                didOpen: popup => {
+                    for (const button of popup.querySelectorAll('.hi-account-password-toggle')) {
+                        const input = document.getElementById(button.getAttribute('aria-controls'));
+                        button.addEventListener('click', () => {
+                            const showing = input.type === 'password';
+                            input.type = showing ? 'text' : 'password';
+                            button.setAttribute('aria-label', (showing ? 'Hide ' : 'Show ') + button.dataset.passwordLabel);
+                            button.innerHTML = showing ? '<i data-lucide="eye-off" aria-hidden="true"></i>' : '<i data-lucide="eye" aria-hidden="true"></i>';
+                            window.lucide?.createIcons();
+                        });
+                    }
                     window.lucide?.createIcons();
                     document.getElementById('account-current-password').focus();
                 },

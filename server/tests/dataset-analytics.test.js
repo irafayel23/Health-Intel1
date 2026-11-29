@@ -93,8 +93,12 @@ test('both dashboards retain their layouts without the standalone dataset select
     for (const role of ['mho', 'bhw']) {
         const html = fs.readFileSync(path.join(__dirname, '../../' + role + '.html'), 'utf8');
         assert.doesNotMatch(html, /id="dataset-analytics"|Analytics source/);
-        assert.match(html, /data-forecast-board=/);
-        assert.match(html, /forecast-board\.js\?v=/);
+        if (role === 'mho') {
+            assert.match(html, /data-forecast-board="mho"/);
+            assert.match(html, /forecast-board\.js\?v=/);
+        } else {
+            assert.doesNotMatch(html, /view-predictive|data-forecast-board|forecast-board\.(?:js|css)/);
+        }
         assert.doesNotMatch(html, /forecast-legacy|predictive-disease-select|run-forecast-button|mho-forecast\.js\?v=/);
     }
 });
@@ -109,12 +113,13 @@ test('portal markup keeps existing operational widgets within their view and pre
    if(!['input','img','br','hr','meta','link','source','area','base','wbr'].includes(match[1]))stack.push({tag:match[1],id});
   }
   const dashboard = role==='bhw'?'bhw-dashboard-content':'operational-analytics';
-  assert(parents.get('stat-total').includes(role==='bhw'?'view-reports':dashboard));
   if(role==='bhw'){
-   assert(parents.get('bhwChart').includes('view-reports'));
+   assert(parents.get('bhw-today-title').includes('view-reports'));
    for(const id of ['bhwActivityChart','bhwDashboardTrendChart','bhw-dashboard-total'])assert(parents.get(id).includes(dashboard));
+  } else {
+   assert(parents.get('stat-total').includes(dashboard));
+   assert(!parents.get('view-predictive').includes(dashboard));
+   assert(!parents.get('view-predictive').includes('view-analytics'));
   }
-  assert(!parents.get('view-predictive').includes(dashboard));
-  assert(!parents.get('view-predictive').includes(role==='bhw'?'view-dashboard':'view-analytics'));
  }
 });

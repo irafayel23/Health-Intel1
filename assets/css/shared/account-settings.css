@@ -75,6 +75,25 @@
 .hi-account-field:first-child { grid-column: 1 / -1; }
 .hi-account-field label { display: block; margin-bottom: 5px; color: var(--account-ink); font-size: 14px; font-weight: 600; }
 .hi-account-field input { box-sizing: border-box; width: 100%; height: 44px; padding: 10px 12px; border: 1px solid var(--account-line); border-radius: 9px; background: var(--account-surface); color: var(--account-ink); font: inherit; }
+.hi-account-password-wrap { position: relative; }
+.hi-account-password-wrap input { padding-inline-end: 50px; }
+.hi-account-password-wrap input::-ms-reveal { display: none; }
+.hi-account-password-toggle {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--account-muted);
+  cursor: pointer;
+}
+.hi-account-password-toggle:hover { background: color-mix(in srgb, var(--account-ink) 8%, transparent); color: var(--account-ink); }
+.hi-account-password-toggle svg { width: 19px; height: 19px; }
 .hi-account-field input:focus-visible, .hi-account-dialog button:focus-visible { outline: 3px solid #2563eb !important; outline-offset: 3px; box-shadow: none !important; }
 .hi-account-dialog .swal2-actions { flex-shrink: 0; justify-content: flex-end; gap: 10px; width: 100%; margin: 0 !important; padding: 14px 24px !important; border-top: 1px solid var(--account-line); background: var(--account-surface); }
 .hi-account-dialog .swal2-actions button { min-height: 42px; margin: 0 !important; padding: 10px 16px; border-radius: 9px; font-size: 14px; font-weight: 600; }

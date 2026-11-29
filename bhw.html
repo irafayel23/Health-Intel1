@@ -36,9 +36,8 @@
     <link rel="stylesheet" href="assets/css/shared/portal-responsive.css?v=20261120-loading">
     <!-- Match the former runtime Tailwind cascade after the custom styles. -->
     <link rel="stylesheet" href="assets/css/bhw/bhw-utilities.css?v=20261113-dataset" />
-  <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261107-password-renewal">
+  <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
     <link rel="stylesheet" href="assets/css/shared/mobile-portal-layout.css?v=20261119-scroll">
-    <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261128-ui-polish" />
   </head>
   <body class="hi-portal bhw-portal hi-role-readable hi-clinical-readable h-screen flex overflow-hidden antialiased selection:bg-blue-500/30 bg-slate-100 dark:bg-neutral-950">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
@@ -67,10 +66,6 @@
         <button class="nav-item group w-full flex items-center gap-3 px-4 py-3 mb-2 rounded-xl text-sm font-medium transition-all duration-300 hover:bg-blue-50 hover:translate-x-1 hover:text-blue-600 text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-300 [&.active]:bg-blue-500/10 [&.active]:text-blue-700 dark:[&.active]:bg-slate-800 dark:[&.active]:text-blue-400" data-target="view-resident-profiles">
           <i data-lucide="contact" class="w-5 h-5 flex-shrink-0 transition-transform group-hover:scale-110"></i>
           <span class="sidebar-label whitespace-nowrap">Resident Profiles</span>
-        </button>
-        <button class="nav-item group w-full flex items-center gap-3 px-4 py-3 mb-2 rounded-xl text-sm font-medium transition-all duration-300 hover:bg-blue-50 hover:translate-x-1 hover:text-blue-600 text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-300 [&.active]:bg-blue-500/10 [&.active]:text-blue-700 dark:[&.active]:bg-slate-800 dark:[&.active]:text-blue-400" data-target="view-predictive">
-          <i data-lucide="chart-line" class="w-5 h-5 flex-shrink-0 transition-transform group-hover:scale-110"></i>
-          <span class="sidebar-label whitespace-nowrap">Predictions</span>
         </button>
         <button class="nav-item group w-full flex items-center gap-3 px-4 py-3 mb-2 rounded-xl text-sm font-medium transition-all duration-300 hover:bg-blue-50 hover:translate-x-1 hover:text-blue-600 text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-300 [&.active]:bg-blue-500/10 [&.active]:text-blue-700 dark:[&.active]:bg-slate-800 dark:[&.active]:text-blue-400" data-target="view-reports">
           <i data-lucide="file-text" class="w-5 h-5 flex-shrink-0 transition-transform group-hover:scale-110"></i>
@@ -255,14 +250,6 @@
           </div>
         </div>
 
-        <section id="view-predictive" data-assigned-barangay="true" class="view-section hidden mx-auto w-full max-w-[1440px] min-w-0 [&_[hidden]]:!hidden" aria-labelledby="bhw-predictive-title">
-          <header class="forecast-page-heading">
-            <h1 id="bhw-predictive-title" class="text-3xl font-bold tracking-tight text-foreground">Predictive Analytics</h1>
-            <p class="mt-2 text-sm leading-relaxed text-muted-foreground">Explore saved monthly estimates and case history for your assigned barangay.</p>
-          </header>
-          <section class="forecast-board" data-forecast-board="bhw" aria-label="Monthly disease predictions"></section>
-        </section>
-
         <!-- REPORTS VIEW -->
         <div id="view-reports" class="view-section hidden animate-in fade-in slide-in-from-bottom-4 duration-500">
           <div class="mb-8">
@@ -411,13 +398,11 @@
     <script src="assets/js/bhw/bhw-dashboard.js?v=20261127-dashboard-trend"></script>
     <script src="assets/js/bhw/bhw-startup.js?v=20261127-dashboard-trend"></script>
   <script src="assets/js/shared/pdf-export.js"></script>
-  <script src="assets/js/shared/account-settings.js?v=20261107-password-renewal"></script>
+  <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
   <script src="assets/js/shared/patient-referrals.js?v=20261127-bhw-workflow"></script>
   <script src="assets/js/bhw/bhw-dialogs.js?v=20261127-bhw-workflow"></script>
     <script src="assets/js/shared/historical-reports.js?v=20261123-report-periods"></script>
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
-    <script src="assets/js/mho/mho-action-guidance.js?v=20261125-details"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261128-predictive-preview"></script>
   </body>
 </html>
