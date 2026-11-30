@@ -278,7 +278,8 @@ test('BHW visit rows open a separate dialog with the selected details and referr
     assert.equal(modalFields.name.textContent,'Other fixture');
     assert.ok(textOf(modalFields.details).includes('Other concern'));
     assert.ok(!textOf(modalFields.details).includes('Fixture concern'));
-    assert.ok(textOf(modalFields.details).includes('Print referral slip'));
+    assert.ok(!textOf(modalFields.details).includes('Print referral slip'));
+    assert.ok(!textOf(modalFields.details).includes('Request referral'));
     assert.ok(textOf(modalFields.details).includes('Referral timeline'));
     await modalFields.close.emit('click');
     visits=[{...visits[0],state:'follow_up',follow_up_due:'2026-11-27',outcome:'Fixture instructions',case_id:42}];

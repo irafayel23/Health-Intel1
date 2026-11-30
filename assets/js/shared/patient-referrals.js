@@ -10,7 +10,7 @@
         const response = await fetch(url,options);
         const result = await response.json();
         if ((!response.ok || !result.success) && result.code!=='RESIDENT_REVIEW_REQUIRED')
-            throw Error(result.error || 'The request could not be completed. Try again.');
+            throw Object.assign(Error(result.error || 'The request could not be completed. Try again.'),{status:response.status});
         return result;
     }
     function add(parent,tag,text,className) {
@@ -20,31 +20,11 @@
         parent.append(node);
         return node;
     }
-    function printSlip(row) {
-        const slip=window.open('','_blank','popup,width=680,height=640');
-        if(!slip)throw Error('Allow pop-ups to open the referral slip.');
-        slip.opener=null;
-        const doc=slip.document;
-        doc.title='Referral INT-'+row.id;
-        const main=doc.createElement('main');
-        doc.body.append(main);
-        add(main,'h1','Health-Intel referral');
-        add(main,'p','Referral number · INT-'+row.id);
-        add(main,'p','Patient · '+row.patient_name);
-        add(main,'p','Referring barangay · '+row.barangay_name);
-        add(main,'p','Receiving facility · '+row.destination);
-        add(main,'p','Reason for referral · '+row.referral_reason);
-        add(main,'p','Issued · '+formatDate(row.sent_at));
-        const button=add(main,'button','Print referral slip');
-        button.onclick=()=>slip.print();
-        const css=doc.createElement('style');
-        css.textContent='body{font:16px/1.5 system-ui;padding:24px} @media print{button{display:none}}';
-        doc.head.append(css);
-    }
     const formatDate=value=>new Date(value).toLocaleString('en-PH',{timeZone:'Asia/Manila'});
     const formatDay=value=>new Date(value+'T00:00:00Z').toLocaleDateString('en-PH',
         {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
     const buttonStyle='hi-referral-action';
+    const staffLabel=(id,name)=>[id,name].filter(Boolean).join(' · ');
     function stateLabel(row) {
         return row.state==='arrived' && row.assessed_at ? 'Awaiting outcome' : labels[row.state];
     }
@@ -55,7 +35,7 @@
         const list=find('[data-referral-list]');
         const pages=find('[data-referral-pages]');
         const visitError=visitDialog?.querySelector('[data-visit-error]');
-        let page=firstPage,revision=0;
+        let page=firstPage,revision=0,assignmentStaff=[];
         function action(parent,label,run,errorStatus=status) {
             const button=add(parent,'button',label,buttonStyle);
             button.type='button';
@@ -71,18 +51,59 @@
             await request(base+'/'+row.id,'PUT',{action,...extra});
             window.dispatchEvent(new CustomEvent('health-intel:referrals-changed',{detail:root}));
         }
-        function note(row,key,title,caption,date=false) {
+        async function handover(row) {
+            const result=await Swal.fire({
+                titleText:'Hand over referral',customClass:{popup:'hi-dialog hi-referral-handover'},
+                html:`<div class="hi-referral-handover-fields">
+                    <div class="hi-referral-assignment">
+                        <span class="hi-referral-assignment-label">Current assignee</span>
+                        <strong data-current-assignee></strong>
+                    </div>
+                    <div><label for="referral-assignee">New assignee</label><select id="referral-assignee"></select></div>
+                    <div><label for="referral-handover-reason">Reason for transfer</label>
+                        <textarea id="referral-handover-reason" maxlength="500" rows="3"></textarea>
+                    </div>
+                </div>`,
+                showCancelButton:true,confirmButtonText:'Hand over',confirmButtonColor:'#047857',
+                showLoaderOnConfirm:true,focusConfirm:false,allowOutsideClick:()=>!Swal.isLoading(),
+                allowEscapeKey:()=>!Swal.isLoading(),
+                didOpen:popup=>{
+                    popup.querySelector('[data-current-assignee]').textContent=staffLabel(row.assigned_mho,row.assigned_mho_name);
+                    const select=popup.querySelector('#referral-assignee');
+                    const placeholder=new Option('Choose MHO staff','',true,true);
+                    placeholder.disabled=true;
+                    select.add(placeholder);
+                    for(const staff of assignmentStaff){
+                        if(staff.system_id!==row.assigned_mho)
+                            select.add(new Option(staffLabel(staff.system_id,staff.name),staff.system_id));
+                    }
+                    select.focus();
+                },
+                preConfirm:async()=>{
+                    const assignee=document.getElementById('referral-assignee').value;
+                    const reason=document.getElementById('referral-handover-reason').value.trim();
+                    if(!assignee||!reason){
+                        Swal.showValidationMessage('Choose a staff member and enter a handover reason.');
+                        return false;
+                    }
+                    try {
+                        await save(row,'handover',{assignee,reason,expected_assignee:row.assigned_mho});
+                        return true;
+                    }catch(error){Swal.showValidationMessage(error.message);return false;}
+                }
+            });
+            if(result.isConfirmed)await load();
+        }
+        function note(row,key,title,caption) {
             Swal.fire({
                 titleText:title,customClass:{popup:'hi-dialog'},
-                html:'<div class="hi-encode"><label for="referral-note">'+caption+'</label><textarea id="referral-note" maxlength="500" rows="3"></textarea>'+
-                    (date?'<label for="referral-due">Follow-up date</label><input id="referral-due" type="date">':'')+'</div>',
+                html:'<div class="hi-encode"><label for="referral-note">'+caption+'</label><textarea id="referral-note" maxlength="500" rows="3"></textarea></div>',
                 showCancelButton:true,confirmButtonText:'Save',showLoaderOnConfirm:true,
                 allowOutsideClick:()=>!Swal.isLoading(),allowEscapeKey:()=>!Swal.isLoading(),
-                didOpen:()=>{if(date)document.getElementById('referral-due').min=HealthIntelDate.todayInManila();},
                 confirmButtonColor:'#047857',
                 preConfirm:async()=>{
                     try {
-                        await save(row,key,{note:document.getElementById('referral-note').value,due_date:document.getElementById('referral-due')?.value});
+                        await save(row,key,{note:document.getElementById('referral-note').value});
                         return true;
                     }catch(error){Swal.showValidationMessage(error.message);return false;}
                 }
@@ -130,6 +151,13 @@
             add(identity,'h3',patientHistory?formatDay(row.visit_date):row.patient_name);
             add(identity,'p',patientHistory?'#INT-'+row.id:'#INT-'+row.id+' · '+row.barangay_name+' · '+formatDay(row.visit_date),'hi-referral-meta');
             add(header,'span',stateLabel(row),'hi-referral-badge').dataset.state=row.state;
+            if(mho&&(row.assigned_mho||row.state==='arrived')){
+                const assignment=add(card,'div','','hi-referral-assignment');
+                add(assignment,'span','Assigned MHO','hi-referral-assignment-label');
+                const identity=add(assignment,'div','','hi-referral-assignment-person');
+                add(identity,'strong',row.assigned_mho ? staffLabel(row.assigned_mho,row.assigned_mho_name) : 'Unassigned');
+                if(row.assigned_to_me)add(identity,'span','You','hi-referral-assignment-self');
+            }
             renderDetails(card,row);
         }
         function renderDetails(card,row,errorStatus=status) {
@@ -146,22 +174,36 @@
             if(events.length){
                 const history=add(card,'details','','hi-referral-history');
                 add(history,'summary','Referral timeline');
-                for(const [key,label] of events)add(history,'p',label+' · '+formatDate(row[key]),'hi-field-help');
+                const timeline=add(history,'ol','','hi-referral-timeline');
+                for(const [key,label] of events){
+                    const item=add(timeline,'li','');
+                    add(item,'strong',label);
+                    add(item,'span',formatDate(row[key]));
+                }
             }
             const buttons=add(card,'div','','hi-referral-actions');
-            function primary(label,run){action(buttons,label,run).classList.add('hi-referral-primary');}
+            function primary(label,run){action(buttons,label,run,errorStatus).classList.add('hi-referral-primary');}
             const transition=(key,label)=>primary(label,async()=>{await save(row,key);await load();});
             if(mho) {
                 if(row.state==='requested')transition('issue','Issue referral');
                 if(row.state==='sent')transition('acknowledge','Acknowledge receipt');
                 if(row.state==='acknowledged')transition('arrive','Mark patient arrived');
-                if(row.state==='arrived') {
-                    if(!row.assessed_at)primary('Record clinical assessment',()=>{
+                if(row.state==='arrived'&&!row.assigned_mho)primary('Claim referral',async()=>{
+                    try {await save(row,'claim');}
+                    catch(error){
+                        if(error.status===409)await load();
+                        throw error;
+                    }
+                    await load();
+                });
+                if(row.state==='arrived'&&row.assigned_to_me) {
+                    if(!row.assessed_at)primary(row.source_case_id?'Record follow-up visit':'Record clinical assessment',()=>{
                         window.dispatchEvent(new CustomEvent('health-intel:assess-referral',{detail:row}));
                     });
                     action(buttons,'Complete referral',()=>note(row,'complete','Complete referral','Assessment outcome or reason no case was recorded'));
-                    action(buttons,'Assign follow-up',()=>note(row,'follow_up','Assign barangay follow-up','Instructions for the barangay health worker',true));
                 }
+                if(row.state==='arrived'&&row.assigned_to_me&&assignmentStaff.some(staff=>staff.system_id!==row.assigned_mho))
+                    action(buttons,'Hand over',()=>handover(row));
             } else if(!patientHistory||root.dataset.readOnly!=='true') {
                 if(row.state==='saved')primary('Request referral',()=>note(row,'request','Request referral to Murcia MHO / RHU','Reason for referral'));
                 if(row.state==='follow_up') {
@@ -169,7 +211,6 @@
                     primary('Record follow-up outcome',()=>note(row,'follow_up_done','Complete follow-up','Outcome of the assigned follow-up'));
                 }
             }
-            if(row.sent_at)action(buttons,'Print referral slip',()=>printSlip(row),errorStatus);
         }
         function summarize(visit, referral) {
             if (!patientHistory) return;
@@ -191,16 +232,22 @@
             try {
                 const result=await request(base+'?'+query);
                 if(!root.isConnected||revision!==current)return;
-                if(!result.data.length&&targetPage>1)return load(false,targetPage-1);
+                if(!result.data.length&&targetPage>1)
+                    return load(false,mho?Math.max(1,Math.min(targetPage-1,result.total_pages||1)):targetPage-1);
                 const focusedVisit=visitDialog ? document.activeElement?.closest('.bhw-visit-row')?.dataset.visitId : null;
                 page=targetPage;
                 list.replaceChildren();pages.replaceChildren();
                 status.textContent=result.data.length?'':emptyMessage();
                 if(targetPage===1)summarize(result.data.length?formatDay(result.data[0].visit_date):null,result.current_referral || 'No referral recorded');
+                assignmentStaff=result.assignment_staff || [];
                 result.data.forEach(render);
                 if(focusedVisit)(list.querySelector('button[data-visit-id="'+focusedVisit+'"]')||refresh).focus({preventScroll:true});
-                if(page>1)action(pages,'Previous',()=>load(false,page-1));
-                if(result.has_more)action(pages,'Next',()=>load(false,page+1));
+                if(mho){
+                    if(result.total_pages>1)renderMhoPages(pages,page,Math.max(page,result.total_pages),'Referral pages');
+                } else {
+                    if(page>1)action(pages,'Previous',()=>load(false,page-1)).setAttribute('aria-label','Previous page');
+                    if(result.has_more)action(pages,'Next',()=>load(false,page+1)).setAttribute('aria-label','Next page');
+                }
                 return result.data.length;
             }catch(error){
                 if(revision===current){
@@ -211,6 +258,11 @@
                 if(revision===current)list.setAttribute('aria-busy','false');
             }
         }
+        if(mho)pages.addEventListener('click',async event=>{
+            const button=event.target.closest('[data-mho-page]');
+            if(!button||button.disabled||button.getAttribute('aria-current')==='page'||list.getAttribute('aria-busy')==='true')return;
+            if(await load(false,Number(button.dataset.mhoPage)))list.focus();
+        });
         const refresh=action(find('[data-referral-tools]'),'',()=>load(patientHistory));
         refresh.classList.add('hi-referral-icon-action');
         refresh.setAttribute('aria-label',mho?'Refresh referrals':'Refresh visits and referrals');
@@ -228,13 +280,13 @@
             emptyMessage:()=> 'No visits or referrals recorded yet.'
         });
     }
-    function open(role) {
+    function open(role, view='incoming') {
         if(role==='bhw'){
             openBhwDashboardView('view-patients');
             return;
         }
         document.querySelector('[data-target="view-referrals"]')?.click();
-        document.querySelector('[data-referral-view="incoming"]')?.click();
+        document.querySelector(view==='followups'?'[data-referral-view="followups"]':'[data-referral-view="incoming"]')?.click();
     }
     function initializeBhwVisitHistory() {
         const root=document.getElementById('bhw-visit-history');
@@ -271,14 +323,14 @@
         if(!section)return;
         const barangay=document.getElementById('mho-referral-barangay');
         const procedures={
-            incoming:['Incoming referrals','Requests, arrivals, and assessments in progress.','No incoming referrals for this selection.'],
-            followups:['Barangay follow-ups','Tasks assigned to BHWs through a referral.','No outstanding barangay follow-ups for this selection.'],
+            incoming:['Incoming referrals','After marking the patient arrived, claim the referral to record the assessment or hand it over to another MHO staff member.','No incoming referrals for this selection.'],
+            followups:['Referral follow-ups','Referrals for existing cases and tasks assigned to BHWs.','No referral follow-ups for this selection.'],
             completed:['Completed referrals','Referrals with a recorded outcome and any required barangay follow-up completed.','No completed referrals for this selection.']
         };
         let view='incoming';
         const buttons=[...section.querySelectorAll('[data-referral-view]')];
         const queue=mountQueue(document.getElementById('mho-referral-queue'),{
-            role:'mho',filters:()=>({view,barangay_id:barangay.value}),emptyMessage:()=>procedures[view][2]
+            role:'mho',filters:()=>({view,barangay_id:barangay.value,page_size:10}),emptyMessage:()=>procedures[view][2]
         });
         const clinical=document.getElementById('mho-followup-panel');
         const heading=document.getElementById('mho-referral-list-title');

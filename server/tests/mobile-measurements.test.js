@@ -21,6 +21,14 @@ for(const prefix of ['swal','walkin']){
   f.field('bp-systolic').value='12090';assert.throws(f.validate,error=>error.field===prefix+'-bp-systolic');
   f.field('bp-systolic').value='0';assert.throws(f.validate);
   f.field('bp-systolic').value='120';f.field('bp-diastolic').value='8x';assert.throws(f.validate);
+  f.field('bp-systolic').value='300';f.field('bp-diastolic').value='220';f.validate();
+  f.field('bp-systolic').value='301';assert.throws(f.validate,error=>error.field===prefix+'-bp-systolic');
+  f.field('bp-systolic').value='300';f.field('bp-diastolic').value='221';assert.throws(f.validate,error=>error.field===prefix+'-bp-diastolic');
+  f.field('bp-diastolic').value='220';
+  for(const [field,max,over] of [['temperature','45','45.01'],['height','300','300.01'],['weight','700','700.01']]){
+   f.field(field).value=over;assert.throws(f.validate,error=>error.field===prefix+'-'+field);
+   f.field(field).value=max;f.validate();
+  }
   f.control.destroy();
  });
  test(prefix+' clearing or resetting pressure does not reuse the previous consultation',()=>{

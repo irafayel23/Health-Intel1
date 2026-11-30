@@ -1,6 +1,7 @@
 // Consultation information belongs to a visit; returning visits retain the original disease case.
 (() => {
     const safe = value => HealthIntelEncoding.escape(value);
+    const bloodPressureLimits=[300,220];
     function followupMarkup(prefix) {
         return `<div class="hi-followup-plan hi-encode-wide"><h4>Follow-up plan</h4><p class="hi-field-help" id="${prefix}-followup-help">Optional. Copy the return date and instructions advised by the attending health professional. This records advice; it does not book an appointment or send reminders.</p><div class="hi-encode-grid">
         <div><label for="${prefix}-next-followup">Next follow-up date</label><input id="${prefix}-next-followup" type="date" min="1900-01-01" aria-describedby="${prefix}-followup-help"><p class="hi-field-help">Leave blank if no return date was advised.</p></div>
@@ -26,13 +27,13 @@
         <div><label for="swal-time-hour">Consultation time *</label><div class="hi-consultation-time">
         <input id="swal-time-hour" required inputmode="numeric" maxlength="2" placeholder="Hour" aria-label="Consultation hour, 1 to 12">
         <input id="swal-time-minute" required inputmode="numeric" maxlength="2" placeholder="Min" aria-label="Consultation minutes, 00 to 59">
-        <select id="swal-time-period" aria-label="Consultation AM or PM"><option value="">AM/PM</option><option>AM</option><option>PM</option></select></div><p class="hi-field-help">Use the recorded time in the Philippines.</p></div>
+        <select id="swal-time-period" aria-label="Consultation AM or PM"><option value="" selected disabled hidden>AM/PM</option><option>AM</option><option>PM</option></select></div><p class="hi-field-help">Use the recorded time in the Philippines.</p></div>
         <div id="swal-existing-case-fields" class="hi-encode-wide" hidden><label for="swal-existing-case">Select the existing disease case *</label><select id="swal-existing-case"><option value="">Enter patient details to find matching cases</option></select><p id="swal-existing-case-note" class="hi-field-help" role="status">An follow-up adds a visit to the selected case and does not add another disease case.</p></div></div></section>
-        <section><h3>3. Measurements</h3><p class="hi-field-help">Record all four measurements from this consultation. These values do not assign a diagnosis or severity.</p><div class="hi-encode-grid">
-        <div class="hi-pressure-temperature-row hi-encode-wide"><div class="hi-bp-field"><label for="swal-bp">Blood pressure (mmHg) *</label><input id="swal-bp" required inputmode="numeric" maxlength="7" placeholder="e.g. 120/80"><p class="hi-field-help">Systolic / diastolic</p></div>
-        <div class="hi-temperature-field"><label for="swal-temperature">Temperature (°C) *</label><input id="swal-temperature" required inputmode="decimal" maxlength="6" placeholder="e.g. 36.5"><p class="hi-field-help">Use degrees Celsius</p></div>
-        </div><div><label for="swal-height">Height (cm) *</label><input id="swal-height" required inputmode="decimal" maxlength="6" placeholder="e.g. 165"><p class="hi-field-help">Use centimetres</p></div>
-        <div><label for="swal-weight">Weight (kg) *</label><input id="swal-weight" required inputmode="decimal" maxlength="7" placeholder="e.g. 60.5"><p class="hi-field-help">Use kilograms</p></div></div></section>`;
+        <section><h3>3. Measurements</h3><p class="hi-field-help">Record all four measurements from this consultation.</p><div class="hi-encode-grid">
+        <div class="hi-pressure-temperature-row hi-encode-wide"><div class="hi-bp-field"><label for="swal-bp">Blood pressure (mmHg) *</label><input id="swal-bp" required inputmode="numeric" maxlength="7" placeholder="e.g. 120/80"><p class="hi-field-help">Maximum 300 systolic / 220 diastolic</p></div>
+        <div class="hi-temperature-field"><label for="swal-temperature">Temperature (°C) *</label><input id="swal-temperature" required inputmode="decimal" maxlength="5" placeholder="e.g. 36.5"><p class="hi-field-help">Maximum 45 °C</p></div>
+        </div><div><label for="swal-height">Height (cm) *</label><input id="swal-height" required inputmode="decimal" maxlength="6" placeholder="e.g. 165"><p class="hi-field-help">Maximum 300 cm</p></div>
+        <div><label for="swal-weight">Weight (kg) *</label><input id="swal-weight" required inputmode="decimal" maxlength="6" placeholder="e.g. 60.5"><p class="hi-field-help">Maximum 700 kg</p></div></div></section>`;
     }
     function bind(controls, returnVisit=null) {
         const events=new AbortController(), field=id=>document.getElementById(id), options={signal:events.signal};
@@ -114,15 +115,18 @@
         const sync=()=>{input.value=fields.some(field=>field.value)?fields.map(field=>field.value.trim()).join('/'):'';};
         for(const field of fields){field.addEventListener('beforeinput',event=>{if(event.inputType==='insertText'&&event.data&&/\D/.test(event.data))event.preventDefault();},{signal:events.signal});field.addEventListener('input',sync,{signal:events.signal});}
         input.addEventListener('change',load,{signal:events.signal});load();
-        const api={sync,errorField(){return fields.find(field=>!/^\d{1,3}$/.test(field.value)||Number(field.value)<1||Number(field.value)>500)?.id||fields[0].id;},destroy(){events.abort();group.remove();input.type='text';input.required=true;if(originalLabel)originalLabel.htmlFor=input.id;delete input._hiBloodPressure;}};
+        const api={sync,errorField(){return fields.find((field,index)=>!/^\d{1,3}$/.test(field.value)||Number(field.value)<1||Number(field.value)>bloodPressureLimits[index])?.id||fields[0].id;},destroy(){events.abort();group.remove();input.type='text';input.required=true;if(originalLabel)originalLabel.htmlFor=input.id;delete input._hiBloodPressure;}};
         input._hiBloodPressure=api;return api;
     }
     function validateMeasurements(prefix='swal') {
         const value=id=>document.getElementById(id.replace(/^swal-/,prefix+'-')).value.trim();
         const pressure=document.getElementById(prefix+'-bp');pressure._hiBloodPressure?.sync();
         const match=/^(\d{1,3})\s*\/\s*(\d{1,3})$/.exec(value('swal-bp'));
-        if(!match||match.slice(1).some(n=>Number(n)<1||Number(n)>500))throw formError(pressure._hiBloodPressure?.errorField()||prefix+'-bp','Enter both blood pressure numbers, for example 120 systolic and 80 diastolic.');
-        for(const [id,label,max] of [['swal-temperature','temperature in °C',100],['swal-height','height in cm',500],['swal-weight','weight in kg',1500]]){
+        const pressureField=()=>pressure._hiBloodPressure?.errorField()||prefix+'-bp';
+        if(!match||match.slice(1).some(n=>Number(n)<1))throw formError(pressureField(),'Enter both blood pressure numbers, for example 120 systolic and 80 diastolic.');
+        if(match.slice(1).some((n,index)=>Number(n)>bloodPressureLimits[index]))
+            throw formError(pressureField(),'Check blood pressure. Maximum is 300 mmHg systolic and 220 mmHg diastolic.');
+        for(const [id,label,max] of [['swal-temperature','temperature in °C',45],['swal-height','height in cm',300],['swal-weight','weight in kg',700]]){
             const raw=value(id);if(!/^\d+(?:\.\d{1,2})?$/.test(raw)||Number(raw)<=0||Number(raw)>max)throw formError(id.replace(/^swal-/,prefix+'-'),`Enter ${label} as a positive number (up to ${max}) with no more than two decimal places.`);
         }
     }

@@ -424,6 +424,19 @@ body > main {
 .walkin-birthdate-control button:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
 .walkin-form .hi-select-trigger:focus-visible,.walkin-form .hi-select-trigger[aria-expanded=true] {border-color:#0d9488!important;box-shadow:0 0 0 3px #0d948820;}
 .walkin-form [hidden] {display:none!important;}
+.walkin-referral-context {
+    display: grid;
+    gap: .2rem;
+    padding: .7rem .9rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: .65rem;
+    background: hsl(var(--muted));
+    overflow-wrap: anywhere;
+}
+.walkin-referral-context .walkin-help { margin: 0; }
+#walkin-patient-picker[data-fixed-patient="true"] :is(.hi-picker-intro,.hi-picker-modes,.hi-picker-change) { display: none; }
+.walkin-field textarea[readonly] { background:hsl(var(--muted)); color:hsl(var(--muted-foreground)); }
+#walkin-consultation-fields :is(input, .hi-select-trigger) { min-height: 52px; }
 .walkin-referral-grid {display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:18px;background:#0d948808;border:1px solid #0d948830;border-radius:12px;}
 .walkin-linked-case {padding:18px;background:#0d948808;border:1px solid #0d948830;border-radius:12px;}
 .walkin-linked-case .walkin-help {margin-top:10px;}
@@ -500,9 +513,9 @@ body > main > header { flex-shrink:0; }
 .walkin-progress p { margin:0 0 18px; font-size:13px; color:hsl(var(--muted-foreground)); }
 .walkin-progress ol { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;list-style:none;padding:0;margin:0; }
 .walkin-progress li { display:flex;align-items:center;gap:8px;padding:0 0 14px;border-bottom:3px solid hsl(var(--border));font-size:13px;color:hsl(var(--muted-foreground)); }
-.walkin-progress li span { display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:hsl(var(--muted));flex-shrink:0; }
+.walkin-progress li > span:first-child { display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:hsl(var(--muted));flex-shrink:0; }
 .walkin-progress li[data-stage=current] { border-color:#047857;color:#047857;font-weight:700; }
-.walkin-progress li[data-stage=current] span { background:#047857;color:#fff; }
+.walkin-progress li[data-stage=current] > span:first-child { background:#047857;color:#fff; }
 .walkin-progress li[data-stage=complete] { border-color:#34d399; }
 .dark .walkin-progress li[data-stage=current] { color:#6ee7b7; }
 .walkin-step-actions { display:flex;gap:10px;margin-left:auto; }

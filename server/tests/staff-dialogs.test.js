@@ -4,6 +4,22 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../../assets/js/shared/staff-access.js'), 'utf8');
+const superadminUsers = fs.readFileSync(path.join(__dirname, '../../assets/js/superadmin/superadmin-users.js'), 'utf8');
+
+test('the reissue roster check identifies missing employee IDs and exact field differences', () => {
+    const context = vm.createContext({});
+    vm.runInContext(superadminUsers, context);
+    const staff = {employee_id:' emp-42 ',first_name:'Fixture',last_name:'Worker',role:'bhw',barangay_id:2,assigned_barangay:'North'};
+    const roster = {...staff,employee_id:'EMP-42',barangay_id:3,barangay:'South',assigned_barangay:undefined};
+    assert.equal(context.activationRosterCheck(staff, []).rosterEntry, undefined);
+    const mismatch = context.activationRosterCheck(staff, [roster]);
+    assert.equal(mismatch.rosterEntry, roster);
+    assert.equal(JSON.stringify(mismatch.mismatches),JSON.stringify([['Assignment','North','South']]));
+    roster.barangay_id = '2';
+    assert.equal(context.activationRosterCheck(staff, [roster]).mismatches.length, 0);
+    roster.last_name = 'worker';
+    assert.equal(context.activationRosterCheck(staff, [roster]).mismatches[0][0], 'Last name');
+});
 
 function dialog({load}) {
     const confirm = {disabled:false};

@@ -36,8 +36,10 @@ async function createFixture() {
         await db.query('CREATE TABLE residents (id INT AUTO_INCREMENT PRIMARY KEY,first_name VARCHAR(100),last_name VARCHAR(100),patient_name VARCHAR(255),birthdate DATE,age INT,purok VARCHAR(100),barangay_id INT,suffix VARCHAR(20))');
         await db.query('CREATE TABLE disease_registry (id INT PRIMARY KEY,name VARCHAR(100),status VARCHAR(20),is_archived BOOLEAN)');
         await db.query("INSERT INTO disease_registry VALUES (1,'Synthetic disease','Active',0)");
-        await db.query(`CREATE TABLE health_cases (id INT AUTO_INCREMENT PRIMARY KEY,resident_id INT,first_name VARCHAR(100),last_name VARCHAR(100),patient_name VARCHAR(255),birthdate DATE,age INT,purok VARCHAR(100),disease VARCHAR(255),remarks TEXT,status VARCHAR(20),encoded_by VARCHAR(50),barangay_id INT,date_recorded DATE,severity VARCHAR(20),disease_id INT,disease_review_status VARCHAR(30),disease_reported VARCHAR(255),condition_source VARCHAR(500),suffix VARCHAR(20),is_archived BOOLEAN DEFAULT 0)`);
-        await db.query('CREATE TABLE system_audit_logs (user_id VARCHAR(50),role VARCHAR(30),action VARCHAR(100),details TEXT)');
+        await db.query(`CREATE TABLE health_cases (id INT AUTO_INCREMENT PRIMARY KEY,resident_id INT,first_name VARCHAR(100),last_name VARCHAR(100),patient_name VARCHAR(255),birthdate DATE,age INT,purok VARCHAR(100),disease VARCHAR(255),remarks TEXT,status VARCHAR(20),encoded_by VARCHAR(50),barangay_id INT,date_recorded DATE,severity VARCHAR(20),disease_id INT,disease_review_status VARCHAR(30),disease_reported VARCHAR(255),condition_source VARCHAR(500),suffix VARCHAR(20),is_archived BOOLEAN DEFAULT 0,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)`);
+        await db.query('CREATE TABLE system_audit_logs (id INT AUTO_INCREMENT PRIMARY KEY,timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,user_id VARCHAR(50),role VARCHAR(30),action VARCHAR(100),details TEXT)');
+        await db.query('CREATE TABLE users (system_id VARCHAR(50) PRIMARY KEY,first_name VARCHAR(50),last_name VARCHAR(50),role VARCHAR(20),status VARCHAR(20))');
+        await db.query("INSERT INTO users VALUES ('QA-mho','First','Clinician','mho','approved'),('QA-mho-other','Second','Clinician','mho','approved'),('QA-suspended','Suspended','Clinician','mho','suspended')");
         await migrateResidentVital(db);
         await migrateCaseVisits(db);
         const app=express();
@@ -46,7 +48,7 @@ async function createFixture() {
             const role=req.get('X-Test-Role');
             const rule=rules.find(([method,regex])=>req.method===method&&regex.test(req.path));
             if(!rule?.[2].includes(role))return res.status(403).json({error:'Access denied'});
-            req.user={role,system_id:'QA-'+role,barangay_id:req.get('X-Test-Scope')==='other'?2:1};
+            req.user={role,system_id:role==='bhw'?'BHW-001':'QA-'+role+(req.get('X-Test-Mho')==='other'?'-other':''),barangay_id:req.get('X-Test-Scope')==='other'?2:1};
             next();
         });
         registerCaseRoutes(app,db,{get(){},save(){}});
@@ -63,7 +65,8 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
     try {
         async function request(role, path, method='GET', body) {
             const response=await fetch(f.base+'/api'+path,{method,headers:{
-                'X-Test-Role':role==='other-bhw'?'bhw':role,
+                'X-Test-Role':role==='other-bhw'?'bhw':role==='other-mho'?'mho':role,
+                ...(role==='other-mho'?{'X-Test-Mho':'other'}:{}),
                 ...(role==='other-bhw'?{'X-Test-Scope':'other'}:{}),
                 ...(body?{'Content-Type':'application/json'}:{})
             },body:body?JSON.stringify(body):undefined});
@@ -140,7 +143,33 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
             intake_id:saved.id,date_recorded:date,disease:'Synthetic disease',
             visit:{transaction_mode:'Referral',nature_of_visit:'New consultation/case',referral_reason:input.referral_reason,
                 consultation_time:'10:00',blood_pressure:'120/80',temperature_c:'36.5',height_cm:'160',weight_kg:'55'}};
-        const assessed=await request('mho','/mho/walk-in-cases','POST',assessment);
+        const assignmentUrl='/mho/referrals/'+saved.id;
+        const claim=role=>request(role,assignmentUrl,'PUT',{action:'claim'});
+        assert.equal((await request('mho','/mho/walk-in-cases','POST',assessment)).status,409,'claim required');
+        assert.equal((await request('bhw','/bhw/intakes/'+saved.id,'PUT',{action:'claim'})).status,403);
+        const claims=await Promise.all([claim('mho'),claim('other-mho')]);
+        assert.deepEqual(claims.map(result=>result.status).sort(),[200,409]);
+        const claimOwner=claims[0].status===200?'mho':'other-mho';
+        const assignmentQueue=await request(claimOwner,'/mho/referrals?view=incoming');
+        const assigned=assignmentQueue.data.find(item=>item.id===saved.id);
+        assert.ok(assigned.assigned_mho_name.endsWith('Clinician'));
+        assert.equal(assignmentQueue.assignment_staff.length,2);
+        const secondHandler=claimOwner==='mho'?'other-mho':'mho';
+        assert.equal((await request(secondHandler,'/mho/walk-in-cases','POST',assessment)).status,409,'only owner can assess');
+        const handover=(actor,assignee,expected_assignee)=>request(actor,assignmentUrl,'PUT',
+            {action:'handover',assignee,expected_assignee,reason:'Synthetic shift handover'});
+        assert.equal((await handover(claimOwner,'QA-suspended',assigned.assigned_mho)).status,400);
+        const next=claimOwner==='mho'?'QA-mho-other':'QA-mho';
+        const otherQueue=await request(secondHandler,'/mho/referrals?view=incoming');
+        assert.equal(otherQueue.assignment_staff,undefined,'only the owner receives handover choices');
+        assert.equal((await handover(secondHandler,next,assigned.assigned_mho)).status,409,'non-owner cannot transfer');
+        assert.equal((await handover(claimOwner,next,assigned.assigned_mho)).status,200);
+        assert.equal((await handover(secondHandler,assigned.assigned_mho,assigned.assigned_mho)).status,409,'stale handover blocked');
+        assert.equal((await request(claimOwner,'/mho/walk-in-cases','POST',assessment)).status,409,'former owner cannot save');
+        const finalOwner=secondHandler;
+        const assessed=await request(finalOwner,'/mho/walk-in-cases','POST',assessment);
+        const [assignmentAudit]=await f.db.execute("SELECT action FROM system_audit_logs WHERE action IN ('Referral Claimed','Referral Handed Over') ORDER BY id");
+        assert.deepEqual(assignmentAudit.map(event=>event.action),['Referral Claimed','Referral Handed Over']);
         assert.equal(assessed.status,201,assessed.error);
         assert.equal((await request('mho','/mho/walk-in-cases','POST',assessment)).status,409);
         assert.equal(await count(),before+1);
@@ -163,7 +192,7 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         const clinic=await request('mho','/mho/followups?bucket=today');
         assert.equal(clinic.data[0].case_id,scheduled.id);
         assert.deepEqual((await request('mho','/mho/referrals?view=followups')).data,[]);
-        const follow=await request('mho','/mho/referrals/'+saved.id,'PUT',{action:'follow_up',note:'Synthetic follow-up',due_date:date});
+        const follow=await request(finalOwner,'/mho/referrals/'+saved.id,'PUT',{action:'follow_up',note:'Synthetic follow-up',due_date:date});
         assert.equal(follow.status,200,follow.error);
         assert.deepEqual(await summary(),{open_referrals:0,assigned_followups:1,due_today:1,past_due:0});
         assert.deepEqual((await request('mho','/mho/referrals?view=incoming')).data,[]);
@@ -196,6 +225,44 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         assert.equal(latestProfile.current_referral.state,'closed');
         assert.deepEqual((await request('mho','/mho/referrals?view=followups')).data,[]);
         assert.equal((await request('mho','/mho/referrals?view=completed')).data[0].id,saved.id);
+        const linkedFollowup=await request('bhw','/bhw/intakes','POST',{
+            ...input,patient_mode:'existing',resident_id:record.resident_id,request_key:randomUUID(),
+            source_case_id:assessed.id,referral_reason:'Original BHW follow-up reason'
+        });
+        assert.equal(linkedFollowup.status,201,linkedFollowup.error);
+        const followupReferral=async view=>(await request('mho','/mho/referrals?view='+view)).data.some(row=>row.id===linkedFollowup.id);
+        assert.equal(await followupReferral('incoming'),false);
+        assert.equal(await followupReferral('followups'),true);
+        const linkedQueue=await request('mho','/mho/referrals?view=followups');
+        assert.equal(linkedQueue.data.find(row=>row.id===linkedFollowup.id).referring_bhw_id,'BHW-001');
+        for(const action of ['issue','acknowledge','arrive','claim']) {
+            const updated=await request('mho','/mho/referrals/'+linkedFollowup.id,'PUT',{action});
+            assert.equal(updated.status,200,updated.error);
+        }
+        const visitPayload={...assessment,intake_id:linkedFollowup.id,disease:'Synthetic disease',
+            visit:{...assessment.visit,consultation_time:'10:25',referred_by:'Altered sender',referral_reason:'Altered reason'}};
+        assert.equal((await request('mho','/mho/walk-in-cases','POST',visitPayload)).status,409);
+        const referralVisit=await request('mho','/mho/walk-in-cases','POST',{
+            ...visitPayload,visit:{...visitPayload.visit,nature_of_visit:'Follow-up visit',case_id:assessed.id}
+        });
+        assert.equal(referralVisit.status,201,referralVisit.error);
+        assert.equal(referralVisit.new_case,false);
+        assert.equal(referralVisit.id,assessed.id);
+        const [[recordedReferral]]=await f.db.execute('SELECT referred_by,referral_reason FROM case_visits WHERE id=?',[referralVisit.visit_id]);
+        assert.deepEqual(recordedReferral,{referred_by:'Synthetic one · BHW-001',referral_reason:'Original BHW follow-up reason'});
+        await f.db.query(`INSERT INTO patient_intakes (request_key,resident_id,barangay_id,visit_date,concern,recorded_by,state)
+            VALUES ?`,[Array.from({length:11},()=>[randomUUID(),record.resident_id,f.own,date,'Synthetic paging','QA-bhw','requested'])]);
+        const firstPage=await request('mho','/mho/referrals?view=incoming&page_size=10');
+        const nextPage=await request('mho','/mho/referrals?view=incoming&page_size=10&page=2');
+        const largePage=await request('mho','/mho/referrals?view=incoming&page_size=50');
+        assert.equal(firstPage.data.length,10);
+        assert.equal(firstPage.has_more,true);
+        assert.equal(firstPage.total_pages,2);
+        assert.equal(nextPage.total_pages,2);
+        assert.equal(largePage.total_pages,1);
+        assert.equal(nextPage.has_more,false);
+        assert.deepEqual([...firstPage.data,...nextPage.data].map(item=>item.id),largePage.data.map(item=>item.id));
+        assert.equal((await request('mho','/mho/referrals?page_size=1000')).status,400);
     } finally { await f.close(); }
 });
 

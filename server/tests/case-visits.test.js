@@ -29,6 +29,10 @@ const patient=()=>({first_name:'Synthetic',last_name:'Patient',suffix:'Jr.',birt
 test('numeric storage, referral requirements and malformed types are validated without diagnosing measurements',()=>{
     assert.equal(validateVisit(undefined),null);
     const parsed=validateVisit(visit());assert.equal(parsed.temperature_c,36.5);assert.equal(parsed.weight_kg,60.25);
+    const limits={blood_pressure:'300/220',temperature_c:45,height_cm:300,weight_kg:700};
+    assert.equal(validateVisit({...visit(),...limits}).weight_kg,700);
+    for(const invalid of [{blood_pressure:'301/220'},{blood_pressure:'300/221'},{temperature_c:45.01},{height_cm:300.01},{weight_kg:700.01}])
+        assert.throws(()=>validateVisit({...visit(),...limits,...invalid}));
     for(const change of [{consultation_time:null},{consultation_time:undefined},{consultation_time:''},{transaction_mode:''},{nature_of_visit:'General'},{transaction_mode:'Referral',referral_reason:''},{consultation_time:'13:05 PM'},{consultation_time:0},{blood_pressure:0},{blood_pressure:'120 letters'},{weight_kg:-1},{height_cm:{}},{temperature_c:'36.555'}])assert.throws(()=>validateVisit({...visit(),...change}));
     const referral=validateVisit({...visit(),transaction_mode:'Referral',referral_reason:'Synthetic facility transfer',referred_by:'QA Provider'});assert.equal(referral.referral_reason,'Synthetic facility transfer');
     for(const [key,value] of [['temperature_c',''],['height_cm',null],['weight_kg',undefined],['blood_pressure','']])assert.throws(()=>validateVisit({...visit(),[key]:value}),/Enter/);

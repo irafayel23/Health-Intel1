@@ -29,7 +29,10 @@ function validateVisit(input, consultationDate) {
     if (blood_pressure !== null) {
         if (typeof blood_pressure !== 'string') throw invalid('Enter blood pressure as systolic/diastolic, for example 120/80.');
         const match = /^\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*$/.exec(blood_pressure);
-        if (!match || match.slice(1).some(n => Number(n) < 1 || Number(n) > 500)) throw invalid('Enter blood pressure as two positive numbers, for example 120/80.');
+        if (!match || match.slice(1).some(n => Number(n) < 1)) throw invalid('Enter blood pressure as two positive numbers, for example 120/80.');
+        if (Number(match[1]) > 300 || Number(match[2]) > 220) {
+            throw invalid('Check blood pressure. Maximum is 300 mmHg systolic and 220 mmHg diastolic.');
+        }
         blood_pressure = `${Number(match[1])}/${Number(match[2])}`;
     }
     const case_id = input.case_id;
@@ -44,8 +47,8 @@ function validateVisit(input, consultationDate) {
     return { transaction_mode: input.transaction_mode, nature_of_visit: input.nature_of_visit, consultation_time,
         next_followup_date, followup_instructions,
         referred_by, referral_reason, blood_pressure,
-        temperature_c: measurement('temperature_c', 'Temperature in °C', 100),
-        height_cm: measurement('height_cm', 'Height in cm', 500), weight_kg: measurement('weight_kg', 'Weight in kg', 1500), case_id };
+        temperature_c: measurement('temperature_c', 'Temperature in °C', 45),
+        height_cm: measurement('height_cm', 'Height in cm', 300), weight_kg: measurement('weight_kg', 'Weight in kg', 700), case_id };
 }
 
 async function migrateCaseVisits(db) {

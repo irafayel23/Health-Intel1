@@ -64,11 +64,11 @@
 
     const showDone = (title, text) => Swal.fire({icon:'success', title, text, confirmButtonColor:'#047857'});
 
-    async function addRosterEntry() {
+    async function addRosterEntry(pendingAccount) {
         const result = await formDialog('Add roster entry', 'Save employee', async form => {
             const options = await barangays();
             form.innerHTML = `
-                <p>Check the employee’s ID and assignment against the HRIS roster.</p>
+                <p>Verify the employee’s ID, assignment, and any Gmail address you enter against HRIS.</p>
                 <div class="grid gap-3 sm:grid-cols-2">
                   <label>First name<input class="${field}" name="first_name" maxlength="100" required></label>
                   <label>Last name<input class="${field}" name="last_name" maxlength="100" required></label>
@@ -78,15 +78,24 @@
                 <label hidden>Assigned barangay<select class="${field}" name="barangay_id" disabled><option value="" selected disabled hidden>Select a barangay</option>${options.map(row => option(row.id,row.name)).join('')}</select></label>
                 <label>Verified Gmail (optional)<input class="${field}" type="email" name="email" maxlength="255" autocomplete="off"></label>
                 ${checked}`;
-            form.elements.role.addEventListener('change', () => {
+            function updateAssignmentFields() {
                 const isBhw = form.elements.role.value === 'bhw';
                 const assignment = form.elements.barangay_id;
                 assignment.parentElement.hidden = assignment.disabled = !isBhw;
                 assignment.required = isBhw;
                 form.elements.email.parentElement.hidden = form.elements.email.disabled = form.elements.role.value === 'admin';
-            });
+            }
+            form.elements.role.addEventListener('change', updateAssignmentFields);
+            if (pendingAccount) {
+                for (const fieldName of ['employee_id', 'first_name', 'last_name', 'role', 'barangay_id']) {
+                    form.elements[fieldName].value = pendingAccount[fieldName] ?? '';
+                }
+                form.elements.email.value = pendingAccount.delivery_email || '';
+                updateAssignmentFields();
+            }
         }, data => request('superadmin/staff-roster', data));
-        if (result) await showDone('Employee saved', 'You can now select this employee when creating a staff account.');
+        if (result && !pendingAccount) await showDone('Employee saved', 'You can now select this employee when creating a staff account.');
+        return Boolean(result);
     }
 
     async function reviewAdminAccess(superadmin = false) {

@@ -21,7 +21,7 @@ test('Continue requires complete time and validates AM/PM',()=>{
 test('MHO entry opens/closes through the existing accessible modal and keeps history on the page',()=>{
  const calls=[],listeners={};const els={};
  const field=id=>els[id]||(els[id]={addEventListener:(name,fn)=>listeners[id+name]=fn});
- const c={field,isSaving:false,step:0,showStep:(...x)=>calls.push(['step',...x]),loadRecent:()=>calls.push(['refresh']),window:{addEventListener:(name,fn)=>listeners[name]=fn,HealthIntelModal:{open:x=>calls.push(['open',x]),close:x=>calls.push(['close',x])}}};
+ const c={field,isSaving:false,activeReferral:null,returnCase:null,step:0,showStep:(...x)=>calls.push(['step',...x]),loadRecent:()=>calls.push(['refresh']),window:{addEventListener:(name,fn)=>listeners[name]=fn,HealthIntelModal:{open:x=>calls.push(['open',x]),close:x=>calls.push(['close',x])}}};
  vm.runInNewContext(source.slice(source.indexOf('    function closeEntry()'),source.indexOf('    async function openReturnVisit'))+';bindViews()',c);
  listeners['walkin-record-tabclick']();assert.equal(calls[0][0],'open');
  listeners['walkin-cancelclick']();assert.equal(calls.at(-1)[0],'close');
@@ -32,6 +32,28 @@ test('MHO entry opens/closes through the existing accessible modal and keeps his
  assert.match(html, /id="walkin-record-panel"[^>]*role="dialog"[^>]*aria-modal="true"/);
  assert(!/<div id="walkin-recent-panel"[^>]* hidden/.test(html));
  assert(html.includes('shared/accessible-modal.js'));assert(html.includes('Add walk-in patient'));
+});
+
+test('linked assessments resume the same referral and only prompt for edited drafts',async()=>{
+ const fields={
+   'mho-walkin-form':{},
+   'walkin-record-panel':{}
+ };
+ const opened=[],prompts=[];
+ const context={field:id=>fields[id],isSaving:false,activeReferral:{id:22},draftEdited:false,step:2,openVersion:0,
+   optionsReady:true,window:{HealthIntelModal:{open:()=>opened.push(true)}},
+   showStep:index=>opened.push(index),Swal:{fire:async options=>{prompts.push(options);return {isConfirmed:false};}}};
+ const sourceSection=source.slice(source.indexOf('    async function canReplaceDraft'),source.indexOf('    async function openReturnVisit'));
+ vm.runInNewContext(sourceSection,context);
+ assert.equal(await context.canReplaceDraft('Open referral'),true);
+ context.draftEdited=true;
+ await context.openReferral({id:22,state:'arrived'});
+ assert.deepEqual(opened,[true,2]);
+ assert.equal(prompts.length,0);
+ await context.openReferral({id:23,state:'arrived'});
+ assert.equal(prompts.length,1);
+ assert.equal(prompts[0].cancelButtonText,'Keep draft');
+ assert.equal(context.activeReferral.id,22);
 });
 
 test('popup centering remains compatible with the existing flex-based modal helper',()=>{

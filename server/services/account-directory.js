@@ -53,7 +53,7 @@ function createAccountDirectory(db) {
             const [rows] = await db.execute(query);
             let awaiting = [];
             try {
-                [awaiting] = await db.execute(`SELECT s.system_id,s.first_name,s.last_name,s.employee_id,s.role,
+                [awaiting] = await db.execute(`SELECT s.system_id,s.first_name,s.last_name,s.employee_id,s.role,s.barangay_id,
                     'awaiting_activation' AS status,s.created_at,b.name AS assigned_barangay
                     FROM staff_activations s LEFT JOIN barangays b ON s.barangay_id=b.id ORDER BY s.created_at DESC`);
             } catch (error) {

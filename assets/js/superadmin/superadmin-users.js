@@ -40,23 +40,31 @@ async function cancelStaffAccount(staff) {
     });
 }
 
+function activationRosterCheck(staff, employees) {
+    const employeeId = String(staff.employee_id ?? '').trim().toUpperCase();
+    const rosterEntry = employees.find(row => row.employee_id === employeeId);
+    if (!rosterEntry) return { rosterEntry, mismatches: [] };
+    const assignment = row => row.role === 'bhw' ? Number(row.barangay_id) : null;
+    const assignmentLabel = row => row.role === 'bhw'
+        ? row.assigned_barangay || row.barangay || 'Unassigned'
+        : 'Municipality';
+    const fields = [
+        ['First name', staff.first_name, rosterEntry.first_name],
+        ['Last name', staff.last_name, rosterEntry.last_name],
+        ['Role', staff.role, rosterEntry.role]
+    ];
+    const mismatches = fields.filter(([, pending, verified]) => pending !== verified);
+    if (assignment(staff) !== assignment(rosterEntry)) {
+        mismatches.push(['Assignment', assignmentLabel(staff), assignmentLabel(rosterEntry)]);
+    }
+    return { rosterEntry, mismatches };
+}
+
 async function createStaffAccount(staff) {
     const inputStyle = 'mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-slate-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-white';
-    let barangays;
     let employees = [];
-    function loadBarangays() {
-        return barangays ||= fetch('http://localhost:3000/api/superadmin/staff-barangays', {signal: AbortSignal.timeout(10000)})
-            .then(async response => {
-                const result = await response.json();
-                if (!response.ok || !result.success || !Array.isArray(result.data) || !result.data.length) {
-                    throw Error('Could not load barangays. Try again.');
-                }
-                return result.data;
-            }).catch(() => {
-                barangays = null;
-                throw Error('Could not load barangays. Try again.');
-            });
-    }
+    let reissueReady = false;
+    let addMissingRosterEntry = false;
     const result = await Swal.fire({
         title: staff ? 'New activation code' : 'Create staff account',
         ...(staff ? {width: 520, customClass: {popup: 'hi-staff-code-dialog'}} : {}),
@@ -64,7 +72,14 @@ async function createStaffAccount(staff) {
             ${staff ? `<div class="hi-staff-code-summary">
                 <strong>${escapeText(adminName(staff))}</strong>
                 <span>${escapeText([staff.system_id, staff.role === 'admin' ? 'Admin' : staff.role.toUpperCase(), staff.assigned_barangay].filter(Boolean).join(' · '))}</span>
-            </div><p>A new code replaces the previous one.</p>` : `
+            </div>
+            <div class="hi-staff-code-summary">
+                <strong>Verified roster check</strong>
+                <p data-roster-status role="status">Checking employee ID and assignment…</p>
+                <ul data-roster-differences class="grid gap-1" hidden></ul>
+                <div data-roster-add hidden><button type="button" class="hi-staff-action">Add roster entry</button></div>
+            </div>
+            <p>A new code replaces the previous one.</p>` : `
             <p class="rounded-xl bg-emerald-50 p-4 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100">Verify the employee’s ID and assignment in person before issuing a code.</p>
             <label class="font-semibold">Verified employee<select class="${inputStyle}" name="employee_id" required disabled><option value="">Loading roster…</option></select></label>
             <p data-roster-status role="status"></p>`}
@@ -74,10 +89,11 @@ async function createStaffAccount(staff) {
                 <option value="email">Send to the employee’s Gmail</option>
               </select>
             </label>
+            ${staff ? '<p data-roster-email-hint role="status" hidden>The saved Gmail differs from the verified roster. Use in-person delivery or ask HRIS to reconcile the address.</p>' : ''}
             <div data-delivery-email hidden>
               <label class="font-semibold">${staff?.delivery_email ? 'Saved Gmail' : 'Employee’s Gmail'}<input class="${inputStyle}" type="email" name="delivery_email" autocomplete="off" maxlength="255" readonly disabled></label>
               <p class="mt-1 text-sm">${staff?.delivery_email
-                ? escapeText(staffDeliveryStatus[staff.last_email_delivery] || 'The saved address will be reused.')
+                ? escapeText(staff.last_email_delivery ? 'Previous email · ' + (staffDeliveryStatus[staff.last_email_delivery] || staffDeliveryStatus.unconfirmed) : 'Uses the saved Gmail address.')
                 : 'Uses the verified Gmail saved in the HRIS roster.'}</p>
             </div>
             <label class="flex items-start gap-2 font-medium"><input type="checkbox" name="identity_checked" required> I checked the employee’s ID and assignment in person.</label>
@@ -89,12 +105,18 @@ async function createStaffAccount(staff) {
             const form = popup.querySelector('form');
             form.addEventListener('submit', event => { event.preventDefault(); Swal.clickConfirm(); });
             const { employee_id, delivery_method, delivery_email } = form.elements;
+            const confirm = Swal.getConfirmButton();
+            if (staff) confirm.disabled = true;
             const updateDelivery = () => {
-                const employee = employees.find(row => row.employee_id === (staff?.employee_id || employee_id?.value)?.toUpperCase());
+                const employeeId = (staff?.employee_id || employee_id?.value)?.trim().toUpperCase();
+                const employee = employees.find(row => row.employee_id === employeeId);
                 const role = staff?.role || employee?.role;
                 const email = staff?.delivery_email || employee?.email || '';
+                const emailMatches = !staff || !employee || email === employee.email;
                 const emailOption = delivery_method.querySelector('option[value="email"]');
-                emailOption.disabled = role === 'admin' || !email;
+                emailOption.disabled = role === 'admin' || !email || !emailMatches;
+                const emailHint = form.querySelector('[data-roster-email-hint]');
+                if (emailHint) emailHint.hidden = emailMatches || role === 'admin';
                 if (emailOption.disabled && delivery_method.value === 'email') delivery_method.value = 'manual';
                 delivery_email.value = email;
                 const byEmail = delivery_method.value === 'email';
@@ -114,7 +136,32 @@ async function createStaffAccount(staff) {
             HealthIntelStaffAccess.roster().then(rows => {
                 if (!form.isConnected) return;
                 employees = rows;
-                if (employee_id) {
+                if (staff) {
+                    const { rosterEntry, mismatches } = activationRosterCheck(staff, rows);
+                    reissueReady = Boolean(rosterEntry) && mismatches.length === 0;
+                    confirm.disabled = !reissueReady;
+                    if (reissueReady) {
+                        status.textContent = 'Employee ID ' + rosterEntry.employee_id + ' matches the verified roster.';
+                    } else if (!rosterEntry) {
+                        status.textContent = 'Employee ID ' + (staff.employee_id || 'unavailable') +
+                            ' has no verified roster entry. Add it after checking the employee’s ID and assignment.';
+                        const add = form.querySelector('[data-roster-add]');
+                        add.hidden = !staff.employee_id;
+                        add.querySelector('button').onclick = () => {
+                            addMissingRosterEntry = true;
+                            Swal.close();
+                        };
+                    } else {
+                        status.textContent = 'Ask HRIS to reconcile these fields before issuing a new code.';
+                        const differences = form.querySelector('[data-roster-differences]');
+                        differences.hidden = false;
+                        for (const [label, pending, verified] of mismatches) {
+                            const item = document.createElement('li');
+                            item.textContent = label + ' · Pending account: ' + pending + ' · Verified roster: ' + verified;
+                            differences.append(item);
+                        }
+                    }
+                } else {
                     const eligible = rows.filter(row => !Number(row.account_in_use) && (row.role !== 'admin' || row.admin_review === 'approved'));
                     const placeholder = new Option('Choose employee', '', true, true);
                     placeholder.disabled = true;
@@ -131,7 +178,7 @@ async function createStaffAccount(staff) {
         },
         preConfirm: async () => {
             const form = Swal.getHtmlContainer().querySelector('form');
-            if (!form.reportValidity()) return false;
+            if ((staff && !reissueReady) || !form.reportValidity()) return false;
             const employee = staff || employees.find(row => row.employee_id === form.elements.employee_id.value);
             if (!employee) {
                 Swal.showValidationMessage('Select an employee from the verified roster.');
@@ -144,10 +191,6 @@ async function createStaffAccount(staff) {
             data.identity_checked = form.elements.identity_checked.checked;
             if (staff) data.reissue_system_id = staff.system_id;
             try {
-                if (staff?.role === 'bhw') {
-                    data.barangay_id = (await loadBarangays()).find(barangay => barangay.name === staff.assigned_barangay)?.id;
-                    if (!data.barangay_id) throw Error('The assigned barangay could not be found.');
-                }
                 const response = await fetch('http://localhost:3000/api/superadmin/staff-accounts', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
                 });
@@ -160,6 +203,10 @@ async function createStaffAccount(staff) {
             }
         }
     });
+    if (addMissingRosterEntry) {
+        if (await HealthIntelStaffAccess.addRosterEntry(staff)) return createStaffAccount(staff);
+        return;
+    }
     if (result.isDenied && staff) return cancelStaffAccount(staff);
     if (!result.isConfirmed) return;
     const { system_id, code, expires_at, email_delivery, delivery_recipient, delivery_method, requested_recipient } = result.value;

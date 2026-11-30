@@ -21,7 +21,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Health-Intel Epidemiological Profiling System" />
     <title>Portal | HEALTH-INTEL</title>
-    <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261123-map-type" />
+    <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261130-followup-assessment" />
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261123-map-periods" />
     <link
       rel="stylesheet"
@@ -37,9 +37,9 @@
       <link rel="stylesheet" href="assets/css/shared/encoding-controls.css?v=20261112-purok-menu">
     <link rel="stylesheet" href="assets/css/shared/patient-picker.css?v=20261127-picker-controls">
     <script src="assets/js/shared/patient-picker.js?v=20261127-picker-controls"></script>
-    <script src="assets/js/shared/encoding-controls.js?v=20261115-purok-options"></script>
-    <script src="assets/js/shared/patient-visits.js?v=20261129-measurements"></script>
-    <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261126-referral-workspace">
+    <script src="assets/js/shared/encoding-controls.js?v=20261130-condition-classification"></script>
+    <script src="assets/js/shared/patient-visits.js?v=20261130-vital-limits"></script>
+    <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261130-direct-slip">
     <link rel="stylesheet" href="assets/css/shared/resident-vital.css">
     <link rel="stylesheet" href="assets/css/shared/portal-responsive.css?v=20261120-loading">
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
@@ -445,8 +445,8 @@
               </div>
             </div>
             <p data-referral-status role="status"></p>
-            <div data-referral-list class="hi-referral-list"></div>
-            <div data-referral-pages class="hi-referral-pages"></div>
+            <div data-referral-list class="hi-referral-list" tabindex="-1" aria-labelledby="mho-referral-list-title"></div>
+            <div data-referral-pages class="mho-numbered-pages"></div>
           </section>
           <section id="mho-followup-panel" class="walkin-card mho-referral-section" aria-labelledby="mho-followup-heading" hidden></section>
         </section>
@@ -466,7 +466,6 @@
         <header class="walkin-entry-heading"><div><h2 id="walkin-dialog-title">Add walk-in patient</h2></div><button id="walkin-dialog-close" type="button" aria-label="Close patient entry">×</button></header>
           <form id="mho-walkin-form" class="walkin-card walkin-form" novalidate>
             <div class="walkin-form-intro"><p>Complete the four steps. Fields marked * are required; closing keeps your unfinished entries.</p><button id="walkin-retry-options" type="button" class="walkin-retry" hidden>Retry loading choices</button></div>
-            <p id="walkin-linked-intake" class="walkin-help" hidden></p>
             <div id="walkin-progress" class="walkin-progress"><p id="walkin-step-status" role="status">Step 1 of 4 · Patient</p><ol><li><span>1</span>Patient</li><li><span>2</span><span class="hi-picker-stage-label" data-short="Visit">Consultation</span></li><li><span>3</span><span class="hi-picker-stage-label" data-short="Vitals">Measurements</span></li><li><span>4</span><span class="hi-picker-stage-label" data-short="Notes">Condition &amp; notes</span></li></ol></div>
             <div id="walkin-patient-step" class="walkin-section">
               <div class="walkin-section-heading"><span class="walkin-step">1</span><div><h2>Resident details</h2><p>Use the patient’s recorded identity and home barangay.</p></div></div>
@@ -484,18 +483,26 @@
             </div>
             <div class="walkin-section">
               <div class="walkin-section-heading"><span class="walkin-step">2</span><div><h2>Consultation details</h2><p>Choose how the patient was seen and whether this is a new disease case or a returning visit.</p></div></div>
-              <div class="walkin-grid">
-                <div class="walkin-field"><label for="walkin-transaction">Mode of transaction *</label><select id="walkin-transaction"><option>Walk-in</option><option>Referral</option></select></div>
-                <div class="walkin-field"><label for="walkin-nature">Visit type *</label><select id="walkin-nature"><option value="New consultation/case">New Consultation</option><option value="Follow-up visit">Follow-up visit</option></select></div>
+              <div class="walkin-grid" id="walkin-consultation-fields">
+                <div id="walkin-linked-referral-context" class="walkin-full walkin-referral-context" hidden>
+                  <strong id="walkin-linked-intake"></strong>
+                  <p id="walkin-linked-concern" class="walkin-help"></p>
+                </div>
+                <div class="walkin-field" id="walkin-transaction-field"><label for="walkin-transaction">Mode of transaction *</label><select id="walkin-transaction"><option>Walk-in</option><option>Referral</option></select></div>
+                <div class="walkin-field" id="walkin-linked-transaction-field" hidden><label for="walkin-linked-transaction">Mode of transaction</label><input id="walkin-linked-transaction" value="Referral" readonly></div>
+                <div class="walkin-field">
+                  <label for="walkin-visit-type">Visit type</label><input id="walkin-visit-type" value="New consultation / case" readonly>
+                  <select id="walkin-nature" hidden><option value="New consultation/case">New consultation / case</option><option value="Follow-up visit">Follow-up visit</option></select>
+                </div>
                 <div class="walkin-field"><label for="walkin-date">Consultation date *</label><input id="walkin-date" type="date" min="1900-01-01" required><p class="walkin-help">For a new case, this is the date used in disease reports.</p></div>
-                <div class="walkin-field"><label for="walkin-time-hour">Consultation time *</label><div class="hi-consultation-time"><input id="walkin-time-hour" required inputmode="numeric" maxlength="2" placeholder="Hour" aria-label="Consultation hour, 1 to 12"><input id="walkin-time-minute" required inputmode="numeric" maxlength="2" placeholder="Min" aria-label="Consultation minutes, 00 to 59"><select id="walkin-time-period" aria-label="Consultation AM or PM"><option value="">AM/PM</option><option>AM</option><option>PM</option></select></div><p class="walkin-help">Use the recorded time in the Philippines.</p></div>
-                <div id="walkin-referral-fields" class="walkin-full walkin-referral-grid" hidden><p class="walkin-full walkin-help">For a BHW referral already in Health-Intel, open Incoming referrals and select Record clinical assessment to link this consultation.</p><div class="walkin-field"><label for="walkin-referred-by">Referring health worker / facility <span class="walkin-help">(optional)</span></label><input id="walkin-referred-by" maxlength="500" placeholder="Provider or referring facility"></div><div class="walkin-field"><label for="walkin-referral-reason">Reason for referral *</label><textarea id="walkin-referral-reason" maxlength="1000" rows="2" placeholder="Enter why the patient was referred. If verbal, indicate “Verbal referral.”"></textarea></div></div>
+                <div class="walkin-field"><label for="walkin-time-hour">Consultation time *</label><div class="hi-consultation-time"><input id="walkin-time-hour" required inputmode="numeric" maxlength="2" placeholder="Hour" aria-label="Consultation hour, 1 to 12"><input id="walkin-time-minute" required inputmode="numeric" maxlength="2" placeholder="Min" aria-label="Consultation minutes, 00 to 59"><select id="walkin-time-period" aria-label="Consultation AM or PM"><option value="" selected disabled hidden>AM/PM</option><option>AM</option><option>PM</option></select></div><p class="walkin-help">Use the recorded time in the Philippines.</p></div>
+                <div id="walkin-referral-fields" class="walkin-full walkin-referral-grid" hidden><p id="walkin-referral-source-help" class="walkin-full walkin-help">Use this form for referrals received on paper or verbally. For a referral sent through Health-Intel, start from Incoming referrals.</p><div class="walkin-field"><label for="walkin-referred-by"><span id="walkin-referral-source-label">Referring health worker / facility (optional)</span></label><input id="walkin-referred-by" maxlength="500" placeholder="Provider or referring facility"></div><div class="walkin-field"><label id="walkin-referral-reason-label" for="walkin-referral-reason">Reason for referral *</label><textarea id="walkin-referral-reason" maxlength="1000" rows="2" placeholder="Enter why the patient was referred. If verbal, indicate “Verbal referral.”"></textarea></div></div>
                 <div id="walkin-existing-case-fields" class="walkin-full walkin-linked-case" hidden><div class="walkin-field"><label for="walkin-existing-case">Select the existing disease case *</label><select id="walkin-existing-case" disabled><option value="">Enter patient details to find a case</option></select></div><p id="walkin-existing-case-note" class="walkin-help" role="status">Match the name, suffix, birthdate and barangay to select the original case.</p><button id="walkin-retry-matches" type="button" class="walkin-retry" hidden>Retry matching cases</button></div>
               </div>
             </div>
             <div class="walkin-section">
               <div class="walkin-section-heading"><span class="walkin-step">3</span><div><h2>Measurements</h2><p>Enter the blood pressure, temperature, height and weight recorded at this consultation.</p></div></div>
-              <div class="walkin-grid"><div class="hi-pressure-temperature-row walkin-full"><div class="walkin-field hi-bp-field"><label for="walkin-bp">Blood pressure (mmHg) *</label><input id="walkin-bp" inputmode="numeric" maxlength="7" required><p class="walkin-help">Systolic / diastolic</p></div><div class="walkin-field hi-temperature-field"><label for="walkin-temperature">Temperature (°C) *</label><input id="walkin-temperature" inputmode="decimal" maxlength="6" aria-describedby="walkin-temperature-reference" required><p id="walkin-temperature-reference" class="walkin-help">Below 35.0 °C is low. 38.0 °C or higher is the fever threshold.</p></div></div><div class="walkin-field"><label for="walkin-height">Height (cm) *</label><input id="walkin-height" inputmode="decimal" maxlength="6" required></div><div class="walkin-field"><label for="walkin-weight">Weight (kg) *</label><input id="walkin-weight" inputmode="decimal" maxlength="7" required></div></div>
+              <div class="walkin-grid"><div class="hi-pressure-temperature-row walkin-full"><div class="walkin-field hi-bp-field"><label for="walkin-bp">Blood pressure (mmHg) *</label><input id="walkin-bp" inputmode="numeric" maxlength="7" required><p class="walkin-help">Maximum 300 systolic / 220 diastolic</p></div><div class="walkin-field hi-temperature-field"><label for="walkin-temperature">Temperature (°C) *</label><input id="walkin-temperature" inputmode="decimal" maxlength="5" aria-describedby="walkin-temperature-reference" required><p id="walkin-temperature-reference" class="walkin-help">Maximum 45 °C. Below 35.0 °C is low. 38.0 °C or higher is the fever threshold.</p></div></div><div class="walkin-field"><label for="walkin-height">Height (cm) *</label><input id="walkin-height" inputmode="decimal" maxlength="6" aria-describedby="walkin-height-limit" required><p class="walkin-help" id="walkin-height-limit">Maximum 300 cm</p></div><div class="walkin-field"><label for="walkin-weight">Weight (kg) *</label><input id="walkin-weight" inputmode="decimal" maxlength="6" aria-describedby="walkin-weight-limit" required><p class="walkin-help" id="walkin-weight-limit">Maximum 700 kg</p></div></div>
             </div>
             <div class="walkin-section">
               <div class="walkin-section-heading"><span class="walkin-step">4</span><div><h2>Condition and consultation notes</h2><p>Review the case and record the findings from this consultation.</p></div></div>
@@ -504,7 +511,7 @@
                 <div id="walkin-condition-fields" class="walkin-field walkin-full">
                   <div class="hi-condition-field"><label for="walkin-disease">Reported disease / condition *</label>
                   <select id="walkin-disease"><option value="">Loading conditions…</option></select><p id="walkin-disease-note" class="hi-field-help">Choose the condition from the available medical information.</p>
-                  <div id="walkin-unlisted" class="hi-unlisted-fields" hidden><label for="walkin-reported">Reported condition *</label><input id="walkin-reported" maxlength="255" placeholder="Enter the condition exactly as reported"><label for="walkin-source">Source / reference *</label><input id="walkin-source" maxlength="500" placeholder="For example: clinic referral or patient report"><p class="hi-field-help">This case will be saved for MHO review. Recording it does not establish a diagnosis.</p></div></div>
+                  <div id="walkin-unlisted" class="hi-unlisted-fields" hidden><label for="walkin-reported">Reported condition *</label><input id="walkin-reported" maxlength="255" placeholder="Enter the condition exactly as reported"><label for="walkin-source">Source / reference *</label><input id="walkin-source" maxlength="500" placeholder="For example: clinic referral or patient report"><p class="hi-field-help">The recorded condition goes to Condition Classification for a catalog match.</p></div></div>
                   
                 </div>
                 <div class="walkin-field walkin-full"><label for="walkin-remarks">Consultation notes <span class="walkin-help">(optional)</span></label><textarea id="walkin-remarks" maxlength="4000" rows="3" placeholder="Enter the patient’s complaints and the clinician’s findings"></textarea></div>
@@ -521,8 +528,8 @@
     <script src="assets/js/shared/app.js"></script>
     <script src="assets/js/shared/lazy-heatmap.js?v=20261123-map-header"></script>
     <script src="assets/js/mho/mho-insights.js?v=20261118-month-any-year"></script>
-    <script src="assets/js/shared/patient-referrals.js?v=20261127-bhw-workflow"></script>
-    <script src="assets/js/mho/mho-walkins.js?v=20261129-itr-form"></script>
+    <script src="assets/js/shared/patient-referrals.js?v=20261130-referral-cleanup"></script>
+    <script src="assets/js/mho/mho-walkins.js?v=20261130-referral-cleanup"></script>
     <div id="mho-cursor-tooltip" aria-hidden="true"></div>
     <script src="assets/js/mho/mho-disease-review.js?v=20261115-review-refresh"></script>
     <script src="assets/js/shared/patient-case-download.js?v=20261120-placeholder"></script>
