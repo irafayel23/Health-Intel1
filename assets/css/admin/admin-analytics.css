@@ -21,7 +21,7 @@
     min-width: 0;
 }
 .aa-panel h3 { font-size: 1.125rem; font-weight: 700; }
-.aa-panel p, .aa-map-body p { line-height: 1.5; color: var(--aa-muted); font-size: .875rem; }
+.aa-panel p { line-height: 1.5; color: var(--aa-muted); font-size: .875rem; }
 .aa-inline-heading { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-start; }
 .aa-inline-heading > div { flex: 1 1 300px; }
 .aa-columns { display: grid; grid-template-columns: repeat(2,minmax(0, 1fr)); gap: 18px; }
@@ -57,10 +57,6 @@
 .aa-table th, .aa-table td { border-bottom: 1px solid var(--aa-line); padding: 9px 8px; }
 .aa-table thead { background: var(--aa-tint); }
 .aa-table th { position: sticky; top: 0; background: var(--aa-tint); white-space: nowrap; }
-#aa-map { min-height: 360px; height: clamp(360px, 56vh, 620px); border: 1px solid var(--aa-line); border-radius: 12px; z-index: 0; background: var(--aa-tint); }
-#aa-map .aa-map-place { padding: 3px 6px; border-radius: 6px; font-weight: 650; }
-.dark #aa-map .aa-map-place { background: #172436; border-color: #475569; color: #f1f5f9; }
-#aa-map .leaflet-control-attribution { font-size: 10px; }
 #aa-review:not(:empty) { border-top: 1px solid var(--aa-line); margin-top: 18px; padding-top: 12px; }
 @media (max-width: 880px) {
     .aa-columns { grid-template-columns: minmax(0,1fr); }
@@ -91,7 +87,6 @@
 }
 .aa-panels { display: grid; gap: var(--aa-card-gap); min-width: 0; }
 .aa-panels:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; border-radius: 12px; }
-.aa-map-body .aa-filter { margin-top: 0; }
 .aa-card-icon { display: grid; place-items: center; flex: none; border-radius: 12px; }
 .aa-workspace .aa-panel {
     padding: clamp(16px, 2.5vw, 25px);

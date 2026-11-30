@@ -12,7 +12,7 @@ const publicEndpoints = new Set([
 const rules = [
     ['GET', /^\/admin\/registration-evidence\/[^/]+$/, ['superadmin']],
     ['GET', /^\/bhw\/(dataset-analytics|reports\/historical-counts)$/, ['bhw']],
-    ['GET', /^\/mho\/(dataset-analytics|reports\/historical-counts)$/, ['mho']],
+    ['GET', /^\/mho\/(dataset-analytics|reports\/historical-counts|analytics\/heatmap(?:\/options)?)$/, ['mho']],
     ['GET', /^\/bhw\/operational-predictions\/(status|options|prediction|overview)$/, ['bhw']],
     ['GET', /^\/mho\/operational-predictions\/(publication|options|prediction|overview)$/, ['mho']],
     ['GET', /^\/admin\/operational-predictions\/(status|reports|overview|versions|compare\/[a-f0-9-]{36}|runs\/[a-f0-9-]{36}|outcomes\/[a-f0-9-]{36})$/, ['admin']],
@@ -21,7 +21,7 @@ const rules = [
     ['GET', /^\/bhw\/sarima-demo(?:\/options)?$/, ['bhw']],
     ['GET', /^\/mho\/followups$/, ['mho']],
     ['GET', /^\/mho\/sarima-demo(?:\/options)?$/, ['mho']],
-    ['GET', /^\/admin\/analytics\/(datasets|heatmap|historical\.csv|template\.csv|predictions(?:\/(?:demo|published|runs\/[a-f0-9-]{36}))?)$/, ['admin']],
+    ['GET', /^\/admin\/analytics\/(datasets|heatmap(?:\/options)?|historical\.csv|template\.csv|predictions(?:\/(?:demo|published|runs\/[a-f0-9-]{36}))?)$/, ['admin']],
     ['POST', /^\/admin\/analytics\/(datasets\/(?:preview|save)|predictions\/runs)$/, ['admin']],
     ['GET', /^\/session$/, ['bhw', 'mho', 'admin', 'superadmin']],
     ['POST', /^\/logout$/, ['bhw', 'mho', 'admin', 'superadmin']],

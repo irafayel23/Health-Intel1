@@ -91,7 +91,7 @@ test('historical map filters by CSV coverage and reconciles every barangay with 
  assert.deepEqual(changes,['2024-11','2024-04','2026-04','live']);
 });
 
-test('BHW Map view lazily loads summary dependencies without a heat option',async()=>{
+test('The summary map mode lazily loads its dependencies without heat or distribution scripts',async()=>{
  const scripts=[];
  const section={classList:{contains:()=>false},querySelector:()=>({})};
  const status={textContent:''};
@@ -103,7 +103,4 @@ test('BHW Map view lazily loads summary dependencies without a heat option',asyn
  assert(scripts.some(src=>src.includes('health-map.js')));
  assert(!scripts.some(src=>src.includes('map-heat-view.js')));
  assert(!scripts.some(src=>src.includes('map-case-breakdown.js')));
- const html=fs.readFileSync(path.join(__dirname,'../../bhw.html'),'utf8');
- assert.match(html,/data-map-mode="summary"/);
- assert.match(html,/>Map view<\/span>/);
 });

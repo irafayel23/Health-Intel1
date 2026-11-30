@@ -81,6 +81,11 @@ test('Admin-only routes and the existing MHO and BHW boundaries stay separate', 
         assert.deepEqual(rule[2], ['admin']);
     }
     const permitted = (method, path) => rules.find(([verb, pattern]) => verb === method && pattern.test(path))?.[2];
+    for (const role of ['admin', 'mho']) {
+        for (const suffix of ['', '/options']) {
+            assert.deepEqual(permitted('GET', '/' + role + '/analytics/heatmap' + suffix), [role]);
+        }
+    }
     const run = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
     for (const action of ['reports', 'runs', 'runs/' + run + '/probability', 'publish']) {
         assert.deepEqual(permitted('POST','/admin/operational-predictions/' + action), ['admin']);
@@ -88,6 +93,54 @@ test('Admin-only routes and the existing MHO and BHW boundaries stay separate', 
     }
     assert.deepEqual(permitted('GET','/mho/operational-predictions/prediction'), ['mho']);
     assert.deepEqual(permitted('GET','/bhw/operational-predictions/prediction'), ['bhw']);
+});
+
+test('Admin and MHO heatmaps expose identical filtered aggregates through their own read-only routes', async () => {
+    const { registerAdminAnalyticsRoutes } = require('../routes/admin-analytics-routes');
+    const routes = new Map();
+    const counts = Object.fromEntries(DISEASES.map(name => [name, 0]));
+    registerAdminAnalyticsRoutes({
+        get: (path, handler) => routes.set(path, handler),
+        post() {}
+    }, {}, {reports: async () => [
+        {barangay:'Alegria', confirmed:true, total:0, counts},
+        {barangay:'Caliban', confirmed:false, total:0, counts}
+    ]}, {});
+    async function request(role, userRole, suffix = '', query = {}) {
+        const handler = routes.get('/api/' + role + '/analytics/heatmap' + suffix);
+        const res = {
+            code:200, set() {}, status(code) {this.code = code; return this;},
+            json(body) {this.body = body;}
+        };
+        await handler({user:{role:userRole}, query}, res);
+        return res;
+    }
+
+    for (const suffix of ['', '/options']) {
+        for (const role of ['admin', 'mho']) {
+            for (const other of ['admin', 'mho', 'bhw', 'superadmin'].filter(value => value !== role)) {
+                assert.equal((await request(role, other, suffix)).code, 403);
+            }
+        }
+    }
+    const options = (await request('mho', 'mho', '/options')).body.data;
+    assert.deepEqual(options, (await request('admin', 'admin', '/options')).body.data);
+    assert.equal(options.diseases.length, 10);
+    assert.equal(options.barangays.length, 7);
+    for (const query of [
+        {period:'2023-11', disease:'Cough', barangay:'Blumentritt'},
+        {period:options.current, disease:'Cough', barangay:'all'}
+    ]) {
+        const mho = await request('mho', 'mho', '', query);
+        const admin = await request('admin', 'admin', '', query);
+        assert.equal(mho.code, 200);
+        assert.deepEqual(mho.body, admin.body);
+        if (query.barangay === 'Blumentritt') {
+            assert.deepEqual(mho.body.data.rows.map(row => row.barangay), ['Blumentritt']);
+        } else {
+            assert.deepEqual(mho.body.data.rows.map(row => row.cases), [0, null]);
+        }
+    }
 });
 
 test('only Admin can confirm reports, start runs, prepare probabilities and publish', async () => {

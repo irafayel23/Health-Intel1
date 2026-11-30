@@ -230,6 +230,7 @@ function createAdminAnalytics(db, operational, { directory = storage, now = () =
 
     return {
         datasets, preview, save, map,
+        mapOptions: () => ({ diseases: DISEASES, barangays: BARANGAYS, current: latest() }),
         exportCsv: async () => stringify((await historical()).rows, { header: true, columns }),
         template: () => stringify([], { header: true, columns })
     };

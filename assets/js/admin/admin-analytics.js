@@ -1,10 +1,9 @@
 (() => {
     const $ = id => document.getElementById('aa-' + id);
-    if (!$('map') || !$('tabs')) return;
+    if (!$('tabs')) return;
     const endpoint = () => (window.HealthIntel?.apiOrigin || 'http://localhost:3000') + '/api/admin/analytics';
     const fmt = value => value == null ? '—' : Number(value).toLocaleString('en-PH', {maximumFractionDigits: 1});
-    const monthLabels = Array.from({length:12}, (_, i) => new Date(2020, i, 1).toLocaleString('en', {month:'long'}));
-    let metadata, dataRequest, upload, preview, map, mapLayers, mapRequest, leafletRequest;
+    let metadata, dataRequest, upload, preview;
 
     function node(tag, value) {
         const element = document.createElement(tag);
@@ -93,114 +92,12 @@
             metadata = value;
             renderDatasets(value);
             window.HealthIntelMonthlyUpdates?.setDatasets(value.versions);
-            for (const id of ['map-disease','published-disease']) select(id, value.diseases, id === 'map-disease' ? 'All study diseases' : null);
-            for (const id of ['map-barangay','published-barangay']) select(id, value.barangays, id === 'map-barangay' ? 'All barangays' : null);
-            const year = Number(value.current.slice(0,4));
-            select('map-year', Array.from({length:year - 2023 + 1},(_,i)=>String(year-i)));
-            if (!$('map-month').options.length) {
-                updateMapMonths();
-                $('map-month').value = value.current.slice(5);
-            }
+            select('published-disease', value.diseases);
+            select('published-barangay', value.barangays);
             return value;
         }).finally(() => {dataRequest = null;});
         return dataRequest;
     }
-    function updateMapMonths() {
-        const year = $('map-year').value;
-        const months = monthLabels.map((label, i) => [String(i + 1).padStart(2, '0'), label]);
-        select('map-month', months.filter(([month]) => year + '-' + month <= metadata.current));
-    }
-
-    async function leaflet() {
-        if (window.L) return window.L;
-        if (!leafletRequest) {
-            leafletRequest = new Promise((resolve, reject) => {
-                const script = node('script');
-                script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-                const timer = setTimeout(() => {script.remove(); reject(Error('Map could not load. Reopen Heatmap Cases to retry.'));}, 10000);
-                script.onload = () => {clearTimeout(timer); resolve(window.L);};
-                script.onerror = () => {clearTimeout(timer); script.remove(); reject(Error('Map could not load. Reopen Heatmap Cases to retry.'));};
-                document.head.append(script);
-            }).catch(error => {leafletRequest = null; throw error;});
-        }
-        return leafletRequest;
-    }
-    async function drawMap(result, signal) {
-        const L = await leaflet();
-        const response = await fetch('assets/img/maps/murcia-pilot-barangays.geojson', {signal});
-        if (!response.ok) throw Error('Map boundaries could not load.');
-        const geo = await response.json();
-        if (signal.aborted) return;
-        if (!map) {
-            const container = $('map');
-            map = L.map(container);
-            const fullscreen = window.HealthIntelMapFullscreen.bind(container, () => {
-                map.invalidateSize({animate:false});
-            });
-            L.DomEvent.disableClickPropagation(fullscreen.controls);
-            L.DomEvent.disableScrollPropagation(fullscreen.controls);
-            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom:19
-            }).addTo(map);
-            map.attributionControl.addAttribution('Barangay boundaries: NAMRIA/PSA via OCHA COD-AB');
-        }
-        const counts = new Map(result.rows.map(row => [row.barangay, row]));
-        const markers = L.layerGroup();
-        const boundaries = L.geoJSON(geo, {
-            filter: feature => counts.has(feature.properties.name),
-            style: {color:'#334c79', weight:1.5, dashArray:'5 4', fillOpacity:.05},
-            interactive: false,
-            onEachFeature: (feature, layer) => {
-                const row = counts.get(feature.properties.name);
-                const count = row.cases == null ? 'No confirmed count' : fmt(row.cases) + (row.cases === 1 ? ' case' : ' cases');
-                const size = $('map').clientWidth < 600 ? 48 : 64;
-                const circle = window.HealthIntelMapDetails.marker({activity:{observed_cases:row.cases}},false);
-                const marker = L.marker(layer.getBounds().getCenter(), {
-                    icon:L.divIcon({className:'heatmap-summary-marker',html:circle,iconSize:[size,size],iconAnchor:[size/2,size/2]}),
-                    title:row.barangay + ': ' + count
-                }).addTo(markers);
-                marker.bindTooltip(node('span',row.barangay), {
-                    permanent:true, direction:'bottom', offset:[0,size/2 - 3], className:'aa-map-place'
-                });
-                const details = node('div');
-                details.append(node('strong',row.barangay),node('p',count + ' · ' + readableMonth(result.period,'long')),node('p',row.status));
-                marker.bindPopup(details, {offset:[0,-size/2]});
-            }
-        });
-        mapLayers = L.layerGroup([boundaries,markers]).addTo(map);
-        $('map').hidden = false;
-        map.invalidateSize({pan:false});
-        const bounds = boundaries.getBounds();
-        if (bounds.isValid()) map.fitBounds(bounds, {padding:[32,40], maxZoom:14, animate:false});
-    }
-    async function loadMap() {
-        mapRequest?.abort();
-        const requestID = new AbortController();
-        mapRequest = requestID;
-        const signal = AbortSignal.any([requestID.signal, AbortSignal.timeout(25000)]);
-        status('map-status','Loading recorded case counts…');
-        if (mapLayers) {map.closePopup(); map.stop(); mapLayers.remove(); mapLayers = null;}
-        try {
-            await getData();
-            if (requestID.signal.aborted) return;
-            const params = new URLSearchParams({period:$('map-year').value + '-' + $('map-month').value, disease:$('map-disease').value, barangay:$('map-barangay').value});
-            const result = await request('/heatmap?' + params, {signal});
-            if (requestID.signal.aborted) return;
-            const known = result.rows.filter(row => row.cases != null);
-            const label = result.source + ' · ' + result.period + ' · ' + (known.length ? fmt(known.reduce((sum,row)=>sum+row.cases,0)) + ' recorded cases' : 'No confirmed counts');
-            status('map-status',label);
-            try {
-                await drawMap(result, signal);
-            } catch (error) {
-                if (requestID.signal.aborted) return;
-                $('map').hidden = true;
-                status('map-status', label + ' · ' + error.message, true);
-            }
-        } catch (error) {
-            if (!requestID.signal.aborted) status('map-status',error.message,true);
-        }
-    }
-
     function busy(button, output, work) {
         return async event => {
             event?.preventDefault();
@@ -296,8 +193,6 @@
             (source === 'published' && !result.current_data_matches ? ' · Source reports have changed since publication' : ''));
         showProbability(result.experimental_probability, source);
     }));
-    ['map-month','map-disease','map-barangay'].forEach(id => $(id).addEventListener('change',loadMap));
-    $('map-year').addEventListener('change',() => {updateMapMonths(); loadMap();});
     const workspace = document.getElementById('view-admin-analytics');
     const tabs = [...$('tabs').querySelectorAll('[role="tab"]')];
     function loadMetadata() {
@@ -349,10 +244,7 @@
             window.HealthIntelMonthlyUpdates?.setActive(analytics && $('tab-training').getAttribute('aria-selected') === 'true');
             if (!analytics && view !== 'view-admin-heatmap') return;
             workspace.closest('.admin-page-scroll')?.scrollTo(0, 0);
-            if (view === 'view-admin-heatmap') {
-                void loadMap();
-                return;
-            }
+            if (!analytics) return;
             if ($('tab-predictive').getAttribute('aria-selected') !== 'true') loadMetadata();
         }
     };

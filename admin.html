@@ -18,8 +18,8 @@
     <link rel="stylesheet" href="assets/css/shared/mho.css" />
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261115-comparison" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261124-admin-fullscreen" />
-    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261128-monthly-review" />
+    <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261130-shared-heatmap" />
+    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261130-shared-heatmap" />
     <link rel="stylesheet" href="assets/css/admin/admin-overview.css?v=1" />
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -316,21 +316,21 @@
             </section>
           </div>
 
-          <section id="view-admin-heatmap" class="view-section" aria-labelledby="admin-heatmap-title">
-            <div class="admin-list-card">
-              <header class="admin-list-header">
+          <section id="view-admin-heatmap" class="view-section" aria-labelledby="admin-heatmap-title" data-case-heatmap="admin">
+            <div class="case-heatmap-card">
+              <header class="case-heatmap-header">
                 <h1 id="admin-heatmap-title">Heatmap Cases</h1>
                 <p>Recorded case totals across the seven pilot barangays.</p>
               </header>
-              <div class="admin-list-body admin-analytics aa-map-body">
-                <div class="aa-filter">
-                  <label>Year<select id="aa-map-year"></select></label>
-                  <label>Month<select id="aa-map-month"></select></label>
-                  <label>Disease<select id="aa-map-disease"><option value="all">All study diseases</option></select></label>
-                  <label>Barangay<select id="aa-map-barangay"><option value="all">All barangays</option></select></label>
+              <div class="case-heatmap-body">
+                <div id="aa-map-filters" class="case-heatmap-filters" role="group" aria-label="Filter case map">
+                  <label>Year<select id="aa-map-year" data-map-filter="year" disabled></select></label>
+                  <label>Month<select id="aa-map-month" data-map-filter="month" disabled></select></label>
+                  <label>Disease<select id="aa-map-disease" data-map-filter="disease" disabled><option value="all">All study diseases</option></select></label>
+                  <label>Barangay<select id="aa-map-barangay" data-map-filter="barangay" disabled><option value="all">All barangays</option></select></label>
                 </div>
-                <p id="aa-map-status" class="aa-status" role="status"></p>
-                <div id="aa-map" aria-label="Map of recorded cases by barangay"></div>
+                <p id="aa-map-status" class="case-heatmap-status" role="status" data-map-status>Loading recorded case counts…</p>
+                <div id="aa-map" class="case-heatmap-canvas" role="region" aria-label="Map of recorded cases by barangay" hidden></div>
               </div>
             </div>
           </section>
@@ -629,7 +629,8 @@
     <script src="assets/js/admin/operational-monthly.js?v=20261128-cmp-label"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
-    <script src="assets/js/admin/admin-analytics.js?v=20261129-forecast-first"></script>
+    <script src="assets/js/shared/case-heatmap.js?v=20261130-shared-heatmap"></script>
+    <script src="assets/js/admin/admin-analytics.js?v=20261130-shared-heatmap"></script>
     <script src="assets/js/shared/staff-access.js?v=4"></script>
     <script src="assets/js/admin/admin-records.js?v=20261111-page-start"></script>
     <script src="assets/js/admin/admin-registry.js?v=20261107-dialog-actions"></script>

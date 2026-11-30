@@ -21,15 +21,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Health-Intel Epidemiological Profiling System" />
     <title>Portal | HEALTH-INTEL</title>
-    <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261130-followup-assessment" />
-    <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261123-map-periods" />
+    <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261130-shared-heatmap" />
+    <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261130-shared-heatmap" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="assets/js/shared/chart-theme.js?v=20261101-summary-cards"></script>
-    <link rel="stylesheet" href="assets/css/mho/mho-page.css?v=20261126-referral-workspace" />
+    <link rel="stylesheet" href="assets/css/mho/mho-page.css?v=20261130-shared-heatmap" />
   
     <!-- Built with npm --prefix tools/styles run build:mho. -->
     <link rel="stylesheet" href="assets/css/mho/mho-utilities.css?v=20261113-dataset" />
@@ -286,24 +286,23 @@
                 <option value="12">December</option></select></label><div id="mortality-chart-wrap" class="relative h-64 mt-4"><canvas id="mortalityChart" role="img" aria-label="Disease distribution donut chart"></canvas></div><div id="mortality-empty" class="hidden rounded-xl border border-dashed border-[hsl(var(--border))] p-6 my-5 text-center" role="status"><i data-lucide="pie-chart" class="w-9 h-9 mx-auto mb-3 text-[hsl(var(--muted-foreground))]"></i><p class="font-semibold">No matching dataset cases</p><p class="text-sm text-[hsl(var(--muted-foreground))] leading-relaxed mt-2">The donut appears when this selection contains records. No slices are added for zero cases.</p></div><div id="mortality-table" class="sr-only" role="region" aria-label="Disease distribution data"></div><p class="text-xs text-[hsl(var(--muted-foreground))] leading-relaxed mt-4">Shares describe dataset case counts, not population disease rates.</p></section></div>
 <p id="analytics-data-context" class="text-xs text-[hsl(var(--muted-foreground))] leading-relaxed" aria-live="polite">Loading record coverage…</p></div></div>
 
-        <section id="view-heatmap" class="view-section hidden white-panel mho-map-panel" aria-labelledby="mho-map-title">
-          <header class="mho-map-toolbar">
-            <div>
-              <span class="walkin-eyebrow">Heatmap Cases</span>
-              <h1 id="mho-map-title">Municipality Map</h1>
-              <p id="heatmap-status" role="status">Loading map…</p>
+        <section id="view-heatmap" class="view-section hidden" aria-labelledby="mho-map-title" data-case-heatmap="mho">
+          <div class="case-heatmap-card">
+            <header class="case-heatmap-header">
+              <h1 id="mho-map-title">Heatmap Cases</h1>
+              <p>Recorded case totals across the seven pilot barangays.</p>
+            </header>
+            <div class="case-heatmap-body">
+              <div id="mho-map-filters" class="case-heatmap-filters" role="group" aria-label="Filter case map">
+                <label>Year<select id="mho-map-year" data-map-filter="year" disabled></select></label>
+                <label>Month<select id="mho-map-month" data-map-filter="month" disabled></select></label>
+                <label>Disease<select id="mho-map-disease" data-map-filter="disease" disabled><option value="all">All study diseases</option></select></label>
+                <label>Barangay<select id="mho-map-barangay" data-map-filter="barangay" disabled><option value="all">All barangays</option></select></label>
+              </div>
+              <p id="heatmap-status" class="case-heatmap-status" role="status" data-map-status>Loading recorded case counts…</p>
+              <div id="murciaMap" class="case-heatmap-canvas" role="region" aria-label="Map of recorded cases by barangay" hidden></div>
             </div>
-            <div id="mho-map-filters" class="mho-map-filters" role="group" aria-label="Map period">
-              <label for="mho-map-year">Year
-                <select id="mho-map-year" aria-describedby="mho-map-period-status" disabled></select>
-              </label>
-              <label for="mho-map-month">Month
-                <select id="mho-map-month" aria-describedby="mho-map-period-status" disabled></select>
-              </label>
-              <p id="mho-map-period-status" role="status" hidden></p>
-            </div>
-          </header>
-          <div id="murciaMap" class="mho-municipal-map" role="region" aria-label="Barangay case map"></div>
+          </div>
         </section>
 
         <div id="view-predictive" class="view-section hidden mx-auto w-full max-w-[1440px] min-w-0 [&_[hidden]]:!hidden">
@@ -526,7 +525,9 @@
 
 
     <script src="assets/js/shared/app.js"></script>
-    <script src="assets/js/shared/lazy-heatmap.js?v=20261123-map-header"></script>
+    <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
+    <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
+    <script src="assets/js/shared/case-heatmap.js?v=20261130-shared-heatmap"></script>
     <script src="assets/js/mho/mho-insights.js?v=20261118-month-any-year"></script>
     <script src="assets/js/shared/patient-referrals.js?v=20261130-referral-cleanup"></script>
     <script src="assets/js/mho/mho-walkins.js?v=20261130-referral-cleanup"></script>

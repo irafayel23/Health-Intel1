@@ -59,15 +59,17 @@ test('even many High Risk patients cannot become a barangay High Risk assessment
     }
 });
 
-test('MHO map shows historical filters and omits draft volume bands while BHW keeps its own legend',()=>{
- const mho = fs.readFileSync(path.join(__dirname,'../../mho.html'),'utf8').split('id="view-heatmap"')[1].split('id="view-predictive"')[0];
- assert.doesNotMatch(mho,/mho-map-source|Data source/);
- assert.match(mho,/mho-map-year/);
- assert.match(mho,/walkin-eyebrow">Heatmap Cases<\/span>\s*<h1 id="mho-map-title">Municipality Map/);
- assert.match(mho,/mho-map-month/);
- assert.doesNotMatch(mho,/heatmap-legend|indicative pilot barangay|1-10 cases/);
- const bhw = fs.readFileSync(path.join(__dirname,'../../bhw.html'),'utf8');
- assert.match(bhw,/<div class="heatmap-legend"[^>]*>[\s\S]*?1-10 cases/);
+test('MHO and Admin map panels share four filters and omit draft volume bands',()=>{
+ for (const [role, id] of [['mho','view-heatmap'],['admin','view-admin-heatmap']]) {
+  const panel = fs.readFileSync(path.join(__dirname,'../../'+role+'.html'),'utf8').split('id="'+id+'"')[1].split('</section>')[0];
+  assert.match(panel,/class="case-heatmap-card"/);
+  assert.match(panel,/<h1[^>]*>Heatmap Cases<\/h1>/);
+  assert.deepEqual([...panel.matchAll(/data-map-filter="([^"]+)"/g)].map(match=>match[1]),['year','month','disease','barangay']);
+  assert.doesNotMatch(panel,/mho-map-source|Data source|heatmap-legend|indicative pilot barangay|1-10 cases/);
+ }
+});
+
+test('neutral markers show historical and current case counts without draft volume bands',()=>{
  const api=context.window.HealthIntelMapDetails;
  const live={name:'Sample',cases:1,severity_counts:{high_risk:1},activity:{observed_cases:25,status:'assessed',provisional:true,tone:'high_risk'}};
  const markup=api.render(live,'','details',false);
