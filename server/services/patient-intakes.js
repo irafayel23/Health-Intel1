@@ -210,6 +210,7 @@ async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSiz
     const order = patientHistory ? "i.visit_date DESC,i.id DESC" :
         (bhw && ['follow_up','today','past'].includes(status) ? orderByView.followups : !bhw && view && orderByView[view]) ||
         "(i.state IN ('saved','closed')),i.visit_date DESC,i.id DESC";
+    // Older Azure user tables use a different collation from patient_intakes.
     const [rows] = await db.execute(`SELECT i.id,i.resident_id,i.barangay_id,i.source_case_id,i.state,
         DATE_FORMAT(i.visit_date,'%Y-%m-%d') AS visit_date,i.concern,i.destination,i.referral_reason,
         i.sent_at,i.acknowledged_at,i.arrived_at,i.assessed_at,i.case_id,i.outcome,i.closed_at,
@@ -217,7 +218,7 @@ async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSiz
         r.patient_name,b.name AS barangay_name
         ${bhw ? '' : ", i.assigned_mho, i.recorded_by AS referring_bhw_id, NULLIF(TRIM(CONCAT_WS(' ', owner.first_name, owner.last_name)), '') AS assigned_mho_name, (i.assigned_mho <=> ?) AS assigned_to_me"}
         FROM patient_intakes i JOIN residents r ON r.id=i.resident_id JOIN barangays b ON b.id=i.barangay_id
-        ${bhw ? '' : 'LEFT JOIN users owner ON owner.system_id=i.assigned_mho'}
+        ${bhw ? '' : 'LEFT JOIN users owner ON owner.system_id=CONVERT(i.assigned_mho USING utf8mb4) COLLATE utf8mb4_general_ci'}
         WHERE ${conditions.join(' AND ')} ORDER BY ${order} LIMIT ${limit+1} OFFSET ${offset}`,bhw ? params : [user.system_id,...params]);
     const result = { data:rows.slice(0,limit), has_more:rows.length>limit };
     if (!bhw) {

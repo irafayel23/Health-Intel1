@@ -5,6 +5,7 @@ const mysql = require('mysql2/promise');
 const express = require('express');
 const { registerDailyReportRoutes } = require('../routes/daily-reports');
 const { registerCaseRoutes } = require('../routes/case-routes');
+const { migratePatientIntakes } = require('../services/patient-intakes');
 const { registerPatientIntakeRoutes } = require('../routes/patient-intake-routes');
 const { registerFollowupTracking } = require('../routes/followup-tracking');
 const { rules } = require('../middleware/access-control');
@@ -38,8 +39,10 @@ async function createFixture() {
         await db.query("INSERT INTO disease_registry VALUES (1,'Synthetic disease','Active',0)");
         await db.query(`CREATE TABLE health_cases (id INT AUTO_INCREMENT PRIMARY KEY,resident_id INT,first_name VARCHAR(100),last_name VARCHAR(100),patient_name VARCHAR(255),birthdate DATE,age INT,purok VARCHAR(100),disease VARCHAR(255),remarks TEXT,status VARCHAR(20),encoded_by VARCHAR(50),barangay_id INT,date_recorded DATE,severity VARCHAR(20),disease_id INT,disease_review_status VARCHAR(30),disease_reported VARCHAR(255),condition_source VARCHAR(500),suffix VARCHAR(20),is_archived BOOLEAN DEFAULT 0,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)`);
         await db.query('CREATE TABLE system_audit_logs (id INT AUTO_INCREMENT PRIMARY KEY,timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,user_id VARCHAR(50),role VARCHAR(30),action VARCHAR(100),details TEXT)');
-        await db.query('CREATE TABLE users (system_id VARCHAR(50) PRIMARY KEY,first_name VARCHAR(50),last_name VARCHAR(50),role VARCHAR(20),status VARCHAR(20))');
+        await db.query('CREATE TABLE users (system_id VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci PRIMARY KEY,first_name VARCHAR(50),last_name VARCHAR(50),role VARCHAR(20),status VARCHAR(20))');
         await db.query("INSERT INTO users VALUES ('QA-mho','First','Clinician','mho','approved'),('QA-mho-other','Second','Clinician','mho','approved'),('QA-suspended','Suspended','Clinician','mho','suspended')");
+        await migratePatientIntakes(db);
+        await db.query('ALTER TABLE patient_intakes MODIFY assigned_mho VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL');
         await migrateResidentVital(db);
         await migrateCaseVisits(db);
         const app=express();
@@ -116,6 +119,7 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         assert.deepEqual((await request('other-bhw','/bhw/intakes')).data,[]);
         assert.equal((await request('other-bhw','/bhw/intakes/'+saved.id,'PUT',{action:'request',note:'Cross-barangay'})).status,404);
         const queue=await request('mho','/mho/referrals?view=incoming&barangay_id=1');
+        assert.equal(queue.status,200,queue.error);
         const record=queue.data.find(row=>row.id===saved.id);
         assert.ok(record);
         assert.equal(record.barangay_id,f.own);
