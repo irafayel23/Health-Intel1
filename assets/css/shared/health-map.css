@@ -353,7 +353,7 @@
   max-height: calc(100cqh - 94px);
   font: inherit;
 }
-.case-heatmap-canvas:not(.case-map-heat-mode) .case-map-popup-list { display: none; }
+.case-heatmap-canvas:not(.case-map-heat-mode) :is(.case-map-popup-list, .case-map-popup-status) { display: none; }
 .case-map-popup-list {
   min-height: 0;
   overflow-x: hidden;
@@ -372,7 +372,7 @@
 }
 .case-map-popup-heading h2 { margin: 0; font-size: 1.02rem; font-weight: 750; }
 .case-map-popup .case-map-popup-heading p { margin: 2px 0 0; color: var(--case-map-help, #475569); }
-.case-map-popup .case-map-popup-heading .case-map-popup-scope {
+.case-heatmap-canvas:not(.case-map-heat-mode) .case-map-popup-heading .case-map-popup-scope {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -381,13 +381,23 @@
   font-size: .8rem;
   font-weight: 650;
 }
+.case-map-heat-mode .case-map-popup-scope { display: none; }
 .case-map-popup .case-map-popup-heading .case-map-popup-total {
-  margin: 2px 0 0;
+  margin: 7px 0 5px;
   color: var(--case-map-accent, #0e625c);
   font-size: 1.2rem;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
+}
+.case-heatmap-canvas:not(.case-map-heat-mode) .case-map-popup-heading .case-map-popup-total { margin: 2px 0 0; }
+.case-map-popup-status {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--case-map-surface, #fff);
+  color: var(--case-map-help, #475569);
+  font-size: .7rem;
 }
 .case-map-popup .leaflet-popup-close-button {
   width: 32px;
@@ -397,7 +407,7 @@
 }
 .case-map-popup .leaflet-popup-close-button:focus-visible { outline: 2px solid var(--case-map-accent, #0e625c); outline-offset: -4px; }
 .case-map-disease-counts { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .78rem; }
-.case-map-disease-counts thead th:last-child { width: 4rem; }
+.case-map-disease-counts thead th:last-child { width: 5rem; }
 .case-map-disease-counts :is(th, td) { overflow-wrap: anywhere; white-space: normal; }
 .case-map-disease-counts :is(th, td) { padding: 3px 14px; text-align: left; }
 .case-map-disease-counts thead th { padding-block: 6px; color: var(--case-map-help, #475569); font-size: .7rem; }

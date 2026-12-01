@@ -95,7 +95,9 @@
         scope.className = 'case-map-popup-scope';
         if (colors.has(disease)) scope.append(swatch(colors.get(disease)));
         scope.append(node('span', disease === 'all' ? 'All study diseases' : disease));
-        header.append(node('h2', row.barangay), node('p', period), scope, total);
+        const status = node('span', row.status);
+        status.className = 'case-map-popup-status';
+        header.append(node('h2', row.barangay), node('p', period), scope, total, status);
         panel.append(header);
 
         if (bands.length) {
