@@ -8,7 +8,7 @@
     </script>
     <script src="assets/js/shared/theme.js"></script>
     <script src="assets/js/shared/accessible-modal.js"></script>
-    <link rel="stylesheet" href="assets/css/shared/report-preview.css?v=20261201-reader-layout">
+    <link rel="stylesheet" href="assets/css/shared/report-preview.css?v=20261201-report-controls">
     <script src="assets/js/shared/report-preview.js?v=20261201-reader-layout"></script>
     <script src="assets/js/shared/api-session.js?v=20261117-tab-accounts"></script>
     <script src="assets/js/shared/safe-text.js"></script>
@@ -269,7 +269,7 @@
               </div>
               <div class="bhw-daily-report-actions">
                 <button id="daily-submission-send" type="button" class="bhw-daily-button bhw-daily-submit" disabled>Submit Report</button>
-                <button type="button" class="hi-report-button" aria-haspopup="dialog" onclick="generateBHWTodayReport(true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
+                <button type="button" class="hi-report-button hi-report-button--preview" aria-haspopup="dialog" onclick="generateBHWTodayReport(true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
                 <button id="bhw-daily-download" type="button" onclick="generateBHWTodayReport()" class="hi-report-button hi-report-button--primary"><i data-lucide="download" aria-hidden="true"></i> Download PDF</button>
               </div>
             </div>
@@ -314,7 +314,7 @@
 </select>
               </div>
               <div class="hi-report-action-pair">
-                <button type="button" class="hi-report-button" aria-haspopup="dialog" onclick="generateBHWReport('MONTHLY', true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
+                <button type="button" class="hi-report-button hi-report-button--preview" aria-haspopup="dialog" onclick="generateBHWReport('MONTHLY', true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
                 <button type="button" onclick="generateBHWReport('MONTHLY')" class="hi-report-button hi-report-button--primary">
                 <i data-lucide="download" class="w-5 h-5"></i> Download PDF
               </button>
@@ -335,7 +335,7 @@
                 <p class="mt-2 text-xs text-[hsl(var(--muted-foreground))]">Covers all puroks within your assigned barangay only.</p>
               </div>
               <div class="hi-report-action-pair">
-                <button type="button" class="hi-report-button" aria-haspopup="dialog" id="bhw-surveillance-preview" onclick="generateBHWReport('SURVEILLANCE', true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
+                <button type="button" class="hi-report-button hi-report-button--preview" aria-haspopup="dialog" id="bhw-surveillance-preview" onclick="generateBHWReport('SURVEILLANCE', true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
                 <button type="button" id="bhw-surveillance-download" onclick="generateBHWReport('SURVEILLANCE')" class="hi-report-button hi-report-button--primary">
                 <i data-lucide="download" class="w-5 h-5"></i> Download PDF
               </button>

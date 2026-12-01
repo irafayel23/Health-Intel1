@@ -30,6 +30,22 @@
 .hi-report-button:focus-visible { outline: 2px solid #0d9488; outline-offset: 2px; }
 .hi-report-button:disabled { opacity: .55; cursor: not-allowed; }
 .hi-report-button svg { width: 1rem; height: 1rem; flex: 0 0 1rem; }
+.hi-report-button--preview {
+    --report-preview-background: #e8f5f2;
+    --report-preview-hover: #d7eee8;
+    --report-preview-border: #9ac8bf;
+    --report-preview-foreground: #115e59;
+    background: var(--report-preview-background);
+    border-color: var(--report-preview-border);
+    color: var(--report-preview-foreground);
+}
+.dark .hi-report-button--preview {
+    --report-preview-background: #113b38;
+    --report-preview-hover: #164943;
+    --report-preview-border: #3f8077;
+    --report-preview-foreground: #a7eee2;
+}
+.hi-report-button--preview:enabled:hover { background: var(--report-preview-hover); }
 .hi-report-button--primary {
     color: #fff;
     background: #0f766e;
@@ -41,6 +57,28 @@
 }
 @media (max-width: 480px) {
     .bhw-daily-report-actions > .hi-report-button { flex: 1 1 auto; }
+}
+#view-reports select.mho-report-select {
+    --report-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m5.5 7.75 4.5 4.5 4.5-4.5' stroke='%23475569' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    appearance: none;
+    min-width: 0;
+    padding-inline-end: 2.5rem;
+    background-image: var(--report-select-chevron);
+    background-repeat: no-repeat;
+    background-size: 1.125rem;
+    background-position: right .8rem center;
+}
+.dark #view-reports select.mho-report-select {
+    --report-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m5.5 7.75 4.5 4.5 4.5-4.5' stroke='%23cbd5e1' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    color-scheme: dark;
+    background: #1e293b var(--report-select-chevron) no-repeat right .8rem center / 1.125rem !important;
+}
+@media (forced-colors: active) {
+    #view-reports select.mho-report-select,
+    .dark #view-reports select.mho-report-select {
+        appearance: auto;
+        background-image: none !important;
+    }
 }
 .hi-report-preview {
     position: fixed;

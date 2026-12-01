@@ -7,7 +7,7 @@
     </script>
     <script src="assets/js/shared/theme.js"></script>
     <script src="assets/js/shared/accessible-modal.js"></script>
-    <link rel="stylesheet" href="assets/css/shared/report-preview.css?v=20261201-reader-layout">
+    <link rel="stylesheet" href="assets/css/shared/report-preview.css?v=20261201-report-controls">
     <script src="assets/js/shared/report-preview.js?v=20261201-reader-layout"></script>
     <script src="assets/js/shared/api-session.js?v=20261117-tab-accounts"></script>
     <script src="assets/js/shared/safe-text.js"></script>
@@ -329,7 +329,7 @@
               <div class="mt-4 flex flex-wrap items-end gap-3"><label for="mho-report-date" class="flex flex-col gap-2 text-sm font-semibold">Report date<input id="mho-report-date" type="date" required min="1900-01-01" aria-describedby="mho-daily-help" class="min-h-12 rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:[color-scheme:dark]"></label><button type="button" data-daily-today="mho" class="min-h-12 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold dark:border-slate-600">Today</button></div>
               <small id="mho-daily-help">Defaults to today. Choose an earlier date to recover a missed report. Late entries and corrections are included when you download again.</small></div>
             <div class="hi-report-action-pair">
-              <button type="button" class="hi-report-button" aria-haspopup="dialog" onclick="generateOfficialPDF('TODAY', true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
+              <button type="button" class="hi-report-button hi-report-button--preview" aria-haspopup="dialog" onclick="generateOfficialPDF('TODAY', true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
               <button id="mho-daily-download" type="button" onclick="generateOfficialPDF('TODAY')" class="hi-report-button hi-report-button--primary"><i data-lucide="download" aria-hidden="true"></i> Download PDF</button>
             </div>
           </section>
@@ -368,7 +368,7 @@
                 </select>
               </div>
               <div class="hi-report-action-pair">
-                <button type="button" class="hi-report-button" aria-haspopup="dialog" onclick="generateOfficialPDF('FHSIS', true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
+                <button type="button" class="hi-report-button hi-report-button--preview" aria-haspopup="dialog" onclick="generateOfficialPDF('FHSIS', true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
                 <button type="button" onclick="generateOfficialPDF('FHSIS')" class="hi-report-button hi-report-button--primary">
                 <i data-lucide="download" class="mho-download-icon"></i> Download PDF
               </button>
@@ -396,7 +396,7 @@
                   </label>
                 </div>
                 <div class="hi-report-action-pair">
-                  <button type="submit" class="hi-report-button" aria-haspopup="dialog" id="barangay-report-preview" disabled><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
+                  <button type="submit" class="hi-report-button hi-report-button--preview" aria-haspopup="dialog" id="barangay-report-preview" disabled><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
                   <button id="barangay-report-download" type="submit" disabled class="hi-report-button hi-report-button--primary">
                   <i data-lucide="download" aria-hidden="true"></i> Download PDF
                 </button>
