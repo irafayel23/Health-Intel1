@@ -24,6 +24,7 @@
     <meta name="description" content="Health-Intel Epidemiological Profiling System" />
     <title>Portal | HEALTH-INTEL</title>
     <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261201-history-cards" />
+    <link rel="stylesheet" href="assets/css/mho/descriptive-analytics.css?v=20261201-panel-notes">
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261201-summary-list" />
     <link
       rel="stylesheet"
@@ -62,7 +63,7 @@
 
       <!-- Navigation Menu -->
       <nav class="nav-menu flex-1 px-4 py-6 space-y-1 overflow-y-auto">
-        <button class="nav-item active group w-full flex items-center gap-3 px-4 py-3 mb-2 rounded-xl text-sm font-semibold transition-all duration-300 hover:bg-emerald-50 hover:translate-x-1 text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 [&.active]:bg-emerald-500/10 [&.active]:text-emerald-800 dark:[&.active]:bg-slate-800 dark:[&.active]:text-emerald-400" data-target="view-analytics" aria-label="View Analytics">
+        <button class="nav-item active group w-full flex items-center gap-3 px-4 py-3 mb-2 rounded-xl text-sm font-semibold transition-all duration-300 hover:bg-emerald-50 hover:translate-x-1 text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 [&.active]:bg-emerald-500/10 [&.active]:text-emerald-800 dark:[&.active]:bg-slate-800 dark:[&.active]:text-emerald-400" data-target="view-analytics" aria-label="View Municipal Analytics">
           <i data-lucide="bar-chart-2" class="w-5 h-5 flex-shrink-0 transition-transform group-hover:scale-110"></i>
           <span class="sidebar-label whitespace-nowrap">Mun. Analytics</span>
         </button>
@@ -127,57 +128,153 @@
 
       <!-- Scrollable Content Area -->
       <div class="mho-page-scroll flex-1 overflow-y-auto overflow-x-hidden p-6 md:p-8">
-        <div id="view-analytics" class="view-section space-y-5">
-<header class="flex flex-wrap items-start justify-between gap-3"><div><p id="mho-analytics-welcome" class="text-sm font-semibold text-emerald-800 dark:text-emerald-300 mb-2">Welcome back</p><h1 class="text-3xl font-bold tracking-tight">Municipal Analytics</h1><p class="text-sm text-[hsl(var(--muted-foreground))] leading-relaxed mt-2">Disease case totals, distributions and trends across the seven pilot barangays.</p></div><span id="analytics-scope" class="rounded-full bg-blue-50 dark:bg-blue-950 px-3 py-2 text-xs font-semibold text-blue-700 dark:text-blue-300">All recorded years</span></header>
+        <section id="view-analytics" class="view-section mho-descriptive" aria-labelledby="mho-descriptive-title">
+          <header class="mho-descriptive-header">
+            <h1 id="mho-descriptive-title">Mun. Analytics</h1>
+            <p>Compare historical disease case counts across Murcia’s seven pilot barangays.</p>
+          </header>
 
-<div id="operational-analytics" class="space-y-5" aria-label="Municipal descriptive analytics">
-<section aria-label="Analytics filters" class="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-6 shadow-sm min-w-0"><div class="grid grid-cols-1 md:grid-cols-3 gap-4"><label class="text-xs font-semibold">Barangay<div class="mt-1.5"><select
-                id="filter-barangay" aria-label="Filter by Barangay"
-                onchange="updateDynamicChart()"
-                class="w-full min-w-0 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none dark:[color-scheme:dark]">
-                <option value="all">All seven pilot barangays</option>
-                <option value="Blumentritt">Blumentritt</option>
-                <option value="Salvacion">Salvacion</option>
-                <option value="Minoyan">Minoyan</option>
-                <option value="Caliban">Caliban</option>
-                <option value="Cansilayan">Cansilayan</option>
-                <option value="Alegria">Alegria</option>
-                <option value="Sta. Rosa">Sta. Rosa</option>
-              </select></div></label><label class="text-xs font-semibold">Recorded year<div class="mt-1.5"><select id="filter-year" aria-label="Filter by Year" onchange="updateDynamicChart()" class="w-full min-w-0 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none dark:[color-scheme:dark]">
-                <option value="all">All years</option>
-                <option value="2026">CY 2026</option>
-                <option value="2025">CY 2025</option>
-                <option value="2024">CY 2024</option>
-                <option value="2023">CY 2023</option>
-              </select></div></label><label class="text-xs font-semibold">Recorded month<div class="mt-1.5"><select id="filter-month" onchange="updateDynamicChart()" class="w-full min-w-0 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none dark:[color-scheme:dark]">
-                <option value="all">All months</option>
-                <option value="01">January</option>
-                <option value="02">February</option>
-                <option value="03">March</option>
-                <option value="04">April</option>
-                <option value="05">May</option>
-                <option value="06">June</option>
-                <option value="07">July</option>
-                <option value="08">August</option>
-                <option value="09">September</option>
-                <option value="10">October</option>
-                <option value="11">November</option>
-                <option value="12">December</option>
-              </select></div></label><label hidden class="text-xs font-semibold">Age at case date<div class="mt-1.5"><select disabled id="filter-age" aria-label="Filter by Age Demographic" onchange="updateDynamicChart()" class="w-full min-w-0 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none dark:[color-scheme:dark]">
-                <option value="all">All Ages</option>
-                <option value="0-5">0-5 Years</option>
-                <option value="6-12">6-12 Years</option>
-                <option value="13-17">13-17 Years</option>
-                <option value="18-59">18-59 Years</option>
-                <option value="60+">60+ Years</option>
-              </select></div></label></div><p id="analytics-kpi-context" class="text-sm text-[hsl(var(--muted-foreground))] leading-relaxed mt-3" aria-live="polite">Loading totals…</p></section>
-<div class="mho-analytics-metrics">
-<div class="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-6 shadow-sm min-w-0"><p class="text-sm font-medium text-[hsl(var(--muted-foreground))]">Recorded cases</p><p id="stat-total" class="text-3xl font-bold tracking-tight my-2 text-blue-700 dark:text-blue-400">…</p><p class="text-xs text-[hsl(var(--muted-foreground))]" id="stat-total-period">All years</p></div>
-<button type="button" onclick="HealthIntelReferrals.open('mho')" class="rounded-2xl border border-border bg-card p-5 md:p-6 shadow-sm min-w-0 mho-case-card text-left"><span class="block text-sm font-medium text-muted-foreground">Referrals needing action</span><span id="mho-referrals-action-total" class="block text-3xl font-bold tracking-tight my-2 text-blue-700 dark:text-blue-300">—</span><span id="mho-referrals-action-summary" class="block text-xs text-muted-foreground" aria-live="polite">Loading referrals…</span></button>
-<button type="button" aria-haspopup="dialog" data-case-mode="active" data-mho-hint="View active cases" class="mho-case-card text-left rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-6 shadow-sm min-w-0"><span class="block text-sm font-medium text-[hsl(var(--muted-foreground))]">Active cases</span><span id="stat-active" class="block text-3xl font-bold tracking-tight my-2 text-amber-700 dark:text-amber-400">…</span><span class="block text-xs text-[hsl(var(--muted-foreground))]">Current patient records · Active</span></button>
-<button type="button" aria-haspopup="dialog" data-case-mode="recovered" data-mho-hint="View cleared or recovered cases" class="mho-case-card text-left rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-6 shadow-sm min-w-0"><span class="block text-sm font-medium text-[hsl(var(--muted-foreground))]">Cleared / recovered</span><span id="stat-recovered" class="block text-3xl font-bold tracking-tight my-2 text-emerald-700 dark:text-emerald-400">…</span><span class="block text-xs text-[hsl(var(--muted-foreground))]">Current patient records · Cleared / recovered</span></button>
-<button type="button" aria-haspopup="dialog" data-case-mode="highRisk" data-mho-hint="View active high risk cases" class="mho-case-card text-left rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-6 shadow-sm min-w-0"><span class="block text-sm font-medium text-[hsl(var(--muted-foreground))]">Active high risk</span><span id="stat-risk" class="block text-3xl font-bold tracking-tight my-2 text-rose-700 dark:text-rose-400">…</span><span class="block text-xs text-[hsl(var(--muted-foreground))]">Current patient records · Active High Risk</span></button>
-</div>
+          <div id="operational-analytics" class="mho-descriptive-content">
+            <section class="mho-descriptive-card mho-descriptive-filter-card" aria-label="Historical case filters">
+              <div class="mho-descriptive-filters">
+                <label>Barangay<select id="filter-barangay" disabled><option value="all">All seven barangays</option></select></label>
+                <label>Year<select id="filter-year" disabled><option value="all">All years</option></select></label>
+                <label>Month<select id="filter-month" disabled><option value="all">All months</option></select></label>
+                <label>Disease<select id="descriptive-disease" disabled><option value="all">All ten study diseases</option></select></label>
+              </div>
+              <p id="descriptive-status" class="mho-descriptive-muted" role="status">Loading historical study data…</p>
+              <button type="button" id="descriptive-retry" class="hi-vital-button" hidden>Try again</button>
+            </section>
+
+            <div id="descriptive-results" class="mho-descriptive-content" hidden>
+              <div id="descriptive-summary" class="mho-descriptive-summary" aria-label="Historical case summary"></div>
+              <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-month-title">
+                <header class="mho-descriptive-panel-head"><h2 id="descriptive-month-title">Monthly and seasonal patterns</h2></header>
+                <div class="mho-descriptive-panel-body mho-descriptive-split mho-descriptive-temporal">
+                  <section class="mho-descriptive-figure">
+                    <h3>Cases by year and month</h3>
+                    <p>Select a month to highlight it. Select it again to clear.</p>
+                    <div id="descriptive-heatmap"></div>
+                  </section>
+                  <section class="mho-descriptive-figure">
+                    <div class="mho-descriptive-subhead">
+                      <h3>Monthly patterns by year</h3>
+
+                    </div>
+                    <p>Compare the same calendar month across years. Point to a month for its counts.</p>
+                    <p id="descriptive-season-readout" class="mho-chart-readout"></p>
+                    <div id="descriptive-season"></div>
+                  </section>
+                </div>
+                <footer class="mho-descriptive-panel-body mho-descriptive-reading" aria-label="Monthly and seasonal patterns notes">
+                  <div>
+                    <h3>Peak month and coverage</h3>
+                    <p id="descriptive-heatmap-takeaway" class="mho-chart-takeaway"></p>
+                    <p class="mho-reading-context">Darker cells show higher case counts. A covered month with zero cases has its own legend entry.</p>
+                  </div>
+                  <div>
+                    <h3>Recurring patterns</h3>
+                    <p id="descriptive-season-takeaway" class="mho-chart-takeaway"></p>
+                    <p class="mho-reading-context">Compare the same calendar month across years to see whether higher counts recur.</p>
+                  </div>
+                </footer>
+              </section>
+
+              <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-disease-title">
+                <header class="mho-descriptive-panel-head"><h2 id="descriptive-disease-title">Disease profile and year comparison</h2></header>
+                <div class="mho-descriptive-panel-body mho-descriptive-split mho-descriptive-disease-comparison">
+                  <section class="mho-descriptive-figure">
+                    <h3>Cases by disease</h3>
+                    <p>Select a disease to focus the comparison. Select it again to clear the focus.</p>
+                    <div id="descriptive-diseases"></div>
+                  </section>
+                  <section class="mho-descriptive-figure">
+                    <div class="mho-descriptive-subhead">
+                      <h3>Year-over-year comparison</h3>
+
+                    </div>
+                    <p id="descriptive-comparison-note"></p>
+                    <p id="descriptive-year-readout" class="mho-chart-readout"></p>
+                    <div id="descriptive-years"></div>
+                  </section>
+                </div>
+                <footer class="mho-descriptive-panel-body mho-descriptive-reading" aria-label="Disease profile and year comparison notes">
+                  <div>
+                    <h3>Share of cases</h3>
+                    <p id="descriptive-diseases-takeaway" class="mho-chart-takeaway"></p>
+                    <p class="mho-reading-context">Percentages use the cases in this chart as the total.</p>
+                  </div>
+                  <div>
+                    <h3>Change between years</h3>
+                    <p id="descriptive-years-takeaway" class="mho-chart-takeaway"></p>
+                    <p class="mho-reading-context">The comparison uses the same covered months in each year.</p>
+                  </div>
+                </footer>
+              </section>
+
+              <section class="mho-descriptive-card mho-descriptive-panel" id="sec-spatial" aria-labelledby="descriptive-barangay-title">
+                <header class="mho-descriptive-panel-head"><h2 id="descriptive-barangay-title">Barangay distribution</h2></header>
+                <div class="mho-descriptive-panel-body">
+                  <section class="mho-descriptive-figure">
+                    <h3>Cases by barangay</h3>
+                    <p>Count and share across the seven pilot barangays. Select a barangay to highlight its row.</p>
+                    <div id="descriptive-barangays"></div>
+                  </section>
+                </div>
+                <footer class="mho-descriptive-panel-body mho-descriptive-reading" aria-label="Barangay distribution notes">
+                  <div>
+                    <h3>Case totals by barangay</h3>
+                    <p id="descriptive-barangays-takeaway" class="mho-chart-takeaway"></p>
+                    <p class="mho-reading-context">Comparing population rates would require population figures for each barangay.</p>
+                  </div>
+                </footer>
+              </section>
+
+              <section class="mho-descriptive-card mho-descriptive-panel" id="descriptive-barangay-comparison" aria-labelledby="descriptive-barangay-comparison-title">
+                <header class="mho-descriptive-panel-head"><h2 id="descriptive-barangay-comparison-title">Compare barangays by disease</h2></header>
+                <div class="mho-descriptive-panel-body">
+                  <section class="mho-descriptive-figure">
+                    <p id="descriptive-mix-note"></p>
+                    <div id="descriptive-mix"></div>
+                  </section>
+                  <section class="mho-descriptive-figure mho-descriptive-matrix-figure">
+                    <h3>Barangay × disease matrix</h3>
+                    <p>Compare all seven barangays and ten diseases for the selected period. Select a cell to focus the disease cards above.</p>
+                    <div id="descriptive-matrix"></div>
+                  </section>
+                </div>
+                <footer class="mho-descriptive-panel-body mho-descriptive-reading" aria-label="Barangay disease comparison notes">
+                  <div>
+                    <h3>How to compare disease cards</h3>
+                    <p id="descriptive-mix-takeaway" class="mho-chart-takeaway"></p>
+                  </div>
+                  <div>
+                    <h3>Highest count in the matrix</h3>
+                    <p id="descriptive-matrix-takeaway" class="mho-chart-takeaway"></p>
+                  </div>
+                </footer>
+              </section>
+
+              <section class="mho-descriptive-card mho-descriptive-panel" id="descriptive-trends-panel" aria-labelledby="descriptive-trends-title">
+                <header class="mho-descriptive-panel-head">
+                  <div class="mho-descriptive-subhead">
+                    <h2 id="descriptive-trends-title">Monthly trends by disease</h2>
+
+                  </div>
+                </header>
+                <div class="mho-descriptive-panel-body">
+                  <div id="descriptive-trends" class="mho-descriptive-trends"></div>
+                </div>
+                <footer class="mho-descriptive-panel-body mho-descriptive-reading" aria-label="Monthly disease trends notes">
+                  <div>
+                    <h3>How to compare the trends</h3>
+                    <p id="descriptive-trends-takeaway" class="mho-chart-takeaway"></p>
+                    <p class="mho-reading-context">Each chart’s note describes the range of monthly counts and the most recent change.</p>
+                  </div>
+                </footer>
+              </section>
+            </div>
+          </div>
 <template id="daily-bhw-template">
   <div class="mho-history-content">
     <div class="mho-case-list-toolbar">
@@ -199,94 +296,7 @@
     <div id="daily-bhw-pager" class="mho-numbered-pages"></div>
   </div>
 </template>
-<section aria-labelledby="health-profile-title" class="space-y-4">
-<div><h2 id="health-profile-title" class="text-xl font-bold flex items-center gap-2"><i data-lucide="activity" class="w-6 h-6 text-blue-500"></i>Epidemiological Health Profile</h2><p class="text-sm text-[hsl(var(--muted-foreground))] leading-relaxed mt-2">Explore the ten most frequently recorded disease categories for the selected dataset year and barangay.</p></div>
-<div class="grid grid-cols-1 items-start xl:grid-cols-3 gap-5">
-<section class="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-6 shadow-sm min-w-0 xl:col-span-2"><div class="flex flex-wrap items-start justify-between gap-3 mb-4"><div><h3 class="text-lg font-bold">Top 10 recorded diseases</h3><p class="text-sm text-[hsl(var(--muted-foreground))] leading-relaxed mt-1">Up to 10 categories, ranked by case count.</p></div><label class="text-xs font-semibold max-w-full">Dashboard month<select id="chart-month-profile" onchange="setDashboardChartMonth(this.value)" class="w-full min-w-0 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none dark:[color-scheme:dark] mt-1.5"><option value="all">All months</option>
-                <option value="01">January</option>
-                <option value="02">February</option>
-                <option value="03">March</option>
-                <option value="04">April</option>
-                <option value="05">May</option>
-                <option value="06">June</option>
-                <option value="07">July</option>
-                <option value="08">August</option>
-                <option value="09">September</option>
-                <option value="10">October</option>
-                <option value="11">November</option>
-                <option value="12">December</option></select></label></div><div id="profile-chart-wrap" class="relative h-[400px] md:h-[440px]"><canvas id="dynamicChart" role="img" aria-label="Top recorded diseases bar chart"></canvas></div><p id="profile-empty" class="text-sm text-[hsl(var(--muted-foreground))] leading-relaxed text-center" role="status"></p><div id="profile-table" class="sr-only" role="region" aria-label="Disease chart data"></div></section>
-<aside class="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-6 shadow-sm min-w-0 flex flex-col gap-4"><div class="flex items-start gap-3"><div class="w-10 h-10 shrink-0 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-300 flex items-center justify-center"><i data-lucide="microscope" class="w-5 h-5"></i></div><div><h3 class="text-lg font-bold leading-6">Descriptive findings</h3><p class="text-xs text-[hsl(var(--muted-foreground))] mt-1">Automatically summarized from this selection</p></div></div><p id="insight-text" class="sr-only" aria-hidden="true">Loading selected records…</p><dl id="descriptive-findings" class="divide-y divide-[hsl(var(--border))]" aria-live="polite"><div class="py-3 text-sm text-[hsl(var(--muted-foreground))]">Loading findings…</div></dl><p class="text-xs text-[hsl(var(--muted-foreground))]">Counts describe recorded cases, not population disease rates or outbreak risk.</p></aside></div>
-<div class="rounded-xl bg-emerald-50 dark:bg-emerald-950 p-4"><h3 class="text-sm font-bold text-emerald-800 dark:text-emerald-300 mb-2">Recorded-case summary</h3><div id="action-text" class="text-sm text-emerald-900 dark:text-emerald-200 leading-relaxed" aria-live="polite">Awaiting records.</div></div>
-</section>
-<section aria-labelledby="breakdown-title" class="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-6 shadow-sm min-w-0">
-<div class="flex flex-wrap items-start justify-between gap-3"><div><h2 id="breakdown-title" class="text-lg font-bold">Case breakdown</h2><p class="text-sm text-[hsl(var(--muted-foreground))] mt-1">Case totals by barangay for the selected period.</p></div><label class="text-xs font-semibold max-w-full">Dashboard month<select id="chart-month-breakdown" onchange="setDashboardChartMonth(this.value)" class="w-full min-w-0 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none dark:[color-scheme:dark] mt-1.5"><option value="all">All months</option>
-                <option value="01">January</option>
-                <option value="02">February</option>
-                <option value="03">March</option>
-                <option value="04">April</option>
-                <option value="05">May</option>
-                <option value="06">June</option>
-                <option value="07">July</option>
-                <option value="08">August</option>
-                <option value="09">September</option>
-                <option value="10">October</option>
-                <option value="11">November</option>
-                <option value="12">December</option></select></label><div role="tablist" aria-label="Case breakdown dimension" class="inline-flex rounded-xl bg-[hsl(var(--muted))] p-1"><button id="breakdown-barangay-tab" type="button" role="tab" aria-selected="true" aria-controls="breakdown-panel" onclick="setAnalyticsBreakdown('barangay')" class="rounded-lg px-4 py-2.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-blue-500">Barangay</button><button hidden disabled id="breakdown-age-tab" type="button" role="tab" aria-selected="false" aria-controls="breakdown-panel" onclick="setAnalyticsBreakdown('age')" class="rounded-lg px-4 py-2.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-blue-500">Age group</button></div></div>
-<div id="breakdown-panel" role="tabpanel" aria-labelledby="breakdown-barangay-tab"><div id="breakdown-chart-wrap" class="relative h-72 mt-5"><canvas id="breakdownChart" role="img" aria-label="Recorded cases by barangay"></canvas></div><p id="breakdown-context" class="text-sm text-[hsl(var(--muted-foreground))] leading-relaxed mt-4" aria-live="polite">Loading breakdown…</p><div id="breakdown-table" class="sr-only" role="region" aria-label="Case breakdown chart data"></div></div>
-</section>
-<section class="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-6 shadow-sm min-w-0">
-<h2 id="comparison-title" class="text-lg font-bold">Recorded cases · year comparison</h2>
-<p class="text-sm text-[hsl(var(--muted-foreground))] mt-2">Compare the four leading recorded conditions across years. Choose the years and month for this comparison. The dashboard barangay filter also applies.</p>
-<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5 rounded-xl bg-[hsl(var(--muted))] p-4">
-<label class="text-xs font-semibold">Years to compare<select id="comparison-years-mode" onchange="updateYearComparison()" class="mt-1.5 w-full rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none dark:[color-scheme:dark]"><option value="all">All available years</option><option value="custom">Choose years</option></select></label>
-<label class="text-xs font-semibold">Comparison period<select id="comparison-period" onchange="updateYearComparison()" class="mt-1.5 w-full rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none dark:[color-scheme:dark]"><option value="calendar">Calendar totals</option></select></label>
-<label class="text-xs font-semibold max-w-full">Month to compare<select id="comparison-month" onchange="updateYearComparison()" class="w-full min-w-0 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none dark:[color-scheme:dark] mt-1.5"><option value="all">All months</option>
-                <option value="01">January</option>
-                <option value="02">February</option>
-                <option value="03">March</option>
-                <option value="04">April</option>
-                <option value="05">May</option>
-                <option value="06">June</option>
-                <option value="07">July</option>
-                <option value="08">August</option>
-                <option value="09">September</option>
-                <option value="10">October</option>
-                <option value="11">November</option>
-                <option value="12">December</option></select></label>
-<fieldset id="comparison-year-choices" class="hidden sm:col-span-2"><legend class="text-xs font-semibold mb-2">Choose at least two years</legend><div id="comparison-year-options" class="flex flex-wrap gap-2"></div></fieldset>
-</div>
-<div id="comparison-chart-wrap" class="overflow-x-auto mt-4"><div class="relative h-64 md:h-72 min-w-[560px] md:min-w-0"><canvas id="comparisonChart" role="img" aria-label="Disease counts by year grouped bar chart"></canvas></div></div>
-<p id="comparison-context" class="text-sm text-[hsl(var(--muted-foreground))] leading-relaxed mt-3" aria-live="polite">Loading year comparison…</p>
-<div id="comparison-table" class="sr-only" role="region" aria-label="Year comparison chart data"></div>
-</section>
-<div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
-<section class="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-6 shadow-sm min-w-0 xl:col-span-2"><div class="flex flex-wrap items-start justify-between gap-3 mb-4"><div><h2 id="yoy-title" class="text-lg font-bold">Recorded cases over time</h2><p class="text-sm text-[hsl(var(--muted-foreground))] leading-relaxed mt-1">Choose a year, a month across all years, or both.</p></div><label class="text-xs font-semibold max-w-full">Dashboard month<select id="chart-month-trend" onchange="setDashboardChartMonth(this.value)" class="w-full min-w-0 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none dark:[color-scheme:dark] mt-1.5"><option value="all">All months</option>
-                <option value="01">January</option>
-                <option value="02">February</option>
-                <option value="03">March</option>
-                <option value="04">April</option>
-                <option value="05">May</option>
-                <option value="06">June</option>
-                <option value="07">July</option>
-                <option value="08">August</option>
-                <option value="09">September</option>
-                <option value="10">October</option>
-                <option value="11">November</option>
-                <option value="12">December</option></select></label><label class="text-xs font-semibold max-w-full">Disease in this chart<select id="filter-trend-disease" aria-label="Disease in trend chart" onchange="updateDynamicChart()" class="w-full min-w-0 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none dark:[color-scheme:dark] mt-1"><option value="">All diseases</option></select></label></div><div id="trend-chart-wrap" class="relative h-72"><canvas id="yoyMorbidityChart" role="img" aria-label="Recorded cases over time line chart"></canvas></div><p id="yoy-context" class="text-sm text-[hsl(var(--muted-foreground))] leading-relaxed mt-3" aria-live="polite">Loading recorded periods…</p><div id="trend-table" class="sr-only" role="region" aria-label="Trend chart data"></div></section>
-<section class="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-6 shadow-sm min-w-0"><h2 id="mortality-title" class="text-lg font-bold">Disease distribution</h2><p class="text-sm text-[hsl(var(--muted-foreground))] leading-relaxed mt-2">Share of dataset cases by disease.</p><label class="text-xs font-semibold max-w-full">Dashboard month<select id="chart-month-distribution" onchange="setDashboardChartMonth(this.value)" class="w-full min-w-0 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none dark:[color-scheme:dark] mt-1.5"><option value="all">All months</option>
-                <option value="01">January</option>
-                <option value="02">February</option>
-                <option value="03">March</option>
-                <option value="04">April</option>
-                <option value="05">May</option>
-                <option value="06">June</option>
-                <option value="07">July</option>
-                <option value="08">August</option>
-                <option value="09">September</option>
-                <option value="10">October</option>
-                <option value="11">November</option>
-                <option value="12">December</option></select></label><div id="mortality-chart-wrap" class="relative h-64 mt-4"><canvas id="mortalityChart" role="img" aria-label="Disease distribution donut chart"></canvas></div><div id="mortality-empty" class="hidden rounded-xl border border-dashed border-[hsl(var(--border))] p-6 my-5 text-center" role="status"><i data-lucide="pie-chart" class="w-9 h-9 mx-auto mb-3 text-[hsl(var(--muted-foreground))]"></i><p class="font-semibold">No matching dataset cases</p><p class="text-sm text-[hsl(var(--muted-foreground))] leading-relaxed mt-2">The donut appears when this selection contains records. No slices are added for zero cases.</p></div><div id="mortality-table" class="sr-only" role="region" aria-label="Disease distribution data"></div><p class="text-xs text-[hsl(var(--muted-foreground))] leading-relaxed mt-4">Shares describe dataset case counts, not population disease rates.</p></section></div>
-<p id="analytics-data-context" class="text-xs text-[hsl(var(--muted-foreground))] leading-relaxed" aria-live="polite">Loading record coverage…</p></div></div>
+        </section>
 
         <section id="view-heatmap" class="view-section hidden" aria-labelledby="mho-map-title" data-case-heatmap="mho">
           <div class="case-heatmap-card">
@@ -548,7 +558,7 @@
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261201-summary-list"></script>
     <script src="assets/js/mho/mho-insights.js?v=20261118-month-any-year"></script>
-    <script src="assets/js/shared/patient-referrals.js?v=20261130-referral-cleanup"></script>
+    <script src="assets/js/shared/patient-referrals.js?v=20261201-summary-widget"></script>
     <script src="assets/js/mho/mho-walkins.js?v=20261201-assessment-labels"></script>
     <div id="mho-cursor-tooltip" aria-hidden="true"></div>
     <script src="assets/js/mho/mho-disease-review.js?v=20261115-review-refresh"></script>
@@ -560,7 +570,7 @@
     </script>
     <script src="assets/js/mho/mho-shell.js?v=20261111-pager"></script>
     <script src="assets/js/mho/municipal-dataset.js?v=20261118-chart-month"></script>
-    <script src="assets/js/mho/mho-analytics.js?v=20261118-month-any-year"></script>
+    <script src="assets/js/mho/mho-analytics.js?v=20261201-study-november"></script>
     <script src="assets/js/mho/mho-daily-bhw.js?v=20261126-referral-workspace"></script>
     <script src="assets/js/mho/mho-reports.js?v=20261201-report-preview"></script>
     <script src="assets/js/shared/historical-reports.js?v=20261123-report-periods"></script>

@@ -339,9 +339,10 @@ test('MHO split scripts retain municipal dashboard and report entry points',asyn
     p.s.response=url=>url.includes('/walk-in-options')?{success:true,data:{barangays:[],diseases:[]}}:base(url);
     p.load();await p.start();p.hooks();
     assert.deepEqual(p.errors,[]);
-    for(const endpoint of ['mho/kpi','mho/dataset-analytics','mho/walk-in-options','mho/disease-reviews'])assert.ok(p.requests.some(r=>r.url.includes('/api/'+endpoint)),endpoint);
+    for(const endpoint of ['mho/descriptive-analytics','mho/walk-in-options','mho/disease-reviews'])assert.ok(p.requests.some(r=>r.url.includes('/api/'+endpoint)),endpoint);
     p.elements['filter-year'].value='2025';await p.s.updateDynamicChart();
-    assert.ok(p.requests.some(r=>r.url.includes('/mho/kpi?year=2025')));
+    assert.equal(p.s.selectedAnalyticsFilters().year,'2025');
+    assert.ok(!p.requests.some(r=>r.url.includes('/api/mho/kpi')));
     await p.s.generateOfficialPDF('FHSIS');
     assert.equal(p.downloads.length,1);assert.match(p.downloads[0][0],/\/api\/mho\/reports\/fhsis\?/);
 });

@@ -11,7 +11,8 @@ const DATASET = path.join(__dirname, '../data/seasonal-sarima-6200/SYNTHETIC_mon
 
 const studyExtension = require('./study-monthly-extension');
 const DESCRIPTIVE_HASH = '2848814806ffac51b2365b9b90697df3a4b5b399776ed9351bf3f68f034077d7';
-const STUDY_LAST_MONTH = '2026-11';
+const EXTENSION_MONTHS = ['2026-10', '2026-11'];
+const STUDY_LAST_MONTH = EXTENSION_MONTHS.at(-1);
 const STUDY_MONTH_COUNT = 47;
 
 function readDataset(bytes, {hash, lastMonth, monthCount, caseTotal}) {
@@ -38,6 +39,23 @@ function loadStudyDataset() {
     return readDataset(Buffer.concat([fs.readFileSync(DATASET), Buffer.from(studyExtension)]), {
         hash: DESCRIPTIVE_HASH, lastMonth: STUDY_LAST_MONTH, monthCount: STUDY_MONTH_COUNT, caseTotal: 6450
     });
+}
+
+function descriptiveDataset() {
+    const combined = loadStudyDataset();
+    const months = [...new Set(combined.map(row => row.Date))].sort();
+    const groups = new Map();
+    for (const barangay of BARANGAYS) for (const disease of DISEASES) {
+        groups.set(barangay+'|'+disease, { barangay, disease, counts: [] });
+    }
+    for (const row of combined.sort((left, right) => left.Date.localeCompare(right.Date))) {
+        const group = groups.get(row.Barangay+'|'+row.Disease);
+        group.counts.push(row.Cases);
+    }
+    if (months.length !== STUDY_MONTH_COUNT || [...groups.values()].some(group => group.counts.length !== months.length)) {
+        throw new Error('Historical coverage mismatch.');
+    }
+    return { months, barangays: BARANGAYS, diseases: DISEASES, series: [...groups.values()], synthetic_extension_months: EXTENSION_MONTHS };
 }
 
 function aggregateDataset(rows, query = {}, assignedBarangay) {
@@ -67,6 +85,16 @@ function aggregateDataset(rows, query = {}, assignedBarangay) {
 }
 
 function registerDatasetAnalytics(app, db) {
+    let descriptive;
+    app.get('/api/mho/descriptive-analytics', (req, res) => {
+        if (req.user?.role !== 'mho') return res.status(403).json({ success: false, error: 'This analytics view is not authorized.' });
+        try {
+            descriptive ??= descriptiveDataset();
+            res.set('Cache-Control', 'no-store').json({ success: true, ...descriptive });
+        } catch {
+            res.status(503).json({ success: false, error: 'The historical study dataset is unavailable.' });
+        }
+    });
     // Read only on demand so an unavailable dataset cannot stop operational reporting.
     for (const role of ['mho', 'bhw']) app.get('/api/' + role + '/dataset-analytics', async (req, res) => {
         if (req.user?.role !== role) return res.status(403).json({ success: false, error: 'This analytics view is not authorized.' });
@@ -92,4 +120,4 @@ function registerDatasetAnalytics(app, db) {
         }
     });
 }
-module.exports = { loadDataset, loadStudyDataset, STUDY_LAST_MONTH, aggregateDataset, registerDatasetAnalytics, LABEL, SOURCE_HASH, FIRST_LIVE_CASE_DATE };
+module.exports = { loadDataset, loadStudyDataset, STUDY_LAST_MONTH, aggregateDataset, descriptiveDataset, registerDatasetAnalytics, LABEL, SOURCE_HASH, FIRST_LIVE_CASE_DATE };

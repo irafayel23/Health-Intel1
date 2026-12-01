@@ -37,7 +37,7 @@ test('Municipal Analytics contains factual descriptions only, with no recommenda
  const root=path.resolve(__dirname,'../..');
  const html=fs.readFileSync(path.join(root,'mho.html'),'utf8');
  const analytics=html.slice(html.indexOf('id="view-analytics"'),html.indexOf('id="view-heatmap"'));
- assert(analytics.includes('Recorded-case summary'));assert.doesNotMatch(analytics,/Recommended health actions|Suggested MHO action|Suggested actions require MHO approval/);
+ assert(analytics.includes('Historical case summary'));assert.doesNotMatch(analytics,/Recommended health actions|Suggested MHO action|Suggested actions require MHO approval/);
  const js=fs.readFileSync(path.join(root,'assets/js/mho/mho-analytics.js'),'utf8');assert(!js.includes('renderAnalyticsActions'));assert(!js.includes('HealthIntelActionGuidance'));
  const scope={window:{}};vm.runInNewContext(fs.readFileSync(path.join(root,'assets/js/mho/mho-insights.js'),'utf8'),scope);
  for(const rows of [[],[{disease:'Cough',cases:4}]]){

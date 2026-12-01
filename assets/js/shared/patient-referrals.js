@@ -368,6 +368,7 @@
         const summary=document.getElementById('mho-referrals-action-summary');
         let summaryVersion=0;
         async function refreshSummary(){
+            if (!total || !summary) return;
             const current=++summaryVersion;
             try{
                 const {counts}=await request('/api/mho/referrals/summary');
