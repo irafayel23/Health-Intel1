@@ -89,11 +89,12 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
         return elements.get(id);
     };
     const chartConfigs=[];
+    const dialogs=[];
 
     const window={addEventListener(){}};
     const history=descriptiveDataset();
     const document={getElementById:get,addEventListener(){},querySelector:()=>null};
-    const scope={window,document,setInterval:()=>1,URLSearchParams,Intl,Date,Option:class{},Chart:class{constructor(_ctx,config){chartConfigs.push(config);}},
+    const scope={window,document,Swal:{fire: options => dialogs.push(options)},setInterval:()=>1,URLSearchParams,Intl,Date,Option:class{},Chart:class{constructor(_ctx,config){chartConfigs.push(config);}},
         fetch:async url=>{
             assert.equal(url,'/api/mho/descriptive-analytics');
             return {ok:true,json:async()=>({success:true,...history})};
@@ -138,7 +139,10 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
     click({barangay:'Blumentritt'});
     assert.equal(get('descriptive-mix').innerHTML, barangayCards);
     const distribution = get('descriptive-barangays').innerHTML;
-    assert.match(distribution, /data-barangay="Blumentritt" aria-pressed="true"/);
+    assert.match(distribution, /data-barangay="Blumentritt"\s+aria-haspopup="dialog" data-selected="true"/);
+    assert.equal(dialogs[0].titleText, 'Blumentritt');
+    assert.match(dialogs[0].html, /947.*14\.7%/s);
+    assert.match(dialogs[0].html, /Cases by disease/);
     click({disease:'URTI',barangay:'Caliban'});
     assert.equal((get('descriptive-mix').innerHTML.match(/data-barangay-disease=/g)||[]).length,1);
     assert.equal(get('descriptive-barangays').innerHTML, distribution);

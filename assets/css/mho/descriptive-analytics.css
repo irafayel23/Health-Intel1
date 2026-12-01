@@ -1,4 +1,4 @@
-.mho-descriptive {
+:is(.mho-descriptive, .mho-barangay-dialog) {
     --descriptive-accent: #0f766e;
     --descriptive-accent-text: #115e59;
     --descriptive-accent-wash: #eaf7f4;
@@ -13,7 +13,7 @@
     --descriptive-level-5: #12645d;
     min-width: 0;
 }
-.dark .mho-descriptive {
+.dark :is(.mho-descriptive, .mho-barangay-dialog) {
     --descriptive-accent: #52c7b5;
     --descriptive-accent-text: #9de2d5;
     --descriptive-accent-wash: #143b3a;
@@ -85,7 +85,7 @@
 }
 .mho-descriptive-panel-head h2 { margin: 0; font-size: 1.125rem; font-weight: 720; }
 .mho-descriptive-panel-head p { margin: .3rem 0 0; font-size: .875rem; color: var(--descriptive-muted); }
-.mho-descriptive-panel-body .mho-card-takeaway { font-size: .75rem; line-height: 1.4; }
+
 .mho-descriptive-bar:hover { background: var(--descriptive-accent-wash); }
 .mho-descriptive-panel-body {
     display: grid;
@@ -192,7 +192,7 @@
     font-size: .82rem;
     cursor: pointer;
 }
-.mho-descriptive-bar[aria-pressed="true"] { border-color: var(--descriptive-accent); background: var(--descriptive-accent-wash); }
+.mho-descriptive-bar:is([aria-pressed="true"], [data-selected="true"]) { border-color: var(--descriptive-accent); background: var(--descriptive-accent-wash); }
 .mho-descriptive-bar :is(strong, small) { text-align: right; font-variant-numeric: tabular-nums; }
 .mho-descriptive-bar small { font-size: .75rem; color: var(--descriptive-muted); }
 .mho-descriptive-bar-track,
@@ -290,10 +290,55 @@
 .mho-descriptive-reading {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     gap: .85rem 1.25rem;
-    background: var(--descriptive-shade);
+    background: var(--descriptive-accent-wash);
     border-radius: 0 0 .95rem .95rem;
 }
 .mho-descriptive .mho-chart-takeaway { color: hsl(var(--foreground)); }
 .mho-descriptive-reading .mho-reading-context { margin-top: .2rem; font-size: .8rem; }
-.mho-descriptive-reading > div { min-width: 0; padding-inline-start: .65rem; border-inline-start: 2px solid var(--descriptive-grid); }
-.mho-descriptive-reading h3 { margin-bottom: .25rem; font-size: .875rem; }
+.mho-descriptive-reading > div {
+    min-width: 0;
+    padding-inline-start: .75rem;
+    border-inline-start: 2px solid var(--descriptive-accent);
+}
+.mho-descriptive-reading h3 { margin-bottom: .25rem; color: var(--descriptive-accent-text); font-size: .875rem; }
+.mho-descriptive-panel-body .mho-card-takeaway {
+    font-size: .75rem;
+    line-height: 1.4;
+    padding: .5rem .6rem;
+    border-radius: .4rem;
+    background: var(--descriptive-accent-wash);
+    color: var(--descriptive-accent-text);
+}
+.mho-barangay-dialog .swal2-html-container { text-align: left; }
+.mho-barangay-dialog .swal2-close { color: var(--descriptive-muted); }
+.mho-barangay-dialog .swal2-confirm {
+    min-height: 2.75rem;
+    padding: .5rem 1.25rem;
+    border: 1px solid var(--descriptive-grid);
+    border-radius: .55rem;
+    background: var(--descriptive-card);
+    color: inherit;
+    font-weight: 650;
+}
+.mho-barangay-dialog .swal2-confirm:hover { background: var(--descriptive-accent-wash); }
+.mho-barangay-dialog :is(button, .mho-descriptive-table):focus-visible {
+    outline: 2px solid var(--descriptive-accent);
+    outline-offset: 2px;
+}
+.mho-barangay-dialog-context { margin: .65rem 0 0; color: var(--descriptive-muted); font-size: .82rem; }
+.mho-barangay-dialog-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem;
+    margin: .85rem 0 1rem;
+}
+.mho-barangay-dialog-metrics > div {
+    padding: .65rem .75rem;
+    border-radius: .65rem;
+    background: var(--descriptive-accent-wash);
+}
+.mho-barangay-dialog-metrics dt { color: var(--descriptive-muted); font-size: .78rem; }
+.mho-barangay-dialog-metrics dd { margin: .15rem 0 0; color: var(--descriptive-accent-text); font-size: 1.4rem; font-weight: 750; }
+.mho-barangay-dialog-heading { margin: 0 0 .4rem; font-size: .95rem; font-weight: 700; }
+.mho-barangay-dialog .mho-descriptive-table { max-height: 12.5rem; overflow: auto; }
+.mho-barangay-dialog .mho-descriptive-table th:first-child { white-space: normal; }

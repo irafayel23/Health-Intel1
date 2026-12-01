@@ -243,7 +243,8 @@ function selectedAnalyticsFilters() {
             : `${highest} (${share(peak, total)} of the cases shown${leaders.length > 1 ? ' per ' + dimension : ''}).` +
                 (dimension === 'barangay' ? ` Barangay totals range from ${display(ranked.at(-1).cases)} to ${display(peak)} cases.` : ''));
         target.innerHTML = `<div class="mho-descriptive-bars">${ranked.map(({label, cases}) =>
-            `<button type="button" class="mho-descriptive-bar" data-${dimension}="${escape(label)}" aria-pressed="${label === selection}"
+            `<button type="button" class="mho-descriptive-bar" data-${dimension}="${escape(label)}"
+                ${dimension === 'barangay' ? `aria-haspopup="dialog" data-selected="${label === selection}"` : `aria-pressed="${label === selection}"`}
                 aria-label="${escape(label)}, ${display(cases)} cases${total ? `, ${share(cases, total)} of chart cases` : ''}">
                 <span>${escape(label)}</span><span class="mho-descriptive-bar-track" aria-hidden="true">
                 <span style="width:${peak ? 100 * cases / peak : 0}%"></span></span>
@@ -485,6 +486,38 @@ function selectedAnalyticsFilters() {
             'barangay', distributionBarangay || filters.barangay);
     }
 
+    function showBarangayHighlights(barangay) {
+        const indexes = periodIndexes(selectedAnalyticsFilters());
+        const disease = diseaseFilter.value;
+        const groups = dataset.series.filter(group => disease === 'all' || group.disease === disease);
+        const barangayGroups = groups.filter(group => group.barangay === barangay);
+        const total = count(barangayGroups, indexes);
+        const chartTotal = count(groups, indexes);
+        const breakdown = barangayGroups.map(group => [group.disease, count([group], indexes)])
+            .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]));
+        const periods = indexes.map(index => dataset.months[index]);
+        const coverage = periods.length === 1 ? monthLabel(periods[0])
+            : `${periods.length} covered months · ${monthLabel(periods[0])} to ${monthLabel(periods.at(-1))}`;
+        const generated = periods.filter(period => dataset.synthetic_extension_months?.includes(period));
+        Swal.fire({
+            titleText: barangay,
+            width: 540,
+            customClass: {popup:'hi-dialog mho-barangay-dialog', confirmButton:'hi-vital-button'},
+            buttonsStyling: false,
+            showCloseButton: true,
+            closeButtonAriaLabel: 'Close barangay highlights',
+            confirmButtonText: 'Close',
+            html: `<p class="mho-barangay-dialog-context">${escape(coverage)} · ${escape(disease === 'all' ? 'All study diseases' : disease)}</p>
+                <dl class="mho-barangay-dialog-metrics">
+                    <div><dt>Historical cases</dt><dd>${display(total)}</dd></div>
+                    <div><dt>Share of cases across seven barangays</dt><dd>${share(total, chartTotal)}</dd></div>
+                </dl>
+                <h2 class="mho-barangay-dialog-heading">Cases by disease</h2>
+                ${table(['Disease', 'Cases'], breakdown.map(([name, cases]) => [escape(name), display(cases)]), 'Historical cases by disease')}
+                ${generated.length ? `<p class="mho-barangay-dialog-context">Includes synthetic study counts for ${escape(names.format(generated.map(monthLabel)))}.</p>` : ''}`
+        });
+    }
+
     function renderBarangayComparison() {
         const filters = selectedAnalyticsFilters();
         const indexes = periodIndexes(filters);
@@ -505,7 +538,7 @@ function selectedAnalyticsFilters() {
             spatialFocus = repeat ? {} : {barangay, disease};
             renderBarangayComparison();
         } else if (barangay) {
-            distributionBarangay = distributionBarangay === barangay ? undefined : barangay;
+            distributionBarangay = barangay;
             renderBarangayDistribution();
         } else if (disease) {
             yearDisease = yearDisease === disease ? undefined : disease;
@@ -514,6 +547,7 @@ function selectedAnalyticsFilters() {
         const replacement = [...panel.querySelectorAll('button')].find(candidate =>
             ['year', 'month', 'barangay', 'disease'].every(key => candidate.dataset[key] === button.dataset[key]));
         replacement?.focus({preventScroll: true});
+        if (barangay && !disease) showBarangayHighlights(barangay);
     }
 
     async function load() {
