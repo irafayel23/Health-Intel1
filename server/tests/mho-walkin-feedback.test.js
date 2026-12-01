@@ -7,26 +7,28 @@ const source=fs.readFileSync(path.join(__dirname,'../../assets/js/mho/mho-walkin
 const marker="form.addEventListener('submit',async event=>{";
 const body=source.slice(source.indexOf(marker)+marker.length,source.lastIndexOf('        });'));
 async function submit(result,ok=true,{changes={},invalidCondition=false,activeReferral=null}={}){
-    const popups=[],statuses=[],payloads=[];
+    const popups=[],statuses=[],payloads=[],destinations=[];
     const input={hidden:false,querySelector:()=>null,dispatchEvent(){}};
     const values={'walkin-last':'Fixture','walkin-first':'Test','walkin-purok':'Test zone','walkin-date':'2026-10-30','walkin-age':'26','walkin-barangay':'1',...changes};
-    const context={patientPicker:null,step:3,isSaving:false,save:{disabled:false},optionsReady:true,returnCase:null,openVersion:0,activeReferral,
+    const context={patientPicker:null,step:3,isSaving:false,save:{disabled:false},optionsReady:true,returnCase:null,openVersion:0,activeReferral,draftEdited:false,
+        returning:()=>values['walkin-nature']==='Follow-up visit',
         clearFieldErrors(){},value:id=>values[id]||'',field:()=>input,
         fail:(_id,message)=>{throw Error(message);},HealthIntelDate:{parseBirthdate:()=> '2000-01-01'},todayInManila:()=> '2026-10-30',
         consultation:()=>{if(invalidCondition)throw Object.assign(Error('Select a condition or enter its reported wording and source.'),{field:'walkin-disease'});return {condition:{disease:'Cough'},visit:{}};},api:'http://fixture.invalid',
         fetch:async(_url,request)=>{payloads.push(JSON.parse(request.body));return {ok,json:async()=>result};},form:{reset(){}},date:{},Event:class{},
         updateAge(){},renderCategories(){},visitFields(){},scheduleMatches(){},loadRecent:async()=>{},
-        showStatus:(...args)=>statuses.push(args),fieldError(){},Swal:{fire:args=>{popups.push(args);return Promise.resolve({isConfirmed:true});}},window:{dispatchEvent(){},HealthIntelModal:{close(){}}}};
+        showStatus:(...args)=>statuses.push(args),fieldError(){},Swal:{fire:args=>{popups.push(args);return Promise.resolve({isConfirmed:true});}},window:{dispatchEvent(){},HealthIntelModal:{close(){}},HealthIntelReferrals:{open:(...args)=>destinations.push(args)}}};
     await vm.runInNewContext(`(async event=>{${body}})`,context)({preventDefault(){}});
-    return {popups,statuses,payloads,save:context.save,activeReferral:context.activeReferral};
+    return {popups,statuses,payloads,destinations,save:context.save,activeReferral:context.activeReferral};
 }
 test('MHO confirms a saved new case and preserves pending-review wording',async()=>{
     const r=await submit({success:true,id:123,review_status:'Pending'});
-    assert.equal(r.popups.length,1);assert.equal(r.popups[0].icon,'success');assert.match(r.popups[0].text,/#REC-123/);assert.match(r.popups[0].text,/awaiting MHO review/);
+    assert.equal(r.popups.length,1);assert.equal(r.popups[0].icon,'success');assert.match(r.popups[0].text,/#REC-123/);assert.match(r.popups[0].text,/appears in Condition Classification/);
 });
 test('MHO confirms a saved return visit without claiming another disease case',async()=>{
-    const r=await submit({success:true,id:123,new_case:false});
-    assert.equal(r.popups[0].titleText,'Consultation saved');assert.match(r.popups[0].text,/totals are unchanged/);
+    const r=await submit({success:true,id:123,new_case:false},true,{changes:{'walkin-nature':'Follow-up visit'}});
+    assert.deepEqual(r.destinations,[['mho','followups']]);
+    assert.equal(r.popups[0].titleText,'Assessment saved');assert.match(r.popups[0].text,/totals are unchanged/);
 });
 test('MHO attaches the referral ID to the clinical submission and clears it after success',async()=>{
     const result=await submit({success:true,id:123},true,{activeReferral:{id:14}});

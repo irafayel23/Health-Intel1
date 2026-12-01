@@ -88,3 +88,7 @@
 .mho-referral-section [data-referral-status] { color: hsl(var(--muted-foreground)); font-size: .875rem; }
 .mho-referral-section [data-referral-status]:empty { display: none; }
 .mho-legacy-activity { margin-top: 1rem; padding: .85rem 1rem; }
+
+#mho-walkin-form .walkin-required { color: #b91c1c; }
+.dark #mho-walkin-form .walkin-required { color: #fca5a5; }
+#walkin-referral-fields:has(#walkin-referral-reason[readonly]) #walkin-referral-reason-label .walkin-required { display: none; }

@@ -3,6 +3,11 @@
     let page=1,pages=1,rows=[],version=0,controller,choicesLoaded=false,searchTimer;
     const name=row=>row.last_name&&row.first_name?`${row.last_name}, ${row.first_name}${row.suffix?' '+row.suffix:''}`:row.patient_name||'Name not recorded';
     const date=value=>value?HealthIntelDate.formatCaseDate(String(value).slice(0,10)):'Not recorded';
+    const visitType = nature => ({
+        'New consultation/case': 'New Assessment / Case',
+        'New admission': 'New Admission',
+        'Follow-up visit': 'Follow-up Visit'
+    })[nature] || 'Not recorded';
     const badge = row => row.kind === 'legacy' ? 'Unlinked case' : row.is_deceased ? 'Historical profile' : 'Linked profile';
     async function request(route,signal){
         const response=await fetch('http://localhost:3000/api'+route,{signal}),result=await response.json();
@@ -19,7 +24,7 @@
         field('mho-patient-count').textContent=targetPage===null?'Loading patient records…':`Loading page ${requestedPage}…`;
         if(targetPage===null){
             pager.replaceChildren();
-            field('mho-patient-body').innerHTML='<tr><td colspan="5">Loading records…</td></tr>';
+            field('mho-patient-body').innerHTML='<tr><td colspan="6">Loading records…</td></tr>';
         }
         try{
             if(!choicesLoaded){
@@ -36,9 +41,9 @@
                     <td><button type="button" class="mho-patient-open" aria-label="Show history for ${patient}">${patient}</button><br><small>${kind==='resident'?'RES':'REC'}-${id}${kind==='legacy'?' · Historical case':''}</small></td>
                     <td>${safe(row.barangay_name||'Not recorded')}<br><small>${safe(row.purok||'Purok not recorded')}</small></td>
                     <td><strong>${Number(row.case_count)}</strong> total<br><small>${Number(row.active_count)} active · ${Number(row.archived_count)} archived</small></td>
-                    <td>${safe(date(row.last_consultation))}</td><td>${badge(row)}</td>
+                    <td>${safe(date(row.last_consultation))}</td><td>${badge(row)}</td><td>${visitType(row.last_visit_type)}</td>
                 </tr>`;
-            }).join(''):'<tr><td colspan="5">No matching records. Change the search or reset the filters.</td></tr>';
+            }).join(''):'<tr><td colspan="6">No matching records. Change the search or reset the filters.</td></tr>';
             renderMhoPages(pager,page,pages,'Patient directory pages');
             if(targetPage!==null)globalThis.HealthIntelPagination?.showStart('mho-patient-body');
         }catch(error){
@@ -48,7 +53,7 @@
                 return;
             }
             rows=[];field('mho-patient-count').textContent=error.name==='AbortError'?'Loading timed out. Change the search or use Reset to try again.':error.message;
-            field('mho-patient-body').innerHTML='<tr><td colspan="5">Directory unavailable. Change the search or use Reset to retry.</td></tr>';
+            field('mho-patient-body').innerHTML='<tr><td colspan="6">Directory unavailable. Change the search or use Reset to retry.</td></tr>';
         }finally{clearTimeout(timeout);if(current===version)field('mho-patient-body').setAttribute('aria-busy','false');}
     }
     async function updateWalkInStatus(record) {
@@ -142,16 +147,16 @@
         function visitAction(item){
             if(kind!=='resident')return '';
             if(item.is_archived)return '<p class="text-sm text-muted-foreground mt-3">Archived case · view only.</p>';
-            if(person.is_deceased || item.status === 'Deceased')return '<p class="text-sm text-muted-foreground mt-3">Historical profile. Consultations are view only.</p>';
+            if(person.is_deceased || item.status === 'Deceased')return '<p class="text-sm text-muted-foreground mt-3">Historical profile. Assessments are view only.</p>';
             if(!person.first_name||!person.last_name||!person.birthdate||!person.barangay_id)return '<p class="text-sm text-muted-foreground mt-3">Complete the patient identity before recording a return visit.</p>';
-            return `<button type="button" class="hi-vital-button mt-4 !bg-emerald-700 !text-white !border-emerald-700 hover:!bg-emerald-800" data-return-case="${Number(item.id)}" aria-label="Record follow-up visit for case REC-${Number(item.id)}">Record follow-up visit</button>`;
+            return `<button type="button" class="hi-vital-button mt-4 !bg-emerald-700 !text-white !border-emerald-700 hover:!bg-emerald-800" data-return-case="${Number(item.id)}" aria-label="Record Follow-up Visit for case REC-${Number(item.id)}">Record Follow-up Visit</button>`;
         }
         await Swal.fire({title:profileHeader,width:960,customClass:{popup:'hi-dialog mho-patient-history-dialog mho-patient-profile'},showCloseButton:true,closeButtonAriaLabel:'Close patient history',confirmButtonText:'Close',focusConfirm:false,html:`<div class="mho-history-content">
             ${kind==='resident'&&history.length?'<div id="mho-case-download"></div>':''}
             <p class="mho-history-caption">Patient history · ${safe(badge({kind,...person}))}${kind==='resident'?' · Birthdate: '+safe(date(person.birthdate)):''}</p>
             ${kind==='legacy'?'<p class="hi-vital-note">This case has no resident link. Only its own recorded details and visits are shown; other matching names are not assumed to be the same person.</p>':''}
-            <dl class="mho-history-totals">${[[history.length,'Total cases'],[active,'Active cases'],[highRisk,'High Risk'],[visits.length,'Consultations']].map(([count,label])=>`<div><dt>${label}</dt><dd>${Number(count)}</dd></div>`).join('')}</dl>
-            <div class="mho-history-tabs" role="tablist" aria-label="Patient history"><button id="mho-history-cases-tab" type="button" role="tab" aria-controls="mho-history-panel" class="hi-vital-button aria-selected:bg-emerald-700 aria-selected:text-white aria-selected:border-emerald-700">Disease cases</button><button id="mho-history-visits-tab" type="button" role="tab" aria-controls="mho-history-panel" class="hi-vital-button aria-selected:bg-emerald-700 aria-selected:text-white aria-selected:border-emerald-700">Consultations</button></div>
+            <dl class="mho-history-totals">${[[history.length,'Total cases'],[active,'Active cases'],[highRisk,'High Risk'],[visits.length,'Assessments']].map(([count,label])=>`<div><dt>${label}</dt><dd>${Number(count)}</dd></div>`).join('')}</dl>
+            <div class="mho-history-tabs" role="tablist" aria-label="Patient history"><button id="mho-history-cases-tab" type="button" role="tab" aria-controls="mho-history-panel" class="hi-vital-button aria-selected:bg-emerald-700 aria-selected:text-white aria-selected:border-emerald-700">Disease cases</button><button id="mho-history-visits-tab" type="button" role="tab" aria-controls="mho-history-panel" class="hi-vital-button aria-selected:bg-emerald-700 aria-selected:text-white aria-selected:border-emerald-700">Assessments</button></div>
             <p class="mho-history-note">${archived ? `Archived cases: ${archived}. ` : ''}High Risk reflects recorded case severity. Follow-up visits stay with their original case.</p>
             <div id="mho-history-panel" role="tabpanel" class="grid gap-3"></div><div id="mho-history-pagination" class="hi-vital-pagination"><button id="mho-history-prev" type="button" class="hi-vital-button">Previous</button><span id="mho-history-page" role="status"></span><button id="mho-history-next" type="button" class="hi-vital-button">Next</button></div></div>`,didOpen:()=>{
                 if (kind === 'resident' && history.length) HealthIntelCaseDownload.mount(field('mho-case-download'), history, walkInCaseId);
@@ -184,7 +189,7 @@
                     const source=tab==='cases'?history:visits,totalPages=Math.max(1,Math.ceil(source.length/10)),items=source.slice((historyPage-1)*10,historyPage*10);
                     for(const key of ['cases','visits']){field(`mho-history-${key}-tab`).setAttribute('aria-selected',String(tab===key));field(`mho-history-${key}-tab`).tabIndex=tab===key?0:-1;}
                     field('mho-history-panel').setAttribute('aria-labelledby',`mho-history-${tab}-tab`);
-                    field('mho-history-panel').innerHTML=items.length?items.map(item=>tab==='cases'?`<article class="hi-visit-card"${Number(item.id) === walkInCaseId ? ' data-selected-case' : ''}><header><strong>#REC-${Number(item.id)}</strong><span class="text-sm">${safe(item.status === 'Deceased' ? 'Historical outcome' : item.status)}${item.is_archived?' · Archived':''}</span></header><p class="hi-visit-condition">${HealthIntelEncoding.conditionCell(item)}</p><p class="text-sm text-muted-foreground">Case date: ${safe(date(item.date_recorded))} · Recorded severity: ${safe(item.severity||'Not recorded')}</p><p class="text-sm text-muted-foreground">Age at case: ${safe(item.age_at_case ?? 'Not recorded')} · Age group: ${safe(item.age_group || 'Not recorded')}${item.age_group && item.age_group!=='Not recorded'?' years':''}</p><p class="text-sm mt-3 whitespace-pre-wrap">${safe(item.remarks||'No remarks recorded')}</p><p class="text-xs text-muted-foreground mt-2">Encoded by: ${safe(item.encoded_by||'Not recorded')}</p>${visitAction(item)}</article>`:`<article class="hi-visit-card"><header><strong>${safe(item.nature_of_visit)}</strong><span class="text-sm">#REC-${Number(item.case_id)}</span></header><p class="hi-visit-date">${safe(date(item.consultation_date))} · ${safe(HealthIntelVisits.formatTime(item.consultation_time))} · ${safe(item.transaction_mode)}</p><p class="hi-visit-condition">${HealthIntelEncoding.conditionCell(item)}</p><p class="text-sm text-muted-foreground">Age at visit: ${safe(item.age_at_visit ?? 'Not recorded')} · Age group: ${safe(item.age_group || 'Not recorded')}${item.age_group && item.age_group!=='Not recorded'?' years':''}</p><dl class="hi-visit-measurements">${[[item.blood_pressure,'Blood pressure','mmHg'],[item.temperature_c,'Temperature','°C'],[item.height_cm,'Height','cm'],[item.weight_kg,'Weight','kg']].map(([value,label,unit])=>`<div><dt>${label}</dt><dd>${value==null?'Not recorded':safe(value)+' '+unit}</dd></div>`).join('')}</dl>${item.transaction_mode==='Referral'?`<p class="text-sm mt-3">Referring health worker / facility: ${safe(item.referred_by||'Not recorded')}<br>Referral reason: ${safe(item.referral_reason||'Not recorded')}</p>`:''}<p class="text-sm mt-3 whitespace-pre-wrap">${safe(item.remarks||'No visit remarks recorded')}</p>${HealthIntelVisits.followupHistory(item)}<p class="text-xs text-muted-foreground mt-2">Recorded severity: ${safe(item.severity||'Not recorded')} · Encoded by: ${safe(item.encoded_by||'Not recorded')}</p></article>`).join(''):`<div class="hi-history-empty">No ${tab==='cases'?'linked disease cases':'structured consultations'} recorded. </div>`;
+                    field('mho-history-panel').innerHTML=items.length?items.map(item=>tab==='cases'?`<article class="hi-visit-card"${Number(item.id) === walkInCaseId ? ' data-selected-case' : ''}><header><strong>#REC-${Number(item.id)}</strong><span class="text-sm">${safe(item.status === 'Deceased' ? 'Historical outcome' : item.status)}${item.is_archived?' · Archived':''}</span></header><p class="hi-visit-condition">${HealthIntelEncoding.conditionCell(item)}</p><p class="text-sm text-muted-foreground">Case date: ${safe(date(item.date_recorded))} · Recorded severity: ${safe(item.severity||'Not recorded')}</p><p class="text-sm text-muted-foreground">Age at case: ${safe(item.age_at_case ?? 'Not recorded')} · Age group: ${safe(item.age_group || 'Not recorded')}${item.age_group && item.age_group!=='Not recorded'?' years':''}</p><p class="text-sm mt-3 whitespace-pre-wrap">${safe(item.remarks||'No remarks recorded')}</p><p class="text-xs text-muted-foreground mt-2">Encoded by: ${safe(item.encoded_by||'Not recorded')}</p>${visitAction(item)}</article>`:`<article class="hi-visit-card"><header><strong>${visitType(item.nature_of_visit)}</strong><span class="text-sm">#REC-${Number(item.case_id)}</span></header><p class="hi-visit-date">${safe(date(item.consultation_date))} · ${safe(HealthIntelVisits.formatTime(item.consultation_time))} · ${safe(item.transaction_mode)}</p><p class="hi-visit-condition">${HealthIntelEncoding.conditionCell(item)}</p><p class="text-sm text-muted-foreground">Age at visit: ${safe(item.age_at_visit ?? 'Not recorded')} · Age group: ${safe(item.age_group || 'Not recorded')}${item.age_group && item.age_group!=='Not recorded'?' years':''}</p><dl class="hi-visit-measurements">${[[item.blood_pressure,'Blood pressure','mmHg'],[item.temperature_c,'Temperature','°C'],[item.height_cm,'Height','cm'],[item.weight_kg,'Weight','kg']].map(([value,label,unit])=>`<div><dt>${label}</dt><dd>${value==null?'Not recorded':safe(value)+' '+unit}</dd></div>`).join('')}</dl>${item.transaction_mode==='Referral'?`<p class="text-sm mt-3">Referring health worker / facility: ${safe(item.referred_by||'Not recorded')}<br>Referral reason: ${safe(item.referral_reason||'Not recorded')}</p>`:''}<p class="text-sm mt-3 whitespace-pre-wrap">${safe(item.remarks||'No visit remarks recorded')}</p>${HealthIntelVisits.followupHistory(item)}<p class="text-xs text-muted-foreground mt-2">Recorded severity: ${safe(item.severity||'Not recorded')} · Encoded by: ${safe(item.encoded_by||'Not recorded')}</p></article>`).join(''):`<div class="hi-history-empty">No ${tab==='cases'?'linked disease cases':'structured assessments'} recorded. </div>`;
                     field('mho-history-page').textContent=`Page ${historyPage} of ${totalPages} · ${source.length} ${tab==='cases'?'cases':'visits'}`;
                     field('mho-history-pagination').hidden = totalPages === 1;
                     field('mho-history-prev').disabled=historyPage<=1;field('mho-history-next').disabled=historyPage>=totalPages;
