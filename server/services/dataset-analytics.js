@@ -9,20 +9,35 @@ const SOURCE_HASH = '49b4ca92eff35bc574b61f46cde982a35b4d843b84d71228158e1941829
 const FIRST_LIVE_CASE_DATE = '2026-10-01';
 const DATASET = path.join(__dirname, '../data/seasonal-sarima-6200/SYNTHETIC_monthly.csv');
 
-function loadDataset(file = DATASET) {
-    const bytes = fs.readFileSync(file);
-    if (crypto.createHash('sha256').update(bytes).digest('hex') !== SOURCE_HASH) throw new Error('Historical dataset hash mismatch.');
+const studyExtension = require('./study-monthly-extension');
+const DESCRIPTIVE_HASH = '2848814806ffac51b2365b9b90697df3a4b5b399776ed9351bf3f68f034077d7';
+const STUDY_LAST_MONTH = '2026-11';
+const STUDY_MONTH_COUNT = 47;
+
+function readDataset(bytes, {hash, lastMonth, monthCount, caseTotal}) {
+    if (crypto.createHash('sha256').update(bytes).digest('hex') !== hash) throw new Error('Historical dataset hash mismatch.');
     const rows = parse(bytes, { columns: true, skip_empty_lines: true, bom: true });
     const keys = new Set();
     for (const row of rows) {
         const key = [row.Date, row.Barangay, row.Disease].join('|');
-        if (!/^202[3-6]-(0[1-9]|1[0-2])$/.test(row.Date) || row.Date >= FIRST_LIVE_CASE_DATE.slice(0,7) || !BARANGAYS.includes(row.Barangay) ||
+        if (!/^202[3-6]-(0[1-9]|1[0-2])$/.test(row.Date) || row.Date > lastMonth || !BARANGAYS.includes(row.Barangay) ||
             !DISEASES.includes(row.Disease) || !/^\d+$/.test(row.Cases) || !Number.isSafeInteger(Number(row.Cases)) || keys.has(key)) throw new Error('Invalid historical dataset.');
         keys.add(key);
         row.Cases = Number(row.Cases);
     }
-    if (rows.length !== 3150 || rows.reduce((sum, row) => sum + row.Cases, 0) !== 6200) throw new Error('Historical dataset totals mismatch.');
+    if (rows.length !== monthCount * BARANGAYS.length * DISEASES.length ||
+        rows.reduce((sum, row) => sum + row.Cases, 0) !== caseTotal) throw new Error('Historical dataset totals mismatch.');
     return rows;
+}
+
+function loadDataset(file = DATASET) {
+    return readDataset(fs.readFileSync(file), {hash: SOURCE_HASH, lastMonth: '2026-09', monthCount: 45, caseTotal: 6200});
+}
+
+function loadStudyDataset() {
+    return readDataset(Buffer.concat([fs.readFileSync(DATASET), Buffer.from(studyExtension)]), {
+        hash: DESCRIPTIVE_HASH, lastMonth: STUDY_LAST_MONTH, monthCount: STUDY_MONTH_COUNT, caseTotal: 6450
+    });
 }
 
 function aggregateDataset(rows, query = {}, assignedBarangay) {
@@ -77,4 +92,4 @@ function registerDatasetAnalytics(app, db) {
         }
     });
 }
-module.exports = { loadDataset, aggregateDataset, registerDatasetAnalytics, LABEL, SOURCE_HASH, FIRST_LIVE_CASE_DATE };
+module.exports = { loadDataset, loadStudyDataset, STUDY_LAST_MONTH, aggregateDataset, registerDatasetAnalytics, LABEL, SOURCE_HASH, FIRST_LIVE_CASE_DATE };

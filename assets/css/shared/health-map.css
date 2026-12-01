@@ -280,6 +280,103 @@
   background: var(--case-map-tint, #edf7f5);
 }
 .case-heatmap-canvas[hidden] { display: none; }
+.case-map-heat-mode { background: #15191f; }
+.case-map-heat-mode .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(.75) contrast(.9); }
 .case-heatmap-canvas .case-heatmap-place { padding: 3px 6px; border-radius: 6px; font-weight: 650; }
 .dark .case-heatmap-canvas .case-heatmap-place { background: #172436; border-color: #475569; color: #f1f5f9; }
 .case-heatmap-canvas .leaflet-control-attribution { font-size: 10px; white-space: normal; }
+.case-map-views {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 4px;
+  border: 1px solid var(--case-map-line);
+  border-radius: 11px;
+  background: var(--case-map-muted);
+  color: var(--case-map-text);
+}
+.case-map-views button {
+  min-height: 40px;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 650;
+}
+.case-map-views button[aria-pressed="true"] {
+  background: var(--case-map-surface);
+  border-color: var(--case-map-line);
+  color: var(--case-map-accent);
+}
+.case-map-views button:focus-visible { outline: 2px solid var(--case-map-accent); outline-offset: 1px; }
+.case-map-views button:disabled { opacity: .65; }
+.case-map-halo-marker { background: transparent; border: 0; }
+.case-map-disease-halo { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.case-map-disease-legend {
+  padding: 8px 10px;
+  margin: 0 0 10px;
+  background: var(--case-map-muted);
+  border: 1px solid var(--case-map-line);
+  border-radius: 9px;
+}
+.case-map-disease-legend[hidden] { display: none; }
+.case-map-disease-legend p { margin: 0; color: var(--case-map-help); font-size: .8rem; }
+.case-map-disease-legend ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: .8rem;
+  color: var(--case-map-text);
+}
+.case-map-disease-legend li, .case-map-disease-name { display: flex; align-items: center; gap: 6px; }
+.case-map-disease-swatch { width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; }
+.case-map-popup :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip) {
+  background: var(--case-map-surface, #fff);
+  color: var(--case-map-text, #0f2743);
+  box-shadow: 0 8px 24px #0004;
+}
+.case-map-popup .leaflet-popup-content-wrapper { border-radius: 12px; padding: 0; }
+.case-map-popup .leaflet-popup-content { margin: 0; overflow: auto; }
+.case-map-popup-details { width: min(282px, calc(100vw - 6rem)); font: inherit; }
+.case-map-popup-heading {
+  padding: 13px 36px 11px 14px;
+  background: var(--case-map-muted, #f1f5f9);
+  border-block-end: 1px solid var(--case-map-line, #dbe4ef);
+  border-radius: 12px 12px 0 0;
+}
+.case-map-popup-heading h2 { margin: 0; font-size: 1.02rem; font-weight: 750; }
+.case-map-popup .case-map-popup-heading p { margin: 2px 0 0; color: var(--case-map-help, #475569); }
+.case-map-popup-heading .case-map-popup-total {
+  margin: 7px 0 5px;
+  color: var(--case-map-accent, #0e625c);
+  font-size: 1.2rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.case-map-popup-status {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--case-map-surface, #fff);
+  color: var(--case-map-help, #475569);
+  font-size: .7rem;
+}
+.case-map-popup .leaflet-popup-close-button {
+  width: 32px;
+  height: 32px;
+  line-height: 32px;
+  color: var(--case-map-help, #475569);
+}
+.case-map-popup .leaflet-popup-close-button:focus-visible { outline: 2px solid var(--case-map-accent, #0e625c); outline-offset: -4px; }
+.case-map-disease-counts { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.case-map-disease-counts :is(th, td) { padding: 3px 14px; text-align: left; }
+.case-map-disease-counts thead th { padding-block: 6px; color: var(--case-map-help, #475569); font-size: .7rem; }
+.case-map-disease-counts tbody tr { border-block-start: 1px solid var(--case-map-line, #dbe4ef); }
+.case-map-disease-counts tbody th { font-weight: 500; }
+.case-map-disease-counts :is(td, th:last-child) { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }

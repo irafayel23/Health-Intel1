@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { parse } = require('csv-parse/sync');
 const { stringify } = require('csv-stringify/sync');
-const { loadDataset, FIRST_LIVE_CASE_DATE } = require('./dataset-analytics');
+const { loadDataset, loadStudyDataset, STUDY_LAST_MONTH, FIRST_LIVE_CASE_DATE } = require('./dataset-analytics');
 const { DISEASES, BARANGAYS, month, next, currentMonth, fail } = require('./monthly-data');
 const { createSystemAudit } = require('./system-audit');
 
@@ -200,17 +200,30 @@ function createAdminAnalytics(db, operational, { directory = storage, now = () =
         };
     }
 
-    async function map({ period, disease = 'all', barangay = 'all' }) {
+    function mapPeriods() {
+        return {
+            study: {first:'2023-01', last:STUDY_LAST_MONTH},
+            operational: {first:FIRST_LIVE_CASE_DATE.slice(0, 7), last:latest()}
+        };
+    }
+
+    async function map({ period, disease = 'all', barangay = 'all', source = 'auto' }) {
         month(period);
-        if (period < '2023-01' || period > latest() || (disease !== 'all' && !DISEASES.includes(disease)) ||
-            (barangay !== 'all' && !BARANGAYS.includes(barangay))) throw fail('Choose a supported month, disease and barangay.');
-        const historicalPeriod = period < FIRST_LIVE_CASE_DATE.slice(0, 7);
+        const periods = mapPeriods();
+        const range = source === 'auto' ? {first:periods.study.first, last:periods.operational.last} : periods[source];
+        if (!['auto', 'study', 'operational'].includes(source) || period < range.first || period > range.last ||
+            (disease !== 'all' && !DISEASES.includes(disease)) ||
+            (barangay !== 'all' && !BARANGAYS.includes(barangay))) throw fail('Choose a supported data source, month, disease and barangay.');
+        const historicalPeriod = source === 'study' || (source === 'auto' && period < periods.operational.first);
+        const syntheticExtension = source === 'study' && period >= periods.operational.first;
         let rows;
         if (historicalPeriod) {
-            const byPlace = loadDataset().filter(row => row.Date === period);
+            const byPlace = (source === 'study' ? loadStudyDataset() : loadDataset()).filter(row => row.Date === period);
             rows = BARANGAYS.map(place => {
-                const counts = byPlace.filter(row => row.Barangay === place && (disease === 'all' || row.Disease === disease));
-                return { barangay: place, cases: counts.length ? counts.reduce((sum, row) => sum + row.Cases, 0) : null, status: counts.length ? 'Demonstration data' : 'Missing' };
+                const rows = byPlace.filter(row => row.Barangay === place && (disease === 'all' || row.Disease === disease));
+                const counts = Object.fromEntries(rows.map(row => [row.Disease, row.Cases]));
+                return { barangay: place, cases: rows.length ? rows.reduce((sum, row) => sum + row.Cases, 0) : null,
+                    counts, status: rows.length ? (syntheticExtension ? 'Synthetic study counts' : 'Historical study counts') : 'Missing' };
             });
         } else {
             const reports = await operational.reports(period).catch(error => {
@@ -221,16 +234,19 @@ function createAdminAnalytics(db, operational, { directory = storage, now = () =
                 const cases = disease === 'all' ? report.total : report.counts[disease];
                 return {
                     barangay: report.barangay, cases: cases > 0 || report.confirmed ? cases : null,
+                    counts: disease === 'all' ? report.counts : {[disease]: cases},
                     status: report.confirmed ? 'Confirmed' : cases > 0 ? 'Recorded so far' : 'Unconfirmed'
                 };
             });
         }
-        return { period, source: historicalPeriod ? 'Synthetic demonstration' : 'Operational case records', rows: rows.filter(row => barangay === 'all' || row.barangay === barangay) };
+        const sourceLabel = syntheticExtension ? 'Historical study dataset (synthetic month)'
+            : historicalPeriod ? 'Historical study dataset (includes generated counts)' : 'Operational case records';
+        return { period, source: sourceLabel, rows: rows.filter(row => barangay === 'all' || row.barangay === barangay) };
     }
 
     return {
         datasets, preview, save, map,
-        mapOptions: () => ({ diseases: DISEASES, barangays: BARANGAYS, current: latest() }),
+        mapOptions: () => ({ diseases: DISEASES, barangays: BARANGAYS, current: latest(), periods: mapPeriods() }),
         exportCsv: async () => stringify((await historical()).rows, { header: true, columns }),
         template: () => stringify([], { header: true, columns })
     };

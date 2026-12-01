@@ -23,8 +23,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Health-Intel Epidemiological Profiling System" />
     <title>Portal | HEALTH-INTEL</title>
-    <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261201-report-actions" />
-    <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261130-shared-heatmap" />
+    <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261201-history-cards" />
+    <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261201-hover-details" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
@@ -301,7 +301,15 @@
                 <label>Disease<select id="mho-map-disease" data-map-filter="disease" disabled><option value="all">All study diseases</option></select></label>
                 <label>Barangay<select id="mho-map-barangay" data-map-filter="barangay" disabled><option value="all">All barangays</option></select></label>
               </div>
+              <div class="case-map-views" role="group" aria-label="Map display">
+                <button type="button" data-map-view="summary" aria-pressed="true" aria-controls="murciaMap" disabled>Barangay Summary</button>
+                <button type="button" data-map-view="heat" aria-pressed="false" aria-controls="murciaMap" disabled>Heat View</button>
+              </div>
               <p id="heatmap-status" class="case-heatmap-status" role="status" data-map-status>Loading recorded case counts…</p>
+              <div class="case-map-disease-legend" data-map-disease-legend hidden>
+                <p data-map-legend-note>Wider bands mean more cases. Select a barangay for counts.</p>
+                <ul aria-label="Disease colors"></ul>
+              </div>
               <div id="murciaMap" class="case-heatmap-canvas" role="region" aria-label="Map of recorded cases by barangay" hidden></div>
             </div>
           </div>
@@ -538,14 +546,14 @@
     <script src="assets/js/shared/app.js"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
-    <script src="assets/js/shared/case-heatmap.js?v=20261130-shared-heatmap"></script>
+    <script src="assets/js/shared/case-heatmap.js?v=20261201-hover-details"></script>
     <script src="assets/js/mho/mho-insights.js?v=20261118-month-any-year"></script>
     <script src="assets/js/shared/patient-referrals.js?v=20261130-referral-cleanup"></script>
     <script src="assets/js/mho/mho-walkins.js?v=20261201-assessment-labels"></script>
     <div id="mho-cursor-tooltip" aria-hidden="true"></div>
     <script src="assets/js/mho/mho-disease-review.js?v=20261115-review-refresh"></script>
     <script src="assets/js/shared/patient-case-download.js?v=20261120-placeholder"></script>
-    <script src="assets/js/mho/mho-patients.js?v=20261201-last-visit-type"></script>
+    <script src="assets/js/mho/mho-patients.js?v=20261201-history-cards"></script>
     <script src="assets/js/shared/followup-tracking.js?v=20261126-referral-workspace"></script>
     <script>
       lucide.createIcons();
