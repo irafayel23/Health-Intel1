@@ -117,13 +117,18 @@
                 label.append(name);
                 entry.append(label, node('td', counts.format(cases)));
             }
-            panel.append(table);
+            const list = node('div');
+            list.className = 'case-map-popup-list';
+            list.tabIndex = 0;
+            list.setAttribute('role', 'region');
+            list.setAttribute('aria-label', 'Disease breakdown');
+            list.append(table);
+            panel.append(list);
         }
         marker.bindPopup(panel, {
             className: 'case-map-popup',
-            minWidth: 180,
+            minWidth: 0,
             maxWidth: 282,
-            maxHeight: Math.max(150, container.clientHeight - 95),
             offset: [0, -10],
             autoPanPaddingTopLeft: [12, 62],
             autoPanPaddingBottomRight: [12, 12]
@@ -142,7 +147,7 @@
         };
 
         marker.on('mouseover', event => {
-            if (hoverDismissed || !window.matchMedia('(hover: hover)').matches ||
+            if (mode !== 'heat' || hoverDismissed || !window.matchMedia('(hover: hover)').matches ||
                 event.originalEvent?.sourceCapabilities?.firesTouchEvents) return;
             clearTimeout(closeTimer);
             if (marker.isPopupOpen()) return;

@@ -272,6 +272,7 @@
 .case-heatmap-status { margin: 10px 0; color: var(--case-map-help); font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
 .case-heatmap-status[data-error="true"] { color: var(--case-map-error); }
 .case-heatmap-canvas {
+  container-type: size;
   min-height: 360px;
   height: clamp(360px, 56vh, 620px);
   border: 1px solid var(--case-map-filter-line);
@@ -280,10 +281,13 @@
   background: var(--case-map-tint, #edf7f5);
 }
 .case-heatmap-canvas[hidden] { display: none; }
-.case-map-heat-mode { background: #15191f; }
+.case-map-heat-mode { --case-map-popup-width: 282px; background: #15191f; }
 .case-map-heat-mode .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(.75) contrast(.9); }
 .case-heatmap-canvas .case-heatmap-place { padding: 3px 6px; border-radius: 6px; font-weight: 650; }
 .dark .case-heatmap-canvas .case-heatmap-place { background: #172436; border-color: #475569; color: #f1f5f9; }
+.dark .case-heatmap-canvas .heatmap-summary-marker .heatmap-donut-surface { fill: #ccfbf1; stroke: #134e4a; stroke-width: 2; }
+.dark .case-heatmap-canvas .heatmap-summary-marker .heatmap-ring-none { stroke: #0f766e; }
+.dark .case-heatmap-canvas .heatmap-summary-marker :is(.heatmap-donut-total, .heatmap-donut-caption) { fill: #134e4a; }
 .case-heatmap-canvas .leaflet-control-attribution { font-size: 10px; white-space: normal; }
 .case-map-views {
   display: inline-flex;
@@ -340,18 +344,35 @@
   color: var(--case-map-text, #0f2743);
   box-shadow: 0 8px 24px #0004;
 }
-.case-map-popup .leaflet-popup-content-wrapper { border-radius: 12px; padding: 0; }
-.case-map-popup .leaflet-popup-content { margin: 0; overflow: auto; }
-.case-map-popup-details { width: min(282px, calc(100vw - 6rem)); font: inherit; }
+.case-map-popup .leaflet-popup-content-wrapper { border-radius: 12px; padding: 0; overflow: hidden; }
+.case-map-popup .leaflet-popup-content { margin: 0; }
+.case-map-popup-details {
+  display: flex;
+  flex-direction: column;
+  width: min(var(--case-map-popup-width, 224px), calc(100cqw - 28px));
+  max-height: calc(100cqh - 94px);
+  font: inherit;
+}
+.case-heatmap-canvas:not(.case-map-heat-mode) .case-map-popup-list { display: none; }
+.case-map-popup-list {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.case-map-popup-list:focus-visible { outline: 2px solid var(--case-map-accent); outline-offset: -3px; }
 .case-map-popup-heading {
+  flex: 0 0 auto;
   padding: 13px 36px 11px 14px;
+  overflow-wrap: anywhere;
   background: var(--case-map-muted, #f1f5f9);
   border-block-end: 1px solid var(--case-map-line, #dbe4ef);
   border-radius: 12px 12px 0 0;
 }
 .case-map-popup-heading h2 { margin: 0; font-size: 1.02rem; font-weight: 750; }
 .case-map-popup .case-map-popup-heading p { margin: 2px 0 0; color: var(--case-map-help, #475569); }
-.case-map-popup-heading .case-map-popup-total {
+.case-map-popup .case-map-popup-heading .case-map-popup-total {
   margin: 7px 0 5px;
   color: var(--case-map-accent, #0e625c);
   font-size: 1.2rem;
@@ -374,7 +395,9 @@
   color: var(--case-map-help, #475569);
 }
 .case-map-popup .leaflet-popup-close-button:focus-visible { outline: 2px solid var(--case-map-accent, #0e625c); outline-offset: -4px; }
-.case-map-disease-counts { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.case-map-disease-counts { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .78rem; }
+.case-map-disease-counts thead th:last-child { width: 5rem; }
+.case-map-disease-counts :is(th, td) { overflow-wrap: anywhere; white-space: normal; }
 .case-map-disease-counts :is(th, td) { padding: 3px 14px; text-align: left; }
 .case-map-disease-counts thead th { padding-block: 6px; color: var(--case-map-help, #475569); font-size: .7rem; }
 .case-map-disease-counts tbody tr { border-block-start: 1px solid var(--case-map-line, #dbe4ef); }
