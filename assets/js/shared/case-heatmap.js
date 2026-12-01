@@ -100,7 +100,11 @@
         header.append(node('h2', row.barangay), node('p', period), scope, total, status);
         panel.append(header);
 
-        if (bands.length) {
+        const zeroRows = row.cases == null ? [] : [...colors]
+            .filter(([name]) => row.counts?.[name] === 0)
+            .map(([disease, color]) => ({disease, color, cases: 0}));
+        const diseaseRows = [...bands.slice().reverse(), ...zeroRows];
+        if (diseaseRows.length) {
             const table = node('table');
             table.className = 'case-map-disease-counts';
             table.setAttribute('aria-label', 'Cases by disease in ' + row.barangay);
@@ -111,8 +115,9 @@
                 head.append(field);
             }
             const body = table.createTBody();
-            for (const {disease, color, cases} of bands.slice().reverse()) {
+            for (const {disease, color, cases} of diseaseRows) {
                 const entry = body.insertRow();
+                if (cases === 0) entry.className = 'case-map-summary-only';
                 const label = node('th');
                 label.scope = 'row';
                 const name = node('span');
@@ -123,6 +128,7 @@
             }
             const list = node('div');
             list.className = 'case-map-popup-list';
+            if (!bands.length) list.classList.add('case-map-summary-only');
             list.tabIndex = 0;
             list.setAttribute('role', 'region');
             list.setAttribute('aria-label', 'Disease breakdown');

@@ -353,7 +353,11 @@
   max-height: calc(100cqh - 94px);
   font: inherit;
 }
-.case-heatmap-canvas:not(.case-map-heat-mode) :is(.case-map-popup-list, .case-map-popup-status) { display: none; }
+.case-heatmap-canvas:not(.case-map-heat-mode) .case-map-popup-status,
+.case-map-heat-mode .case-map-summary-only { display: none; }
+.case-heatmap-canvas:not(.case-map-heat-mode) .case-map-popup-details:has(.case-map-popup-list) {
+  --case-map-popup-width: 282px;
+}
 .case-map-popup-list {
   min-height: 0;
   overflow-x: hidden;
@@ -408,6 +412,7 @@
 .case-map-popup .leaflet-popup-close-button:focus-visible { outline: 2px solid var(--case-map-accent, #0e625c); outline-offset: -4px; }
 .case-map-disease-counts { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .78rem; }
 .case-map-disease-counts thead th:last-child { width: 5rem; }
+.case-heatmap-canvas:not(.case-map-heat-mode) .case-map-disease-counts thead th:last-child { width: 4rem; }
 .case-map-disease-counts :is(th, td) { overflow-wrap: anywhere; white-space: normal; }
 .case-map-disease-counts :is(th, td) { padding: 3px 14px; text-align: left; }
 .case-map-disease-counts thead th { padding-block: 6px; color: var(--case-map-help, #475569); font-size: .7rem; }
