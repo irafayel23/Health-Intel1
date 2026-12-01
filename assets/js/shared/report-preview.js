@@ -17,14 +17,13 @@
         </header>
         <iframe class="hi-report-preview-document" title="Report PDF" tabindex="-1"></iframe>
         <footer class="hi-report-preview-footer">
-            <a class="hi-report-button" target="_blank" rel="noopener noreferrer">Open in new tab</a>
             <a class="hi-report-button hi-report-button--primary">Download PDF</a>
         </footer>`;
         dialog.querySelector('h2').textContent = title;
         const pdfUrl = URL.createObjectURL(blob);
         dialog.querySelector('iframe').src = pdfUrl + '#page=1&view=FitH&toolbar=0&navpanes=0';
-        const [open, download] = dialog.querySelectorAll('a');
-        open.href = download.href = pdfUrl;
+        const download = dialog.querySelector('a');
+        download.href = pdfUrl;
         download.download = filename;
 
         document.body.appendChild(dialog);
