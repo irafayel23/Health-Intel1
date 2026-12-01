@@ -1,0 +1,84 @@
+.hi-report-action-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr));
+    gap: .65rem;
+}
+.hi-today-report > .hi-report-action-pair {
+    flex: 0 1 21rem;
+    width: min(100%, 21rem);
+    max-width: none;
+}
+.hi-report-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    box-sizing: border-box;
+    min-height: 2.85rem;
+    padding: .55rem .8rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: .65rem;
+    background: hsl(var(--card));
+    color: hsl(var(--foreground));
+    font-size: .875rem;
+    font-weight: 650;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+.hi-report-button:is(:enabled, [href]):hover { background: hsl(var(--muted)); }
+.hi-report-button:focus-visible { outline: 2px solid #0d9488; outline-offset: 2px; }
+.hi-report-button:disabled { opacity: .55; cursor: not-allowed; }
+.hi-report-button svg { width: 1rem; height: 1rem; flex: 0 0 1rem; }
+.hi-report-button--primary {
+    color: #fff;
+    background: #0f766e;
+    border-color: #0f766e;
+}
+.hi-report-button--primary:is(:enabled, [href]):hover { background: #115e59; border-color: #115e59; }
+@media (max-width: 850px) {
+    .hi-today-report > .hi-report-action-pair { flex: none; }
+}
+@media (max-width: 480px) {
+    .bhw-daily-report-actions > .hi-report-button { flex: 1 1 auto; }
+}
+.hi-report-preview {
+    position: fixed;
+    inset: 0;
+    width: min(60rem, calc(100vw - 1.5rem));
+    height: min(52rem, calc(100dvh - 1.5rem));
+    max-height: calc(100dvh - 1.5rem);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    border: 1px solid hsl(var(--border));
+    border-radius: .9rem;
+    background: hsl(var(--card));
+    color: hsl(var(--foreground));
+}
+.hi-report-preview[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.hi-report-preview::backdrop { background: rgb(15 23 42 / .64); }
+.hi-report-preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .8rem 1rem;
+}
+.hi-report-preview-header h2 { font-size: 1.125rem; font-weight: 700; }
+.hi-report-preview-label { font-size: .75rem; font-weight: 650; color: hsl(var(--muted-foreground)); }
+.hi-report-preview-document {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    background: hsl(var(--muted));
+    border-block: 1px solid hsl(var(--border));
+}
+.hi-report-preview-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .6rem;
+    padding: .75rem 1rem;
+}

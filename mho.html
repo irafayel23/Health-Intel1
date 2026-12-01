@@ -7,12 +7,14 @@
     </script>
     <script src="assets/js/shared/theme.js"></script>
     <script src="assets/js/shared/accessible-modal.js"></script>
+    <link rel="stylesheet" href="assets/css/shared/report-preview.css?v=20261201-reader-layout">
+    <script src="assets/js/shared/report-preview.js?v=20261201-reader-layout"></script>
     <script src="assets/js/shared/api-session.js?v=20261117-tab-accounts"></script>
     <script src="assets/js/shared/safe-text.js"></script>
     <script src="assets/js/shared/case-corrections.js?v=20261116-placeholder"></script>
     <script src="assets/js/shared/pagination.js?v=20261111-page-start"></script>
     <script src="assets/js/shared/date-format.js"></script>
-    <script src="assets/js/shared/daily-report-controls.js"></script>
+    <script src="assets/js/shared/daily-report-controls.js?v=20261201-report-preview"></script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="assets/img/Health-Intel-Symbol.png?v=20261003" />
     <link rel="preconnect" href="https://unpkg.com" crossorigin />
@@ -21,7 +23,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Health-Intel Epidemiological Profiling System" />
     <title>Portal | HEALTH-INTEL</title>
-    <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261130-shared-heatmap" />
+    <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261201-report-actions" />
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261130-shared-heatmap" />
     <link
       rel="stylesheet"
@@ -315,7 +317,7 @@
         <div id="view-reports" class="view-section hidden">
           <h1 class="text-3xl font-bold tracking-tight text-[hsl(var(--foreground))]">Health Report Exports</h1>
           <p class="text-[hsl(var(--muted-foreground))] mt-1">
-            Download municipal summaries and monthly reports for individual barangays.
+            Preview or download municipal summaries and monthly reports for individual barangays.
           </p>
           <section class="walkin-card mho-legacy-activity" aria-label="BHW case entry activity">
             <div><h2>Today’s BHW case entries</h2><p id="daily-bhw-summary" class="hi-field-help">Loading case entries…</p></div>
@@ -326,7 +328,10 @@
               <p>Disease cases and consultations for the date you choose, grouped by barangay and condition. Admissions and follow-ups appear separately from new disease cases. Covers all barangays.</p>
               <div class="mt-4 flex flex-wrap items-end gap-3"><label for="mho-report-date" class="flex flex-col gap-2 text-sm font-semibold">Report date<input id="mho-report-date" type="date" required min="1900-01-01" aria-describedby="mho-daily-help" class="min-h-12 rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:[color-scheme:dark]"></label><button type="button" data-daily-today="mho" class="min-h-12 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold dark:border-slate-600">Today</button></div>
               <small id="mho-daily-help">Defaults to today. Choose an earlier date to recover a missed report. Late entries and corrections are included when you download again.</small></div>
-            <button id="mho-daily-download" type="button" onclick="generateOfficialPDF('TODAY')"><i data-lucide="download" aria-hidden="true"></i> Download daily PDF</button>
+            <div class="hi-report-action-pair">
+              <button type="button" class="hi-report-button" aria-haspopup="dialog" onclick="generateOfficialPDF('TODAY', true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
+              <button id="mho-daily-download" type="button" onclick="generateOfficialPDF('TODAY')" class="hi-report-button hi-report-button--primary"><i data-lucide="download" aria-hidden="true"></i> Download PDF</button>
+            </div>
           </section>
           
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -362,9 +367,12 @@
                   <option value="2023">2023</option>
                 </select>
               </div>
-              <button onclick="generateOfficialPDF('FHSIS')" class="w-full py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold rounded-lg transition-all hover:shadow-lg hover:shadow-emerald-500/30 flex justify-center items-center gap-2 group-hover:scale-[1.02]">
+              <div class="hi-report-action-pair">
+                <button type="button" class="hi-report-button" aria-haspopup="dialog" onclick="generateOfficialPDF('FHSIS', true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
+                <button type="button" onclick="generateOfficialPDF('FHSIS')" class="hi-report-button hi-report-button--primary">
                 <i data-lucide="download" class="mho-download-icon"></i> Download PDF
               </button>
+              </div>
             </div>
 
             <section class="report-card report-card--barangay rounded-2xl p-6 shadow-sm" aria-labelledby="barangay-report-title">
@@ -387,9 +395,12 @@
                     <select id="barangay-report-year" required disabled></select>
                   </label>
                 </div>
-                <button id="barangay-report-download" type="submit" disabled>
-                  <i data-lucide="download" aria-hidden="true"></i> Download Barangay PDF
+                <div class="hi-report-action-pair">
+                  <button type="submit" class="hi-report-button" aria-haspopup="dialog" id="barangay-report-preview" disabled><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
+                  <button id="barangay-report-download" type="submit" disabled class="hi-report-button hi-report-button--primary">
+                  <i data-lucide="download" aria-hidden="true"></i> Download PDF
                 </button>
+                </div>
                 <p id="barangay-report-status" role="status">Loading report periods…</p>
                 <button id="barangay-report-retry" type="button" hidden>Try again</button>
               </form>
@@ -543,7 +554,7 @@
     <script src="assets/js/mho/municipal-dataset.js?v=20261118-chart-month"></script>
     <script src="assets/js/mho/mho-analytics.js?v=20261118-month-any-year"></script>
     <script src="assets/js/mho/mho-daily-bhw.js?v=20261126-referral-workspace"></script>
-    <script src="assets/js/mho/mho-reports.js?v=20261123-report-alerts"></script>
+    <script src="assets/js/mho/mho-reports.js?v=20261201-report-preview"></script>
     <script src="assets/js/shared/historical-reports.js?v=20261123-report-periods"></script>
   <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
   <script src="assets/js/mho/mho-account.js?v=20261117-tab-accounts"></script>

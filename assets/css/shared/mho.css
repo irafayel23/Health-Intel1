@@ -805,7 +805,7 @@ body.heatmap-is-expanded #mho-cursor-tooltip { z-index: 100001; }
   color: #075985;
 }
 .dark .report-card--barangay .barangay-report-icon { background: #164e63; color: #bae6fd; }
-.barangay-report-icon svg, #barangay-report-download svg { width: 1.2rem; height: 1.2rem; }
+.barangay-report-icon svg { width: 1.2rem; height: 1.2rem; }
 .barangay-report-form { display: grid; gap: .9rem; }
 .barangay-report-period { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; }
 .barangay-report-form label { display: grid; min-width: 0; gap: .35rem; font-size: .875rem; font-weight: 600; }
@@ -821,20 +821,6 @@ body.heatmap-is-expanded #mho-cursor-tooltip { z-index: 100001; }
 }
 .dark .barangay-report-form select { color-scheme: dark; }
 .barangay-report-form :is(select, button):focus-visible { outline: 2px solid #0284c7; outline-offset: 2px; }
-#barangay-report-download {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .5rem;
-  min-height: 2.9rem;
-  padding: .65rem 1rem;
-  border-radius: .65rem;
-  background: #0369a1;
-  color: #fff;
-  font-weight: 650;
-}
-#barangay-report-download:hover:enabled { background: #075985; }
-#barangay-report-download:disabled { opacity: .55; cursor: default; }
 #barangay-report-status { font-size: .875rem; color: hsl(var(--muted-foreground)); }
 #barangay-report-status:empty { display: none; }
 #barangay-report-retry { justify-self: start; text-decoration: underline; }
