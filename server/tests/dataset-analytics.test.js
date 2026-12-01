@@ -3,6 +3,10 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const express = require('express');
+const crypto = require('node:crypto');
+const jwt = require('jsonwebtoken');
+const { createAccessControl } = require('../middleware/access-control');
+const { sessionVersion } = require('../config/security-config');
 const { loadDataset, aggregateDataset, registerDatasetAnalytics, LABEL, SOURCE_HASH } = require('../services/dataset-analytics');
 const { DISEASES, BARANGAYS } = require('../services/seasonal6200-sarima-demo');
 const rows = loadDataset();
@@ -67,6 +71,47 @@ test('HTTP dataset endpoints enforce own BHW scope and exact roles, keeping oper
         }
     } finally { await new Promise(resolve => server.close(resolve)); }
 });
+test('the deployed access middleware serves descriptive analytics to MHO sessions only', async t => {
+    const secret = crypto.randomBytes(32).toString('hex');
+    const users = ['mho', 'bhw', 'admin', 'superadmin'].map(role => ({
+        system_id: 'QA-DESCRIPTIVE-' + role, role, status: 'approved',
+        barangay_id: 1, password_hash: 'synthetic-test-hash'
+    }));
+    const db = {
+        query: async sql => {
+            assert.match(sql, /^SELECT\b/);
+            return [[]];
+        },
+        execute: async (sql, params) => {
+            assert.match(sql, /^SELECT\b/);
+            if (!sql.includes('FROM users')) return [[]];
+            return [users.filter(user => user.system_id === params[0]).map(user => ({...user}))];
+        }
+    };
+    const app = express();
+    app.use('/api', createAccessControl(db, secret));
+    registerDatasetAnalytics(app, db);
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise(resolve => server.once('listening', resolve));
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    const url = 'http://127.0.0.1:' + server.address().port + '/api/mho/descriptive-analytics';
+    assert.equal((await fetch(url)).status, 401);
+    for (const user of users) {
+        const token = jwt.sign({
+            system_id: user.system_id, session_epoch: 0,
+            password_version: sessionVersion(user.password_hash, secret)
+        }, secret, {expiresIn:'5m'});
+        const response = await fetch(url, {headers:{Authorization:'Bearer ' + token}});
+        assert.equal(response.status, user.role === 'mho' ? 200 : 403, user.role);
+        if (user.role === 'mho') {
+            const data = await response.json();
+            assert.equal(data.months.length, 47);
+            assert.equal(data.series.length, 70);
+            assert.equal(data.series.flatMap(group => group.counts).reduce((total, count) => total + count, 0), 6450);
+        }
+    }
+});
+
 test('MHO barangay report matches the CSV and downloads a scoped PDF', async () => {
     const { registerHistoricalReports } = require('../services/historical-reports');
     const app = express();

@@ -12,7 +12,7 @@ const publicEndpoints = new Set([
 const rules = [
     ['GET', /^\/admin\/registration-evidence\/[^/]+$/, ['superadmin']],
     ['GET', /^\/bhw\/(dataset-analytics|reports\/historical-counts)$/, ['bhw']],
-    ['GET', /^\/mho\/(dataset-analytics|reports\/historical-counts|analytics\/heatmap(?:\/options)?)$/, ['mho']],
+    ['GET', /^\/mho\/(dataset-analytics|descriptive-analytics|reports\/historical-counts|analytics\/heatmap(?:\/options)?)$/, ['mho']],
     ['GET', /^\/bhw\/operational-predictions\/(status|options|prediction|overview)$/, ['bhw']],
     ['GET', /^\/mho\/operational-predictions\/(publication|options|prediction|overview)$/, ['mho']],
     ['GET', /^\/admin\/operational-predictions\/(status|reports|overview|versions|compare\/[a-f0-9-]{36}|runs\/[a-f0-9-]{36}|outcomes\/[a-f0-9-]{36})$/, ['admin']],
