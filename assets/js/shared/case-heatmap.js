@@ -84,16 +84,18 @@
         return dot;
     }
 
-    function showDetails(marker, row, count, period, bands) {
+    function showDetails(marker, row, count, period, disease, bands) {
         const panel = node('article');
         panel.className = 'case-map-popup-details';
         const header = node('header');
         header.className = 'case-map-popup-heading';
         const total = node('p', count);
         total.className = 'case-map-popup-total';
-        const status = node('span', row.status);
-        status.className = 'case-map-popup-status';
-        header.append(node('h2', row.barangay), node('p', period), total, status);
+        const scope = node('p');
+        scope.className = 'case-map-popup-scope';
+        if (colors.has(disease)) scope.append(swatch(colors.get(disease)));
+        scope.append(node('span', disease === 'all' ? 'All study diseases' : disease));
+        header.append(node('h2', row.barangay), node('p', period), scope, total);
         panel.append(header);
 
         if (bands.length) {
@@ -241,7 +243,7 @@
         return leafletRequest;
     }
 
-    async function draw(result, signal) {
+    async function draw(result, disease, signal) {
         const [L, response] = await Promise.all([
             leaflet(), fetch('assets/img/maps/murcia-pilot-barangays.geojson', {signal})
         ]);
@@ -286,14 +288,13 @@
                 marker.bindTooltip(node('span', row.barangay), {
                     permanent:true, direction:'bottom', offset:[0,size/2 - 3], className:'case-heatmap-place'
                 });
-                showDetails(marker, row, count, period, bands);
+                showDetails(marker, row, count, period, disease, bands);
             }
         });
         layers = L.layerGroup([boundaries, markers]).addTo(map);
-        const choice = filters.disease.value;
-        const legendItems = [...colors].filter(([disease]) => choice === 'all' || choice === disease).map(([disease, color]) => {
+        const legendItems = [...colors].filter(([name]) => disease === 'all' || disease === name).map(([name, color]) => {
             const item = node('li');
-            item.append(swatch(color), node('span', disease));
+            item.append(swatch(color), node('span', name));
             return item;
         });
         legend.querySelector('ul').replaceChildren(...legendItems);
@@ -347,7 +348,7 @@
             const label = result.source + ' · ' + result.period + ' · ' + summary;
             status(label);
             try {
-                await draw(result, signal);
+                await draw(result, params.get('disease'), signal);
             } catch (error) {
                 if (controller.signal.aborted) return;
                 container.hidden = true;
