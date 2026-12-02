@@ -525,4 +525,4 @@ Municipal Analytics also opens filtered, paginated case lists for the Active cas
 
 2026-11-19T15:48:57+08:00 | CODEX-2 | ADMIN-VIEW-DAILY-REPORT | Completed locally. Admin report rows open date/status/totals details and accessible PDF download where the submitted snapshot exists. Existing submissions with totals only remain viewable. New BHW submissions store aggregate snapshots. Additive schema supported. Five daily regressions and fictional PDF fixture passed. Local process 19240 ready 200 and anonymous PDF 401. Signed-in browser review pending. Azure untouched. Writer released.
 
-- GitHub main contains the [verified 47-month study CSVs](../datasets/study-47-months/) and a [runnable localhost study package](../local-study/). The new-install MariaDB schema seeds the seven pilot barangays and the normalization marker.
+- GitHub main contains the [verified 47-month study CSVs](../datasets/) and a [runnable localhost study package](../local-study/). The new-install MariaDB schema seeds the seven pilot barangays and the normalization marker.

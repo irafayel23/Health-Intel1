@@ -4,7 +4,7 @@ Municipal health recording, descriptive analytics, barangay maps and demonstrati
 
 ## Start here
 
-- [47-month study datasets](datasets/study-47-months/)
+- [47-month study datasets](datasets/)
 - [Run the localhost study preview and install from GitHub](local-study/)
 
 - [Setup and private configuration](docs/SETUP.md)

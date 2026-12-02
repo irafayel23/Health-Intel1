@@ -44,7 +44,7 @@ test('heat halos remain separate, update on refresh and use a count-only legend'
 
 test('historical map filters by CSV coverage and reconciles every barangay with the monthly report',async()=>{
  const {reportData}=require('../services/historical-reports');
- const bytes=fs.readFileSync(path.join(__dirname,'../../datasets/combined_historical_cases.csv'));
+ const bytes=fs.readFileSync(path.join(__dirname,'../data/seasonal-sarima-6200/SYNTHETIC_monthly.csv'));
  const elements=Object.fromEntries(['year','month','period-status'].map(name=>[name,{
   value:'',disabled:false,options:[],events:{},
   replaceChildren(...options){this.options=options;},

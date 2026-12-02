@@ -30,7 +30,7 @@ Updated 2026-10-25T16:58:54+08:00 (Asia/Manila). Allowed statuses: **Planned**, 
 
 
 
-Active writer: **None** (CODEX-1 BACKUP-SCHEDULE-LABEL released)
+Active writer: **None** (STUDY-DATASET-PATHS-20261202 released)
 
 
 
@@ -8338,3 +8338,5 @@ Added server/services/operational-cmp.js, server/forecasting/conditional-cmp/fro
 - 2026-11-20 10:53:21 +08:00 | CODEX-1 | BACKUP-SCHEDULE-LABEL | **Completed** locally and on Azure. Writer released.
 
 - **GITHUB-SYSTEM-SYNC** — Completed in the isolated release checkout. Owner identity unconfirmed. User authorized publishing the runnable sources and 47-month CSVs to GitHub main. Evidence includes the exact local/Azure analytics dataset match, 20 passing dataset and map checks, both startup checks on a disposable MariaDB bootstrap and successful validation of 70 study forecast series. Writer released.
+
+2026-12-02T19:40:57+08:00 | Identity unconfirmed | STUDY-DATASET-PATHS-20261202 | Consolidated the verified October and November extensions into the established combined and Group B CSVs. Removed redundant copies in datasets/study-47-months and the former embedded month extension. Retained the ITR source and archived scenarios. Historical PDF reports read the byte-verified equivalent frozen 45-month server input. Mun. Analytics and Heat View study mode read the root combined CSV. All 41 targeted tests passed. Writer released.

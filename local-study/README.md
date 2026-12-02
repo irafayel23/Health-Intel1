@@ -2,7 +2,7 @@
 
 Use the repository root for the Azure application source. Use the [localhost study package](health-intel-local.zip) to reproduce the December 2026 study preview, including the saved 47-month SARIMA and COM-Poisson evidence.
 
-[The October and November study CSVs are also available directly in this repository.](../datasets/study-47-months/)
+[The October and November study CSVs are also available directly in this repository.](../datasets/)
 
 ## Install on a new development machine
 

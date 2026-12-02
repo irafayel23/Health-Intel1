@@ -9,7 +9,7 @@ const SOURCE_HASH = '49b4ca92eff35bc574b61f46cde982a35b4d843b84d71228158e1941829
 const FIRST_LIVE_CASE_DATE = '2026-10-01';
 const DATASET = path.join(__dirname, '../data/seasonal-sarima-6200/SYNTHETIC_monthly.csv');
 
-const studyExtension = require('./study-monthly-extension');
+const STUDY_DATASET = path.join(__dirname, '../../datasets/combined_historical_cases.csv');
 const DESCRIPTIVE_HASH = '2848814806ffac51b2365b9b90697df3a4b5b399776ed9351bf3f68f034077d7';
 const EXTENSION_MONTHS = ['2026-10', '2026-11'];
 const STUDY_LAST_MONTH = EXTENSION_MONTHS.at(-1);
@@ -36,7 +36,7 @@ function loadDataset(file = DATASET) {
 }
 
 function loadStudyDataset() {
-    return readDataset(Buffer.concat([fs.readFileSync(DATASET), Buffer.from(studyExtension)]), {
+    return readDataset(fs.readFileSync(STUDY_DATASET), {
         hash: DESCRIPTIVE_HASH, lastMonth: STUDY_LAST_MONTH, monthCount: STUDY_MONTH_COUNT, caseTotal: 6450
     });
 }

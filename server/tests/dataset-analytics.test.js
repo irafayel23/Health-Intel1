@@ -11,7 +11,7 @@ const { loadDataset, aggregateDataset, registerDatasetAnalytics, LABEL, SOURCE_H
 const { DISEASES, BARANGAYS } = require('../services/seasonal6200-sarima-demo');
 const rows = loadDataset();
 // Independent raw CSV sums, separate from the aggregation implementation.
-const raw = fs.readFileSync(path.join(__dirname, '../../datasets/combined_historical_cases.csv'), 'utf8').trim().split(/\r?\n/).slice(1).map(line => { const [month, barangay, disease, count] = line.split(','); return { month, barangay, disease, count: Number(count) }; });
+const raw = fs.readFileSync(path.join(__dirname, '../data/seasonal-sarima-6200/SYNTHETIC_monthly.csv'), 'utf8').trim().split(/\r?\n/).slice(1).map(line => { const [month, barangay, disease, count] = line.split(','); return { month, barangay, disease, count: Number(count) }; });
 test('preserved CSV contains 3150 unique monthly scopes, 6200 cases and all 70 combinations', () => {
     assert.equal(rows.length, 3150); assert.equal(raw.reduce((n, row) => n + row.count, 0), 6200);
     assert.equal(new Set(raw.map(row => row.barangay + '|' + row.disease)).size, 70);
@@ -125,6 +125,7 @@ test('MHO barangay report matches the CSV and downloads a scoped PDF', async () 
     try {
         const options = await (await get()).json();
         assert.deepEqual(Object.keys(options.barangayPeriods).sort(), [...BARANGAYS].sort());
+        assert.equal(options.periods[0], '2026-09');
         for (const barangay of BARANGAYS) {
             const response = await get('?' + new URLSearchParams({ barangay, month: '04', year: '2024' }));
             assert.equal(response.status, 200);
