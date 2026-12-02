@@ -5,7 +5,6 @@ const { invalid } = require('./service-errors');
 const KPI_CASES = {
     active: "status = 'Active' AND is_archived = FALSE",
     recovered: "status IN ('Cleared','Recovered')",
-    highRisk: "status = 'Active' AND is_archived = FALSE AND severity = 'High Risk'"
 };
 
 function createDashboardData(db) {
@@ -34,19 +33,7 @@ function createDashboardData(db) {
                 `SELECT COUNT(*) as count FROM health_cases ${baseFilter} AND status = 'Cleared'`,
                 params
             );
-            const [[mild]] = await db.execute(
-                `SELECT COUNT(*) as count FROM health_cases ${baseFilter} AND status = 'Active' AND severity = 'Mild'`,
-                params
-            );
-            const [[monitored]] = await db.execute(
-                `SELECT COUNT(*) as count FROM health_cases ${baseFilter} AND status = 'Active' AND severity = 'Monitored'`,
-                params
-            );
-            const [[high_risk]] = await db.execute(
-                `SELECT COUNT(*) as count FROM health_cases ${baseFilter} AND status = 'Active' AND severity = 'High Risk'`,
-                params
-            );
-            return { total, active, cleared, mild, monitored, high_risk };
+            return { total, active, cleared };
         },
 
         async legacyMhoStats() {
@@ -56,10 +43,7 @@ function createDashboardData(db) {
             const [[recoveredResult]] = await db.execute(
                 `SELECT COUNT(*) as count FROM health_cases WHERE status IN ('Recovered', 'Cleared') AND is_archived = FALSE`
             );
-            const [[highRiskResult]] = await db.execute(
-                `SELECT COUNT(*) as count FROM health_cases WHERE status = 'Active' AND disease IN ('Dengue', 'Pneumonia', 'Tuberculosis', 'Animal Bite', 'Animal Bite / Wound') AND is_archived = FALSE`
-            );
-            return { activeResult, recoveredResult, highRiskResult };
+            return { activeResult, recoveredResult };
         },
 
         async demographics() {
@@ -95,7 +79,6 @@ function createDashboardData(db) {
                 `SELECT COUNT(*) as total,
                         COALESCE(SUM(${KPI_CASES.active}),0) as active,
                         COALESCE(SUM(${KPI_CASES.recovered}),0) as recovered,
-                        COALESCE(SUM(${KPI_CASES.highRisk}),0) as highRisk,
                         (SELECT COUNT(*) FROM health_cases WHERE date_recorded >= ? AND ${recorded.sql}) as recordedAfterDataset
                         FROM health_cases WHERE ${where.sql}`,
                 [firstLiveDate, ...recorded.params, ...where.params]
@@ -113,7 +96,7 @@ function createDashboardData(db) {
                 COALESCE((SELECT b.name FROM barangays b WHERE b.id = h.barangay_id), 'Not recorded') AS barangay,
                 CASE WHEN disease_review_status IN ('Pending','Clarification')
                     THEN COALESCE(NULLIF(disease_reported,''),disease) ELSE disease END AS disease,
-                severity, status
+                status
                 FROM health_cases h WHERE (${where.sql}) AND (${KPI_CASES[query.kind]})
                 ORDER BY date_recorded DESC, id DESC LIMIT ? OFFSET ?`, [...where.params, page.page_size, offset]) : [[]];
             return { data, ...page };

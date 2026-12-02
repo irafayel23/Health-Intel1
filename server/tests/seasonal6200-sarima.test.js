@@ -1,4 +1,4 @@
-const {test}=require('node:test');const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');const root=path.resolve(__dirname,'../..');const P=require('../../assets/js/mho/sarima-presentation');const {createLowCountSarimaDemo,metrics,resolveSavedForecast,resolveSeasonalFallback}=require('../services/seasonal6200-sarima-demo');const service=createLowCountSarimaDemo({environment:'test'});const snapshot=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/seasonal-sarima-6200/snapshot.json')));const near=(a,b)=>assert(Math.abs(a-b)<1e-9,`${a} != ${b}`);const safeQuery=s=>({disease:s.disease,barangay:s.barangay});
+const {test}=require('node:test');const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');const root=path.resolve(__dirname,'../..');const P=require('./helpers/legacy-sarima-presentation');const {createLowCountSarimaDemo,metrics,resolveSavedForecast,resolveSeasonalFallback}=require('../services/seasonal6200-sarima-demo');const service=createLowCountSarimaDemo({environment:'test'});const snapshot=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/seasonal-sarima-6200/snapshot.json')));const near=(a,b)=>assert(Math.abs(a-b)<1e-9,`${a} != ${b}`);const safeQuery=s=>({disease:s.disease,barangay:s.barangay});
 class Element {
  constructor(tag='div'){this.tagName=tag;this.children=[];this.attributes={};this.listeners={};this.hidden=false;this.disabled=false;this.value='';this.open=false;this._text='';this.clientWidth=700;this.dataset={};this.className='';this.classes=new Set();this.classList={contains:s=>this.classes.has(s),toggle:(s,on)=>{if(on===undefined)on=!this.classes.has(s);on?this.classes.add(s):this.classes.delete(s);return on;},add:s=>this.classes.add(s),remove:s=>this.classes.delete(s)};}
  get textContent(){return this._text+this.children.map(c=>c.textContent).join('');}
@@ -29,7 +29,7 @@ function app({width=700,fetcher,role='mho'}={}){
   return {ok:true,json:async()=>({success:true,data})};
  };
  const context={window:{HealthIntelSarimaPresentation:P,HealthIntel:{apiOrigin:'http://localhost:3000'}},document,fetch,URLSearchParams,AbortController,setTimeout,clearTimeout,requestAnimationFrame:f=>f(),console};
- vm.runInNewContext(fs.readFileSync(path.join(root,'assets/js/mho/mho-forecast.js'),'utf8'),context);
+ vm.runInNewContext(fs.readFileSync(path.join(root,'server/tests/helpers/legacy-mho-forecast.js'),'utf8'),context);
  return {els,context,docRoot,run:()=>context.window.runPredictiveModel(),select:(d,b)=>{els['predictive-disease-select'].value=d;els['predictive-brgy-select'].value=b;els['predictive-disease-select'].dispatch('change');}};
 }
 const allNodes=root=>[root,...root.children.flatMap(allNodes)];

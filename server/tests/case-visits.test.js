@@ -29,6 +29,10 @@ const patient=()=>({first_name:'Synthetic',last_name:'Patient',suffix:'Jr.',birt
 test('numeric storage, referral requirements and malformed types are validated without diagnosing measurements',()=>{
     assert.equal(validateVisit(undefined),null);
     const parsed=validateVisit(visit());assert.equal(parsed.temperature_c,36.5);assert.equal(parsed.weight_kg,60.25);
+    const limits={blood_pressure:'300/220',temperature_c:45,height_cm:300,weight_kg:700};
+    assert.equal(validateVisit({...visit(),...limits}).weight_kg,700);
+    for(const invalid of [{blood_pressure:'301/220'},{blood_pressure:'300/221'},{temperature_c:45.01},{height_cm:300.01},{weight_kg:700.01}])
+        assert.throws(()=>validateVisit({...visit(),...limits,...invalid}));
     for(const change of [{consultation_time:null},{consultation_time:undefined},{consultation_time:''},{transaction_mode:''},{nature_of_visit:'General'},{transaction_mode:'Referral',referral_reason:''},{consultation_time:'13:05 PM'},{consultation_time:0},{blood_pressure:0},{blood_pressure:'120 letters'},{weight_kg:-1},{height_cm:{}},{temperature_c:'36.555'}])assert.throws(()=>validateVisit({...visit(),...change}));
     const referral=validateVisit({...visit(),transaction_mode:'Referral',referral_reason:'Synthetic facility transfer',referred_by:'QA Provider'});assert.equal(referral.referral_reason,'Synthetic facility transfer');
     for(const [key,value] of [['temperature_c',''],['height_cm',null],['weight_kg',undefined],['blood_pressure','']])assert.throws(()=>validateVisit({...visit(),[key]:value}),/Enter/);
@@ -55,7 +59,7 @@ test('follow-up and admission keep original case, resident, disease date, severi
     }
     const [[current]]=await db.query('SELECT * FROM health_cases WHERE id=?',[caseId]);assert.deepEqual(current,original);
     const [[c]]=await db.query('SELECT COUNT(*) n FROM health_cases'),[[r]]=await db.query('SELECT COUNT(*) n FROM residents');assert.equal(c.n,1);assert.equal(r.n,1);
-    const visits=(await request('/patients/'+caseId+'/visits')).result.data;assert.equal(visits.length,3);assert.equal(visits[0].severity,'Monitored');assert.equal(visits[0].nature_of_visit,'New admission');
+    const visits=(await request('/patients/'+caseId+'/visits')).result.data;assert.equal(visits.length,3);assert.ok(!Object.hasOwn(visits[0],'severity'));assert.equal(visits[0].nature_of_visit,'New admission');
     const dossier=(await request('/residents/'+original.resident_id+'/dossier')).result;assert.equal(dossier.history.length,1);assert.equal(dossier.visits.length,3);assert.equal(dossier.visits[0].nature_of_visit,'New admission');assert.equal(dossier.visits[1].nature_of_visit,'Follow-up visit');
     const stats=(await request('/bhw-stats')).result;assert.equal(stats.total,1);assert.equal(stats.active,1);
     const reports=(await request('/bhw/report-data?month=October&year=2026&type=MONTHLY&purok=All%20Puroks')).result;assert.equal(reports.data.length,1);

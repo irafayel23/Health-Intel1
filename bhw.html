@@ -8,11 +8,13 @@
     </script>
     <script src="assets/js/shared/theme.js"></script>
     <script src="assets/js/shared/accessible-modal.js"></script>
-    <script src="assets/js/shared/api-session.js?v=20261117-tab-accounts"></script>
-    <script src="assets/js/shared/safe-text.js"></script>
+    <link rel="stylesheet" href="assets/css/shared/report-preview.css?v=20261201-report-controls">
+    <script src="assets/js/shared/report-preview.js?v=20261201-download-only"></script>
+    <script src="assets/js/shared/api-session.js?v=20261201-local-api-port"></script>
+    <script src="assets/js/shared/safe-text.js?v=20261129-case-fields"></script>
     <script src="assets/js/shared/pagination.js?v=20261111-page-start"></script>
     <script src="assets/js/shared/date-format.js"></script>
-    <script src="assets/js/shared/daily-report-controls.js"></script>
+    <script src="assets/js/shared/daily-report-controls.js?v=20261201-report-preview"></script>
     <script defer src="assets/js/shared/daily-submissions.js?v=20261127-bhw-workflow"></script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="assets/img/Health-Intel-Symbol.png?v=20261003" />
@@ -21,8 +23,8 @@
 
     
     <!-- Separated CSS -->
-    <link rel="stylesheet" href="assets/css/bhw/bhw.css?v=20261127-bhw-workflow" />
-    <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261126-referral-workspace" />
+    <link rel="stylesheet" href="assets/css/bhw/bhw.css?v=20261129-case-fields" />
+    <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261130-direct-slip" />
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -31,13 +33,14 @@
       <link rel="stylesheet" href="assets/css/shared/encoding-controls.css?v=20261112-purok-menu">
     <link rel="stylesheet" href="assets/css/shared/patient-picker.css?v=20261127-picker-controls">
     <script src="assets/js/shared/patient-picker.js?v=20261127-picker-controls"></script>
-    <script src="assets/js/shared/encoding-controls.js?v=20261115-purok-options"></script>
+    <script src="assets/js/shared/encoding-controls.js?v=20261130-condition-classification"></script>
     <link rel="stylesheet" href="assets/css/shared/resident-vital.css">
     <link rel="stylesheet" href="assets/css/shared/portal-responsive.css?v=20261120-loading">
     <!-- Match the former runtime Tailwind cascade after the custom styles. -->
     <link rel="stylesheet" href="assets/css/bhw/bhw-utilities.css?v=20261113-dataset" />
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
     <link rel="stylesheet" href="assets/css/shared/mobile-portal-layout.css?v=20261119-scroll">
+    <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261130-upcoming-study">
   </head>
   <body class="hi-portal bhw-portal hi-role-readable hi-clinical-readable h-screen flex overflow-hidden antialiased selection:bg-blue-500/30 bg-slate-100 dark:bg-neutral-950">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
@@ -117,6 +120,7 @@
         
         <!-- DASHBOARD VIEW -->
         <div id="view-dashboard" class="view-section block space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <section class="forecast-board hidden" data-forecast-board="bhw" data-prediction-source="approved" aria-label="Barangay predictive preview"></section>
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div class="min-w-0">
               <h1 id="bhw-dashboard-welcome" class="text-3xl font-bold tracking-tight text-emerald-800 dark:text-emerald-300">Welcome back</h1>
@@ -267,7 +271,8 @@
               </div>
               <div class="bhw-daily-report-actions">
                 <button id="daily-submission-send" type="button" class="bhw-daily-button bhw-daily-submit" disabled>Submit Report</button>
-                <button id="bhw-daily-download" type="button" class="bhw-daily-button" onclick="generateBHWTodayReport()"><i data-lucide="download" aria-hidden="true"></i> Download daily PDF</button>
+                <button type="button" class="hi-report-button hi-report-button--preview" aria-haspopup="dialog" onclick="generateBHWTodayReport(true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
+                <button id="bhw-daily-download" type="button" onclick="generateBHWTodayReport()" class="hi-report-button hi-report-button--primary"><i data-lucide="download" aria-hidden="true"></i> Download PDF</button>
               </div>
             </div>
             <div class="bhw-daily-submission-feedback">
@@ -277,7 +282,7 @@
             <small id="bhw-daily-help">Dates use Philippine time. Choose an earlier date to recover a missed report.</small>
           </section>
           
-          <h2 class="text-lg font-semibold mb-3">Report downloads</h2>
+          <h2 class="text-lg font-semibold mb-3">Report previews and downloads</h2>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             
             <div class="bg-[hsl(var(--card))] border border-[hsl(var(--border))] rounded-2xl p-8 shadow-sm border-t-4 border-t-blue-500 hover:shadow-xl hover:-translate-y-1 transition-all group">
@@ -310,9 +315,12 @@
 <option value="2023">2023</option>
 </select>
               </div>
-              <button onclick="generateBHWReport('MONTHLY')" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-all hover:shadow-lg hover:shadow-blue-500/30 flex justify-center items-center gap-2 group-hover:scale-[1.02]">
-                <i data-lucide="download" class="w-5 h-5"></i> Download Monthly Case PDF
+              <div class="hi-report-action-pair">
+                <button type="button" class="hi-report-button hi-report-button--preview" aria-haspopup="dialog" onclick="generateBHWReport('MONTHLY', true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
+                <button type="button" onclick="generateBHWReport('MONTHLY')" class="hi-report-button hi-report-button--primary">
+                <i data-lucide="download" class="w-5 h-5"></i> Download PDF
               </button>
+              </div>
             </div>
             
             <div class="bg-[hsl(var(--card))] border border-[hsl(var(--border))] rounded-2xl p-8 shadow-sm border-t-4 border-t-orange-500 hover:shadow-xl hover:-translate-y-1 transition-all group">
@@ -328,9 +336,12 @@
                 </select>
                 <p class="mt-2 text-xs text-[hsl(var(--muted-foreground))]">Covers all puroks within your assigned barangay only.</p>
               </div>
-              <button id="bhw-surveillance-download" onclick="generateBHWReport('SURVEILLANCE')" class="w-full py-3 bg-orange-700 hover:bg-orange-800 text-white font-semibold rounded-lg transition-all hover:shadow-lg hover:shadow-orange-500/30 flex justify-center items-center gap-2 group-hover:scale-[1.02]">
-                <i data-lucide="download" class="w-5 h-5"></i> Generate Surveillance Log PDF
+              <div class="hi-report-action-pair">
+                <button type="button" class="hi-report-button hi-report-button--preview" aria-haspopup="dialog" id="bhw-surveillance-preview" onclick="generateBHWReport('SURVEILLANCE', true)"><i data-lucide="eye" aria-hidden="true"></i> Preview report</button>
+                <button type="button" id="bhw-surveillance-download" onclick="generateBHWReport('SURVEILLANCE')" class="hi-report-button hi-report-button--primary">
+                <i data-lucide="download" class="w-5 h-5"></i> Download PDF
               </button>
+              </div>
             </div>
 
           </div>
@@ -399,10 +410,11 @@
     <script src="assets/js/bhw/bhw-startup.js?v=20261127-dashboard-trend"></script>
   <script src="assets/js/shared/pdf-export.js"></script>
   <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
-  <script src="assets/js/shared/patient-referrals.js?v=20261127-bhw-workflow"></script>
-  <script src="assets/js/bhw/bhw-dialogs.js?v=20261127-bhw-workflow"></script>
+  <script src="assets/js/shared/patient-referrals.js?v=20261130-referral-cleanup"></script>
+  <script src="assets/js/bhw/bhw-dialogs.js?v=20261201-report-preview"></script>
     <script src="assets/js/shared/historical-reports.js?v=20261123-report-periods"></script>
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261201-read-only-actions"></script>
   </body>
 </html>

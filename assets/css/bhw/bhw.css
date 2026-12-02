@@ -707,24 +707,6 @@ body :is(.bhw-dashboard-popup, .bhw-dashboard-popup .swal2-html-container, .bhw-
   #patientProfileModal.bhw-case-profile-transition > .hi-dossier { animation: none; }
 }
 
-/* Recorded severity uses the same labeled badges in case tables and dialogs. */
-.bhw-severity {
-  display: inline-flex;
-  align-items: center;
-  border-radius: .4rem;
-  padding: .2rem .6rem;
-  font-size: .8rem;
-  font-weight: 650;
-  line-height: 1.4;
-}
-.bhw-severity-mild { color: #166534; background: #f0fdf4; }
-.bhw-severity-monitored { color: #92400e; background: #fffbeb; }
-.bhw-severity-high-risk { color: #991b1b; background: #fef2f2; }
-.bhw-severity-unknown { color: #475569; background: #f1f5f9; }
-.dark .bhw-severity-mild { color: #bbf7d0; background: #14532d; }
-.dark .bhw-severity-monitored { color: #fde68a; background: #78350f; }
-.dark .bhw-severity-high-risk { color: #fecaca; background: #7f1d1d; }
-.dark .bhw-severity-unknown { color: #cbd5e1; background: #334155; }
 
 .bhw-summary-map { position: relative; width: 100%; height: clamp(340px, 62vh, 680px); margin-top: .75rem; border-radius: 1rem; overflow: hidden; }
 

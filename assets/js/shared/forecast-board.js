@@ -1,9 +1,9 @@
-(() => {
+document.querySelectorAll('[data-forecast-board]').forEach(function mountForecastBoard(host) {
     'use strict';
 
-    const host = document.querySelector('[data-forecast-board]');
-    if (!host) return;
     const role = host.dataset.forecastBoard;
+    const isBhwStudy = role === 'bhw' && host.dataset.predictionSource === 'approved';
+    const isStudyPreview = role === 'admin' && host.dataset.predictionSource === 'demo';
     const endpoint = '/api/' + role + '/operational-predictions';
     const number = (value, digits = 0) => value == null ? 'Unavailable' : Number(value).toLocaleString('en-PH', { maximumFractionDigits: digits });
     const monthLabel = (period, month = 'short') => new Intl.DateTimeFormat('en-PH', { month, year: 'numeric', timeZone: 'UTC' }).format(new Date(period + '-01T00:00:00Z'));
@@ -68,9 +68,11 @@
         return details;
     }
 
-    async function request(route) {
+    async function request(route, body) {
         const base = window.HealthIntel?.apiOrigin || 'http://localhost:3000';
-        const response = await fetch(base + endpoint + route, { cache: 'no-store', signal: AbortSignal.timeout(30000) });
+        const response = await fetch(base + endpoint + route, { cache: 'no-store', signal: AbortSignal.timeout(30000), ...(body && {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+        }) });
         const result = await response.json();
         if (!response.ok || !result.success) throw Object.assign(Error(result.error || 'Could not load predictions.'), { status: response.status, code: result.code });
         return result.data;
@@ -83,11 +85,12 @@
     const source = control('Prediction source', [
         ['published', 'Published predictions'],
         ['draft', 'Saved drafts'],
-        ['demo', 'Predictive preview'],
     ], value => selectAdminSource(value));
     const history = control('Version', [], () => load());
     history.wrapper.hidden = true;
-    if (role === 'admin') toolbar.append(source.wrapper, history.wrapper);
+    if (role === 'admin' && !isStudyPreview) toolbar.append(source.wrapper, history.wrapper);
+    const studySource = control('Study version', [['demo', 'Latest predictive preview'], ['archive', 'Original 45-month study']], () => load());
+    if (isStudyPreview) toolbar.append(studySource.wrapper);
     toolbar.append(meta);
     host.append(toolbar, forecastBody);
 
@@ -387,18 +390,15 @@
         $('nav').setAttribute('aria-label', 'Predictive Analytics views');
         $('calc').setAttribute('aria-labelledby', 'calc-title');
         $('drawer').setAttribute('aria-labelledby', 'prediction-drawer-title');
-        const periods = data.previous_target ? [data.previous_target, ...data.targets] : data.targets;
-        const rows = data.rows.map(row => ({...row, estimates: data.previous_target ? [row.previous_estimate, ...row.estimates] : row.estimates}));
+        const periods = data.targets;
+        const rows = data.rows;
         const places = [...new Set(rows.map(row => row.barangay))];
         const diseases = [...new Set(rows.map(row => row.disease))];
         const all = 'Municipality';
         const geography = data.barangay ? 'My Barangay' : 'Barangay Analysis';
         let place = data.barangay || all;
         let modelsOpen = false;
-        const manilaMonth = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7);
-        const nextMonth = shiftMonth(manilaMonth, 1);
-        const upcomingIndex = periods.findIndex(period => period.target === nextMonth && !period.outside);
-        let month = upcomingIndex >= 0 ? upcomingIndex : Number(!!data.previous_target);
+        let month = 0;
         let view = 'Overview', span = 12, sort = true;
         const scopes = (d,p) => rows.filter(row => row.disease === d && (p === all || row.barangay === p));
         function mean(d,p,i) {
@@ -408,7 +408,7 @@
         }
         const ranking=(p,i)=>diseases.slice().sort((a,b)=>(mean(b,p,i) ?? -Infinity) - (mean(a,p,i) ?? -Infinity)||a.localeCompare(b));
         let disease=ranking(place,month)[0],local=places[0];
-        const tabNames=['Overview', geography, 'Performance', 'Recommended Actions']
+        const tabNames=['Overview', geography, 'Performance', ...(role === 'mho' ? ['Recommended Actions'] : [])];
         const analysisPlace = () => place === all ? local : place;
         const fmt=v=>v==null?'Unavailable':String(Math.round(v));
         const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
@@ -536,12 +536,28 @@
           }else if(!quick)step('2 · Fitted SARIMA equation',element('p','Fitted model details are unavailable.'));
           const equation=verified?fixed(verified.intercept,6)+verified.lags.map(l=>' + ('+fixed(l.factor,6)+' × '+(Number.isInteger(l.count)?l.count:fixed(l.count))+')').join('')+' ≈ '+fixed(verified.value):null;
           const numerical=element('div');
-          numerical.append(element('p',equation||'The saved prediction comes from the fitted model. The available inputs do not support a verified short equation for this selection.',equation?'mathFormula':''));
+          const stateSpace = value != null
+              ? 'The fitted state-space model filters the historical counts through ' + monthLabel(data.cutoff,'long') +
+                '. It then propagates the final state ' + estimate.horizon + ' months forward and projects it to the expected count for this month.'
+              : 'The saved version has no forecast at this horizon.';
+          numerical.append(element('p',equation||stateSpace,equation?'mathFormula':''));
           if(verified&&verified.value<0)numerical.append(element('p','The saved nonnegative prediction is zero.'));
           step(quick?'Calculation':'3 · Numerical calculation',numerical);
          }
          step(quick?'Prediction':'4 · Final predicted count',element('p',fixed(value)+' expected cases before rounding · '+fmt(value)+' predicted cases'));
          if(!quick&&model){const diagnostics=fitExplanation(model);body.append(disclosure('5 · Advanced model diagnostics',diagnostics.children[3]));}
+         const probability = municipal ? null : estimate.probability;
+         if (!quick && probability?.nu != null) {
+          const cmp = element('div');
+          const start = Math.max(0, probability.count - 1);
+          cmp.append(element('p','COM-Poisson takes the unrounded SARIMA mean and fits a distribution using dispersion ν = ' +
+            fixed(probability.nu,6) + '. The probability at each count k is proportional to λᵏ / (k!)ᵛ, normalized so the masses sum to one.'),
+            table(['Possible case count','Assigned probability'], probability.adjacent.map((mass,n)=>[start+n,percentage(mass)])).wrap,
+            element('p','Exactly '+probability.count+' cases: '+percentage(probability.exact)+'. Nearby counts: '+percentage(probability.nearby)+'.'),
+            element('p','The central intervals use the 10th and 90th percentiles (80%) and the 2.5th and 97.5th percentiles (95%).'),
+            element('p','80% interval: '+probability.range80.join('–')+' cases. 95% interval: '+probability.range95.join('–')+' cases.'));
+          step('COM-Poisson count probabilities',cmp);
+         }
          return body;
         }
 
@@ -567,7 +583,7 @@
                 <p class="prediction-section-context">${esc(disease)} · ${target}</p>
                 <div class="models">
                     <section>
-                        <div class="row"><h3>SARIMA</h3>${infoButton('sarima', 'About this SARIMA prediction')}</div>
+                        <div class="row"><h3>Expected cases <small class="prediction-model-label">SARIMA</small></h3>${infoButton('sarima', 'About this SARIMA prediction')}</div>
                         <p class="cardScope">${esc(scope)}</p>
                         <div class="prediction-hero"><strong class="caseNumber">${fmt(value)}</strong>${value == null ? '' : '<span>predicted cases</span>'}</div>
                         <p>Unrounded expected count · ${fixed(value)}</p>
@@ -576,9 +592,9 @@
                         <button id="explain" class="prediction-action">How was this calculated?</button>
                     </section>
                     <section>
-                        <div class="row"><h3>COM-Poisson</h3><div class="filters">
+                        <div class="row"><h3>Case-count probabilities <small class="prediction-model-label">COM-Poisson</small></h3><div class="filters">
                             ${infoButton('poisson', 'About COM-Poisson probabilities')}</div></div>
-                        <p class="note">Each percentage is the estimated chance of a case count in one barangay during one month.</p>
+                        <p class="note">COM-Poisson uses the expected case count and the fitted spread of counts to estimate how likely each monthly total is in the selected barangay.</p>
                         <div class="prediction-probability-scope">
                             <div><p class="cardScope">Barangay-level probabilities</p>
                                 <p class="note">${municipal ? 'This barangay filter also updates the action preview.' : esc(barangay)}</p></div>
@@ -602,6 +618,7 @@
             const probabilities = table(['Month', 'Case count · chance', 'Nearby counts · chance', '80% interval', '95% interval'], windowRows.map(comparison), {scroll: 'Monthly COM-Poisson probabilities'}).wrap;
             $('detailsBox').append(disclosure('Compare monthly probabilities · ' + disease + ' · ' + barangay, probabilities));
             $('explain').onclick = () => calculation(disease, place, month);
+            if (role !== 'mho') return;
             const previous = row.history.find(item => item.month === shiftMonth(estimate.target, -1));
             const action = window.HealthIntelActionGuidance.prediction(row, estimate.mean, previous?.cases, estimate.target)[0];
             const actions = $('actionBox');
@@ -684,18 +701,26 @@
             });
             const breakdown = (sort ? ranking(place,month) : diseases.slice().sort()).map(name => [esc(name), ...forecastCells(name)]);
             const ranked = ranking(place, month);
+            const counts = ranked.map(name => mean(name, place, month));
+            const complete = counts.every(Number.isFinite);
+            const total = complete ? counts.reduce((sum, count) => sum + count, 0) : null;
             return `<article class="prediction-outlook">
                     ${sectionHeading('Predicted cases by disease', ps() + months())}
-                    <p class="prediction-section-context">${monthLabel(periods[month].target,'long')} · ${esc(place)} · All study diseases</p>
-                    ${upcomingIndex < 0 ? '<p class="note">This version has no supported prediction month for ' + monthLabel(nextMonth,'long') + '. Showing its saved window.</p>' : ''}
+                    <p class="prediction-section-context">${monthLabel(periods[month].target,'long')} · ${esc(place)} · All study diseases <small class="prediction-model-label">SARIMA</small></p>
+                    ${periods.some(period => period.outside) ? '<p class="note">Months beyond this version’s saved forecast horizons are unavailable.</p>' : ''}
                     <div class="prediction-outlook-grid"><div class="prediction-ranking">
                         ${bars(ranked, name => mean(name,place,month), name => 'aria-haspopup="dialog" data-d="'+esc(name)+'" data-p="'+esc(place)+'" data-i="'+month+'"', true)}
                     </div><aside class="prediction-planning">
-                        <h3>First planning review</h3>${volumePlanning(ranked)}
+                        <p class="note">Expected cases across all study diseases</p>
+                        <strong class="prediction-month-value">${fmt(total)}</strong>
+                        <p class="note">${complete ? 'Total rounded after adding the disease estimates.' : 'A complete total requires an estimate for every disease.'}</p>
+                        <hr><h3>First planning review</h3>${volumePlanning(ranked)}
                     </aside></div>
                     <details class="prediction-reading-guide"><summary>How to read predicted cases</summary>
-                        <p class="note">A case counts one recorded disease episode. A person can have several cases, and a case can have several visits. These totals measure workload. Comparing population rates requires approved population figures for the same areas and period.</p>
-                        ${role === 'mho' ? '<p class="note">Clinical urgency is assessed for each patient by the receiving clinician. The MHO records the assessment at the consultation.</p>' : ''}
+                        <p class="note">A forecast of 10 cases means about 10 disease episodes in the selected area during the selected month. One resident can have several episodes. Follow-up visits for the same episode still count as one case.</p>
+                        <p class="note">Open Barangay Analysis to compare expected cases per 1,000 residents. The rate uses an approved population figure for each barangay and month.</p>
+                        <p class="note">COM-Poisson percentages describe the chance of a monthly case count in one barangay. They do not measure the percentage of residents who will get sick.</p>
+                        ${role === 'mho' ? '<p class="note">Clinical urgency is assessed for each patient by the receiving clinician. The clinician uses the consultation findings. Forecast volume helps the MHO plan supplies and staffing.</p>' : ''}
                     </details>
                 </article>
                 <section class="prediction-model-control" aria-labelledby="prediction-model-heading">
@@ -703,6 +728,9 @@
                     <button type="button" id="toggleModels" class="prediction-action prediction-disclosure" aria-controls="prediction-model-results" aria-expanded="${modelsOpen}">${modelsOpen ? 'Hide' : 'Show'} SARIMA and COM-Poisson results</button>
                 </section>
                 <div id="prediction-model-results"${modelsOpen ? '' : ' hidden'}>
+                <article>${sectionHeading('SARIMA case counts by month','<button id="sort" class="prediction-action">Sort by '+(sort?'name':'estimate')+'</button>')}
+                    ${htmlTable(['Disease',...captions],breakdown,{region:'Monthly prediction breakdown'})}
+                </article>
                 <div class="cards">${monthCards}</div>
                 <article>
                     ${sectionHeading('Historical and predicted cases',ds()+select('History',[[12,'12 months'],[24,'24 months'],[60,'All months']],span,'span'))}
@@ -714,10 +742,8 @@
                     ${htmlTable(['Predicted cases',...captions],[[esc(disease),...forecastCells(disease)]])}
                 </article>
                 <article id="detailsBox"></article>
-                <article>${sectionHeading('Monthly breakdown','<button id="sort" class="prediction-action">Sort by '+(sort?'name':'estimate')+'</button>')}
-                    ${htmlTable(['Disease',...captions],breakdown,{region:'Monthly prediction breakdown'})}
-                </article></div>
-                <article id="actionBox"></article>`;
+                </div>
+                ${role === 'mho' ? '<article id="actionBox"></article>' : ''}`;
         }
         function barangayAnalysis() {
             const max = Math.max(0,...rows.map(row=>row.estimates[month].mean));
@@ -742,7 +768,8 @@
             const performance = row.performance.find(item=>item.horizon===periods[month].horizon);
             const context = '<p class="prediction-section-context">' +esc(disease)+' · '+esc(barangay)+' · '+monthLabel(periods[month].target,'long')+'</p>';
             const filters = ds()+ls()+months();
-            if (view === 'Recommended Actions') return '<article>'+sectionHeading('Recommended surveillance actions',filters)+context+'<div id="analysisBody" class="prediction-action-list"></div></article>';
+            if (view === 'Recommended Actions') return '<article>'+sectionHeading('Recommended surveillance actions',filters)+context+
+                '<div id="analysisBody" class="prediction-action-list"></div></article>';
             const labels = [['Months ahead','horizon'],['Prediction availability','available'],['Within tolerance','tolerance'],['MAE','mae'],['RMSE','rmse'],['MAPE¹','mape']];
             const percent = value => value == null ? 'Unavailable' : number(value,1)+'%';
             const metrics = row.performance.map(({horizon,metrics:m}) => [horizon,m.available+'/'+m.attempted,percent(m.within_tolerance_pct),
@@ -785,6 +812,11 @@
                 const row = scopes(disease, analysisPlace())[0];
                 $('analysisBody').append(recommendationContext(), recommendationList([row],month,false));
             }
+            if (view === geography && role !== 'bhw') {
+                const host = element('article');
+                $('root').append(host);
+                void window.HealthIntelForecastPopulation?.rates(host, role, periods[month].target, disease, places, barangay => mean(disease,barangay,month), table);
+            }
             for (const select of workspace.querySelectorAll('select[data-field]')) {
                 window.HealthIntelEncoding?.enhanceSelect(select);
             }
@@ -826,7 +858,7 @@
             if (estimate.target === data.missing) body.append(element('p', 'Actual report unavailable', 'note'));
             const summary = element('div', undefined, 'prediction-dialog-estimate');
             summary.append(element('strong', fmt(value), 'prediction-month-value'));
-            if (value != null) summary.append(element('span', ' predicted cases'), element('p', 'Unrounded expected count · ' + fixed(value)));
+            if (value != null) summary.append(element('span', ' predicted cases'), element('small', 'SARIMA', 'prediction-model-label'), element('p', 'Unrounded expected count · ' + fixed(value)));
             body.append(summary);
             if (probability) {
                 body.append(element('h3', 'COM-Poisson probabilities'), table(['Measure', 'Saved result'], [
@@ -841,8 +873,8 @@
             if (p !== all) {
                 const metric = row.performance.find(item => item.horizon === estimate.horizon)?.metrics;
                 if (metric) body.append(element('p', 'Historical MAE · ' + number(metric.MAE, 3) + ' cases', 'note'));
-                body.append(seasonalTable(row.history, estimate.target, value),
-                    disclosure('Recommended actions', recommendationList([row], i, false)));
+                body.append(seasonalTable(row.history, estimate.target, value));
+                if (role === 'mho') body.append(disclosure('Recommended actions', recommendationList([row], i, false)));
             }
             const math = element('button', 'How was this calculated?', 'prediction-action');
             math.id = 'math';
@@ -914,7 +946,7 @@
             (select?.parentElement.querySelector('.hi-select-trigger') || select)?.focus({ preventScroll: true });
         });
         forecastBody.replaceChildren(workspace);
-        if (role === 'admin') forecastBody.append(compare(data));
+        if (role === 'admin' && !isStudyPreview) forecastBody.append(compare(data));
         const resize = new ResizeObserver(entries => {
             const width = Math.floor(entries[0].contentRect.width);
             if (width === resize.width) return;
@@ -965,22 +997,22 @@
                 hasDrafts ? 'A saved draft is ready for Admin review. Published predictions will appear here after an operational version is approved.' :
                     'Complete reporting, then train and review an operational version in Model Training. Published versions will appear here.',
             primary,
-            ['View predictive preview', () => selectAdminSource('demo', true)]
+            ['View predictive preview', () => window.HealthIntelAdminAnalytics.openTab('predictive')]
         );
     }
 
     async function load() {
         const token = ++sequence;
-        const selection = role === 'admin' ? source.select.value : 'auto';
+        const selection = isStudyPreview ? studySource.select.value : role === 'admin' ? source.select.value : 'auto';
         let hasDrafts = false;
         meta.classList.remove('forecast-admin-sr-status');
-        meta.textContent = 'Loading saved predictions…';
+        meta.textContent = 'Loading forecasts…';
         disposeDrawer();
         forecastBody.replaceChildren();
         host.setAttribute('aria-busy', 'true');
         try {
             const query = new URLSearchParams({ source: selection === 'draft' ? 'published' : selection });
-            if (role === 'admin' && selection !== 'demo') {
+            if (role === 'admin' && !isStudyPreview) {
                 const previous = history.select.value;
                 const { versions, active } = await request('/versions');
                 if (token !== sequence) return;
@@ -999,7 +1031,9 @@
                     return;
                 }
             }
-            const data = await request('/overview?' + query);
+            const data = await request(isBhwStudy ? '/study' : '/overview?' + query);
+            if (token === sequence && isBhwStudy) host.classList.toggle('hidden', !data);
+            if (!data) return;
             if (token !== sequence) return;
             const isDemo = data.status === 'demonstration';
             const months = data.rows.flatMap(row => row.history.map(observation => observation.month)).sort();
@@ -1035,12 +1069,41 @@
                 items.push(element('p', statusText + ' Showing the last published version.', 'forecast-report-note'));
             }
             if (data.expired) items.push(element('p', 'The prediction window has passed. This issued version remains available for review.', 'forecast-report-note'));
+            if (data.study) {
+                const { approval, dataset, review_digest, training_completed, prediction_count, cmp_version } = data.study;
+                items.push(entry('Study version', dataset), entry('Historical cutoff', formatMonth(data.cutoff)),
+                    entry('SARIMA model', data.model_version),
+                    entry('COM-Poisson version', cmp_version.slice(0,12)),
+                    entry('Training completed', issueLabel(training_completed) + ' PHT'),
+                    entry('Verified artifact coverage', prediction_count + ' SARIMA estimates and COM-Poisson distributions'),
+                    entry('Approval status', { awaiting_approval: 'Awaiting Admin approval', approved: 'Approved · awaiting publication', published: 'Published predictive preview' }[approval]));
+                if (data.simulated_reference) items.push(entry('Simulated defense reference', formatMonth(data.reference)));
+                if (isStudyPreview && review_digest && approval !== 'published') {
+                    const action = approval === 'approved' ? 'publish' : 'approve';
+                    const button = element('button', action === 'approve' ? 'Approve predictive preview' : 'Publish predictive preview');
+                    button.type = 'button';
+                    button.onclick = async () => {
+                        if (!window.confirm(button.textContent + '? This version uses generated study data.')) return;
+                        button.disabled = true;
+                        try {
+                            await request('/study/' + action, { acknowledged: true, review_digest });
+                            await load();
+                        } catch (error) {
+                            button.disabled = false;
+                            button.after(element('p', error.message));
+                        }
+                    };
+                    items.push(button);
+                }
+            }
             meta.replaceChildren(...items);
 
             render(data);
         } catch (error) {
             if (token !== sequence) return;
-            if (error.code === 'OPERATIONAL_PREDICTIONS_UNPUBLISHED') {
+            if (isStudyPreview) {
+                adminStatusPanel('Couldn’t load the predictive preview', 'Try again to refresh this view.', ['Retry', () => load()], null, true);
+            } else if (error.code === 'OPERATIONAL_PREDICTIONS_UNPUBLISHED') {
                 if (role === 'admin') showUnavailablePublication(selection, hasDrafts);
                 else meta.textContent = 'No operational predictions are published yet.';
             } else if (role === 'admin') {
@@ -1059,14 +1122,25 @@
 
 
     function onVisible() {
-        const next = !!host.getClientRects().length;
-        if (next && !visible) void load();
+        const next = isBhwStudy ? !!host.closest('.view-section').getClientRects().length : !!host.getClientRects().length;
+        if (next === visible) return;
         visible = next;
+        if (visible) {
+            void load();
+        } else if (role === 'admin') {
+            // Only the active Admin panel should own the shared chart and dialog IDs.
+            sequence++;
+            disposeDrawer();
+            disposeDrawer = () => {};
+            forecastBody.replaceChildren();
+            host.removeAttribute('aria-busy');
+        }
     }
     const panel = host.closest('[role="tabpanel"], .view-section');
     const view = host.closest('.view-section');
     const observer = new MutationObserver(onVisible);
     observer.observe(panel, { attributes: true, attributeFilter: ['class', 'hidden'] });
     if (view !== panel) observer.observe(view, { attributes: true, attributeFilter: ['class', 'hidden'] });
+    window.addEventListener('focus', () => { if (visible && role !== 'admin') void load(); });
     onVisible();
-})();
+});

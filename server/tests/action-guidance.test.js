@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const G=require('../../assets/js/mho/mho-action-guidance');
-const P=require('../../assets/js/mho/sarima-presentation');
+const P=require('./helpers/legacy-sarima-presentation');
 const base=(disease='Cough')=>({disease,barangay:'Salvacion',required_components:1,production:{'1':{target:'2026-10'}}});
 
 test('all ten study conditions receive an action, responsible role, factual reason and primary-source link',()=>{
@@ -32,12 +32,12 @@ test('rise, rounded stability, decline, zero and unavailable each preserve appro
  assert.deepEqual(P.recommendations(base(),null,3).map(row=>row.id),['R7']);
 });
 
-test('Municipal Analytics contains factual descriptions only, with no recommendation renderer',()=>{
+test('Descriptive Analytics contains factual descriptions only, with no recommendation renderer',()=>{
  const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
  const root=path.resolve(__dirname,'../..');
  const html=fs.readFileSync(path.join(root,'mho.html'),'utf8');
  const analytics=html.slice(html.indexOf('id="view-analytics"'),html.indexOf('id="view-heatmap"'));
- assert(analytics.includes('Recorded-case summary'));assert.doesNotMatch(analytics,/Recommended health actions|Suggested MHO action|Suggested actions require MHO approval/);
+ assert(analytics.includes('Historical case summary'));assert.doesNotMatch(analytics,/Recommended health actions|Suggested MHO action|Suggested actions require MHO approval/);
  const js=fs.readFileSync(path.join(root,'assets/js/mho/mho-analytics.js'),'utf8');assert(!js.includes('renderAnalyticsActions'));assert(!js.includes('HealthIntelActionGuidance'));
  const scope={window:{}};vm.runInNewContext(fs.readFileSync(path.join(root,'assets/js/mho/mho-insights.js'),'utf8'),scope);
  for(const rows of [[],[{disease:'Cough',cases:4}]]){

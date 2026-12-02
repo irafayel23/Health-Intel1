@@ -157,12 +157,12 @@
         });
       }
 
-      async function generateBHWTodayReport() {
-        return HealthIntelDailyReports.download('bhw');
+      async function generateBHWTodayReport(preview = false) {
+        return HealthIntelDailyReports.download('bhw', preview);
       }
 
-      async function generateBHWReport(type) {
-        Swal.fire({
+      async function generateBHWReport(type, preview = false) {
+        if (!preview) Swal.fire({
           title: 'Generating PDF...',
           html: 'Please wait while we load the selected period and generate the case list.',
           allowOutsideClick: false,
@@ -172,10 +172,18 @@
         try {
           const month=document.getElementById('bhw-report-month').value;
           const year=document.getElementById('bhw-report-year').value;
+          const title = type === 'MONTHLY'
+            ? (month === 'all' ? `Annual case list · ${year}` : `Monthly case list · ${month} ${year}`)
+            : `Surveillance case log · ${month} ${year}`;
           if (type === 'MONTHLY' && typeof HistoricalReports !== 'undefined') {
             const historicalPdf = await HistoricalReports.pdfUrl('bhw', year, month);
             if (historicalPdf) {
-              await HealthIntel.download(historicalPdf, {}, 'FHSIS_Report_' + (month === 'all' ? 'Annual' : month) + '_' + year + '.pdf');
+              const name = 'FHSIS_Report_' + (month === 'all' ? 'Annual' : month) + '_' + year + '.pdf';
+              if (preview) {
+                await HealthIntelReportPreview.fetch(historicalPdf, name, title);
+                return;
+              }
+              await HealthIntel.download(historicalPdf, {}, name);
               Swal.fire({ icon: 'success', title: 'Download started' });
               return;
             }
@@ -223,7 +231,12 @@
             headStyles: { fillColor: type === 'MONTHLY' ? [2, 132, 199] : [234, 88, 12] }
           });
 
-          doc.save(`BHW_Report_${brgyName}_${type}_${month}_${year}.pdf`);
+          const name = `BHW_Report_${brgyName}_${type}_${month}_${year}.pdf`;
+          if (preview) {
+            await HealthIntelReportPreview.show(doc.output('blob'), name, title);
+            return;
+          }
+          doc.save(name);
           Swal.fire(data.length ? 'Report downloaded' : 'No matching cases', data.length ? `${data.length} recorded cases included for ${month} ${year}.` : `The downloaded PDF states that no cases match ${month} ${year} and the selected location. Check the case date and report filters.`, data.length ? 'success' : 'info');
         } catch (e) {
           console.error(e);
@@ -238,7 +251,11 @@
           if (month) {
               month.value = today.find(part => part.type === 'month').value;
               const surveillanceDownload = document.getElementById('bhw-surveillance-download');
-              const syncSurveillance = () => { surveillanceDownload.disabled = month.value === 'all'; };
+              const surveillancePreview = document.getElementById('bhw-surveillance-preview');
+              const syncSurveillance = () => {
+                  surveillanceDownload.disabled = month.value === 'all';
+                  if (surveillancePreview) surveillancePreview.disabled = surveillanceDownload.disabled;
+              };
               month.addEventListener('change', syncSurveillance);
               syncSurveillance();
           }

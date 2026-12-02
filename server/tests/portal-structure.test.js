@@ -24,11 +24,12 @@ test('Configured API origins clear localhost ports and retain explicit deploymen
     }
 });
 
-test('HTTPS pages use their own origin by default while local HTTP keeps the existing API origin', async () => {
+test('HTTPS and local application ports use their own origin while static preview keeps the API origin', async () => {
     const script = fs.readFileSync(path.join(root, 'assets/js/shared/api-session.js'), 'utf8');
     for (const [location, expected] of [
         [{ href: 'https://health.example.test/index.html', protocol: 'https:', origin: 'https://health.example.test', pathname: '/index.html' }, 'https://health.example.test'],
         [{ href: 'https://health.example.test:8443/index.html', protocol: 'https:', origin: 'https://health.example.test:8443', pathname: '/index.html' }, 'https://health.example.test:8443'],
+        [{ href: 'http://127.0.0.1:3126/index.html', protocol: 'http:', origin: 'http://127.0.0.1:3126', hostname: '127.0.0.1', port: '3126', pathname: '/index.html' }, 'http://127.0.0.1:3126'],
         [{ href: 'http://localhost:5500/index.html', protocol: 'http:', origin: 'http://localhost:5500', pathname: '/index.html' }, 'http://localhost:3000']
     ]) {
         const calls = [];
@@ -278,7 +279,8 @@ test('BHW visit rows open a separate dialog with the selected details and referr
     assert.equal(modalFields.name.textContent,'Other fixture');
     assert.ok(textOf(modalFields.details).includes('Other concern'));
     assert.ok(!textOf(modalFields.details).includes('Fixture concern'));
-    assert.ok(textOf(modalFields.details).includes('Print referral slip'));
+    assert.ok(!textOf(modalFields.details).includes('Print referral slip'));
+    assert.ok(!textOf(modalFields.details).includes('Request referral'));
     assert.ok(textOf(modalFields.details).includes('Referral timeline'));
     await modalFields.close.emit('click');
     visits=[{...visits[0],state:'follow_up',follow_up_due:'2026-11-27',outcome:'Fixture instructions',case_id:42}];
@@ -338,9 +340,10 @@ test('MHO split scripts retain municipal dashboard and report entry points',asyn
     p.s.response=url=>url.includes('/walk-in-options')?{success:true,data:{barangays:[],diseases:[]}}:base(url);
     p.load();await p.start();p.hooks();
     assert.deepEqual(p.errors,[]);
-    for(const endpoint of ['mho/kpi','mho/dataset-analytics','mho/walk-in-options','mho/disease-reviews'])assert.ok(p.requests.some(r=>r.url.includes('/api/'+endpoint)),endpoint);
+    for(const endpoint of ['mho/descriptive-analytics','mho/walk-in-options','mho/disease-reviews'])assert.ok(p.requests.some(r=>r.url.includes('/api/'+endpoint)),endpoint);
     p.elements['filter-year'].value='2025';await p.s.updateDynamicChart();
-    assert.ok(p.requests.some(r=>r.url.includes('/mho/kpi?year=2025')));
+    assert.equal(p.s.selectedAnalyticsFilters().year,'2025');
+    assert.ok(!p.requests.some(r=>r.url.includes('/api/mho/kpi')));
     await p.s.generateOfficialPDF('FHSIS');
     assert.equal(p.downloads.length,1);assert.match(p.downloads[0][0],/\/api\/mho\/reports\/fhsis\?/);
 });
@@ -428,11 +431,43 @@ test('Superadmin startup, ledger Sync and canceled backup survive script separat
     assert.deepEqual(p.errors,[]);
     assert.equal(p.requests.filter(r=>r.url.includes('/api/superadmin/')).length,0);
     await p.s.loadSystemHealth({success:true,data:{total_logs:0,db_size:1,uptime:1}});
-    assert.equal(p.elements['status-db'].innerText,'Connected');
+    assert.equal(p.elements['sys-status-text'].textContent,'API and database responded.');
     p.s.response=()=>({success:true,data:[{user_id:'FIXTURE-BHW',role:'BHW',action:'Patient Encoded',created_at:'2026-09-30',details:'Fixture case'}]});
     await p.s.loadAuditLogs();assert.match(p.elements['audit-table-body'].innerHTML,/FIXTURE-BHW/);
     await p.s.backupDB();assert.equal(p.elements['backup-download-button'].disabled,false);assert.equal(p.downloads.length,0);
     p.s.toggleSuperTheme();assert.equal(p.s.document.documentElement.classList.contains('dark'),true);
+});
+
+test('Superadmin System Health distinguishes failed services from an unreachable check and recovers', async()=>{
+    const p=page('superadmin.html');p.load();
+    p.s.AbortSignal=AbortSignal;
+    let available=false;
+    p.s.fetch=async url=>{
+        if(url.endsWith('/readyz')) {
+            if(available===null) throw Error('No connection');
+            return {ok:available,status:available?200:503,json:async()=>({status:available?'ready':'unavailable',
+                checks:{database:available,forecast_assets:true}})};
+        }
+        return {ok:available===true,json:async()=>({success:true,data:{total_logs:0,db_size:1,uptime:65}})};
+    };
+    await p.s.loadSystemHealth();
+    assert.equal(p.elements['status-api'].textContent,'Responding');
+    assert.equal(p.elements['status-db'].textContent,'Check failed');
+    assert.equal(p.elements['status-forecast'].textContent,'Available');
+    assert.equal(p.elements['health-summary-title'].textContent,'A service needs attention');
+
+    available=null;
+    await p.s.loadSystemHealth();
+    assert.equal(p.elements['status-db'].textContent,'Not verified');
+    assert.match(p.elements['health-checked-at'].textContent,/^Last attempt .* PHT$/);
+    assert.equal(p.elements['stat-uptime'].textContent,'—');
+
+    available=true;
+    await p.s.loadSystemHealth();
+    assert.equal(p.elements['health-summary-title'].textContent,'All service checks passed');
+    assert.equal(p.elements['health-refresh'].disabled,false);
+    assert.equal(p.elements['stat-uptime'].textContent,'1m');
+    assert.match(p.html,/<details class="hi-health-card hi-health-recovery">/);
 });
 
 test('Superadmin account and ledger tooltips follow the pointer and stay inside the viewport', async () => {

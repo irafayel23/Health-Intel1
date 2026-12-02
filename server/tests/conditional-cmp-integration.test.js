@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {createConditionalCmp,validateRow}=require('../services/conditional-pooled-cmp');
 const {createLowCountSarimaDemo,BARANGAYS,DISEASES}=require('../services/seasonal6200-sarima-demo');
-const {validate,percent,probabilityCalculation}=require('../../assets/js/mho/cmp-presentation');
+const {validate,percent,probabilityCalculation}=require('./helpers/legacy-cmp-presentation');
 const {registerBalancedSarimaRoutes,registerBhwSarimaRoutes}=require('../routes/balanced-sarima-routes');
 const rows=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/conditional-cmp-6200/results.json'))).rows;
 const service=createLowCountSarimaDemo({environment:'test'}),env={NODE_ENV:'test',HOST:'127.0.0.1',ENABLE_EXPERIMENTAL_CMP:'true'},cmp=createConditionalCmp({env});

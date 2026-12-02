@@ -1,478 +1,624 @@
-// Descriptive case analytics; follow-up visits do not count as new cases.
-let analyticsRequestId=0,comparisonRequestId=0,analyticsOptionsRequestId=0,dynamicChart=null;
-let analyticsBreakdownDimension='barangay',analyticsBreakdownData=null,analyticsProfileData=null;
-const ae=id=>document.getElementById(id);
-function selectedAnalyticsFilters(){
-    const filters = Object.fromEntries(['year','barangay','age'].map(k=>[k,ae('filter-'+k).value]));
-    const month = ae('filter-month').value;
-    if (month && month !== 'all') filters.month = month;
-    return filters;
-}
-const analyticsMonthFormat = new Intl.DateTimeFormat('en-PH', {month:'long', timeZone:'UTC'});
-function analyticsPeriodLabel(filters) {
-    const year = filters.year === 'all' ? 'All years' : filters.year;
-    if (!filters.month) return year;
-    const label = analyticsMonthFormat.format(new Date('2000-' + filters.month + '-01T00:00:00Z'));
-    return filters.year === 'all' ? label + ' · All years' : label + ' ' + year;
-}
-const dashboardChartMonths = ['profile', 'breakdown', 'trend', 'distribution'];
-function setDashboardChartMonth(month) {
-    ae('filter-month').value = month;
-    return updateDynamicChart();
-}
-let municipalDatasetRequest;
-async function analyticsJson(path, filters) {
-    municipalDatasetRequest ??= MunicipalDataset.create((...args) => fetch(...args));
-    return municipalDatasetRequest(path, filters);
+'use strict';
+
+function selectedAnalyticsFilters() {
+    const year = document.getElementById('filter-year').value;
+    const month = document.getElementById('filter-month').value;
+    const barangay = document.getElementById('filter-barangay').value;
+    return { year, barangay, age: 'all', ...(month !== 'all' ? {month} : {}) };
 }
 
-function analyticsTable(id,headings,rows){
-    const target=ae(id);
-    target.replaceChildren();
-    if(!rows.length){
-        target.textContent='No matching records.';
-        return;
-    }
-    const table=document.createElement('table');
-    table.className='w-full text-sm text-left';
-    const head=table.createTHead().insertRow();
-    headings.forEach(text=>{
-        const cell=document.createElement('th');
-        cell.scope='col';
-        cell.className='py-2 pr-4 border-b border-[hsl(var(--border))]';
-        cell.textContent=text;
-        head.append(cell);
-    }
-    );
-    const body=table.createTBody();
-    rows.forEach(values=>{
-        const tr=body.insertRow();
-        values.forEach(text=>{
-            const td=tr.insertCell();
-            td.className='py-2 pr-4 border-b border-[hsl(var(--border))]';
-            td.textContent=text;
-        }
-        );
-    }
-    );
-    target.append(table);
-}
-function replaceAnalyticsChart(key,id,config){
-    if(window[key])window[key].destroy();
-    window[key]=new Chart(ae(id).getContext('2d'),config);
-}
-const analyticsCountLabels={
-    id:'analyticsCountLabels',afterDatasetsDraw(chart){
-        const {
-            ctx
-        }
-        =chart;
-        ctx.save();
-        ctx.fillStyle=document.documentElement.classList.contains('dark')?'#e2e8f0':'#0f172a';
-        ctx.font='600 12px sans-serif';
-        chart.getDatasetMeta(0).data.forEach((bar,i)=>{const value=chart.data.datasets[0].data[i];if(value!==null)ctx.fillText(Number(value).toLocaleString('en-PH'),bar.x+8,bar.y+4);});
-        ctx.restore();
-    }
-}
-;
-const analyticsDonutTotal={
-    id:'analyticsDonutTotal',
-    afterDraw(chart){
-        const arc=chart.getDatasetMeta(0).data[0];
-        if(!arc)return;
-        const total=chart.data.datasets[0].data.reduce((sum,value)=>sum+Number(value),0);
-        const dark=document.documentElement.classList.contains('dark');
-        const ctx=chart.ctx;
-        ctx.save();
-        ctx.textAlign='center';
-        ctx.textBaseline='middle';
-        ctx.fillStyle=dark?'#f1f5f9':'#0f172a';
-        ctx.font='700 24px sans-serif';
-        ctx.fillText(total.toLocaleString('en-PH'),arc.x,arc.y-7);
-        ctx.fillStyle=dark?'#cbd5e1':'#0f172a';
-        ctx.font='500 11px sans-serif';
-        ctx.fillText('case records',arc.x,arc.y+15);
-        ctx.restore();
-    }
-};
-function renderDescriptiveFindings(){
-    if(!analyticsProfileData||!analyticsBreakdownData)return;
-    const target=ae('descriptive-findings'),data=analyticsBreakdownData,total=Number(data.total_cases);
-    target.replaceChildren();
-    if(!total){target.textContent='No matching case records for these filters.';return;}
-    MHOInsights.descriptiveFindings(analyticsProfileData,data).filter(finding=>data.ages.length || !finding.title.startsWith('Largest recorded age')).forEach(finding=>{
-        const item=document.createElement('div');item.className='py-3';
-        const term=document.createElement('dt');term.className='text-xs text-[hsl(var(--muted-foreground))]';term.textContent=finding.title;
-        const detail=document.createElement('dd');detail.className='mt-1';
-        const heading=document.createElement('div');heading.className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1';
-        const name=document.createElement('span');name.className='text-sm font-semibold';
-        name.textContent=finding.name;name.title=finding.names.join(', ');
-        const value=document.createElement('span');value.className='text-xs text-[hsl(var(--muted-foreground))] tabular-nums';
-        value.textContent=finding.count?finding.count.toLocaleString('en-PH')+(finding.count===1?' case · ':' cases · ')+finding.share.toFixed(1)+'%'+(finding.tied?' each':''):'—';
-        const explanation=document.createElement('p');explanation.className='mt-2 text-xs leading-relaxed text-[hsl(var(--muted-foreground))]';
-        explanation.textContent=finding.explanation;
-        heading.append(name,value);detail.append(heading,explanation);item.append(term,detail);target.append(item);
-    });
-}
-function setAnalyticsBreakdown(dimension){
-    analyticsBreakdownDimension=dimension==='age'?'age':'barangay';
-    const age=false;
-    analyticsBreakdownDimension='barangay';
-    for(const [id,selected]of [['breakdown-barangay-tab',!age],['breakdown-age-tab',age]]){
-        const tab=ae(id);tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;
-        tab.classList.toggle('bg-[hsl(var(--background))]',selected);tab.classList.toggle('shadow-sm',selected);tab.classList.toggle('text-[hsl(var(--muted-foreground))]',!selected);
-    }
-    ae('breakdown-panel').setAttribute('aria-labelledby',age?'breakdown-age-tab':'breakdown-barangay-tab');
-    if(!analyticsBreakdownData)return;
-    const data=analyticsBreakdownData,rows=age?data.ages:data.barangays,total=Number(data.total_cases);
-    ae('breakdown-chart-wrap').classList.toggle('hidden',!total);
-    ae('breakdownChart').setAttribute('aria-label','Recorded case counts by '+(age?'age group':'barangay')+', '+total.toLocaleString('en-PH')+' matching cases');
-    ae('breakdown-context').textContent=total?total.toLocaleString('en-PH')+' matching case records. '+(age?Number(data.unknown_age_cases).toLocaleString('en-PH')+' have no usable age. ':'')+'Uses the selected period and barangay.':'No matching case records for this selection.';
-    if(total)replaceAnalyticsChart('breakdownChartInst','breakdownChart',{
-        type:'bar',plugins:[analyticsCountLabels],data:{labels:rows.map(row=>age&&row.label!=='Not recorded'?row.label+' years':row.label),datasets:[{label:'Recorded cases',data:rows.map(row=>Number(row.cases)||null),backgroundColor:age?'#8b5cf6':'#3b82f6',borderRadius:5,maxBarThickness:24}]},
-        options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,animation:false,layout:{padding:{right:44}},plugins:{legend:{display:false},tooltip:{callbacks:{label:item=>Number(item.raw).toLocaleString('en-PH')+' cases · '+(Number(item.raw)/total*100).toFixed(1)+'%'}}},scales:{x:{beginAtZero:true,ticks:{precision:0}},y:{grid:{display:false}}}}
-    });
-    analyticsTable('breakdown-table',[age?'Age group':'Barangay','Recorded cases','Share'],rows.map(row=>[row.label,Number(row.cases)||'No matching records',total&&Number(row.cases)?(Number(row.cases)/total*100).toFixed(1)+'%':'—']));
-}
-async function fetchAnalyticsBreakdown(filters,id){
-    try{
-        const result=await analyticsJson('breakdown',filters);if(id!==analyticsRequestId)return;
-        analyticsBreakdownData=result;setAnalyticsBreakdown(analyticsBreakdownDimension);renderDescriptiveFindings();
-    }catch{
-        if(id!==analyticsRequestId)return;
-        ae('breakdown-chart-wrap').classList.add('hidden');ae('breakdown-context').textContent='Case breakdown unavailable. Refresh to try again.';
-        ae('breakdown-table').textContent='Data unavailable.';ae('descriptive-findings').textContent='Findings unavailable. Refresh to try again.';
-    }
-}
-let kpiRequestId=0;
-async function fetchLiveMHOStats(filters,id){
-    const request=++kpiRequestId;
-    const ids={active:'stat-active',recovered:'stat-recovered',highRisk:'stat-risk'};
-    const validCount=value=>value!=null&&Number.isSafeInteger(Number(value))&&Number(value)>=0;
-    ae('stat-total-period').textContent=analyticsPeriodLabel(filters);
-    ae('analytics-kpi-context').textContent='Recorded cases combine the historical dataset through September 2026 and live cases dated October 2026 onward. The other cards use current patient records. Charts show the historical dataset.';
-    const query=fetch('/api/mho/kpi?'+new URLSearchParams(filters))
-        .then(async response=>{
-            const result=await response.json();
-            if(!response.ok||!result.success)throw Error('Patient totals unavailable');
-            return result;
-        });
-    const [live,history]=await Promise.allSettled([query,analyticsJson('kpi',filters)]);
-    if(request!==kpiRequestId||id!==analyticsRequestId)return;
-    const counts=live.value;
-    Object.entries(ids).forEach(([key,target])=>{
-        ae(target).textContent=validCount(counts?.[key])?Number(counts[key]).toLocaleString('en-PH'):'Unavailable';
-    });
-    ae('stat-total').textContent=validCount(counts?.recordedAfterDataset)&&validCount(history.value?.total)
-        ?(Number(counts.recordedAfterDataset)+Number(history.value.total)).toLocaleString('en-PH'):'Unavailable';
-}
-async function fetchAnalyticsTrend(filters,id){
-    try{
-        const disease=ae('filter-trend-disease').value;
-        const result=await analyticsJson('trend',{
-            ...filters,...(disease?{
-                disease
-            }
-            :{
-            }
-            )
-        }
-        );
-        if(id!==analyticsRequestId)return;
-        ae('trend-chart-wrap').classList.toggle('hidden',!result.data.length);
-        const values=new Map(result.data.map(row=>[Number(row.period),Number(row.cases)])),annual=result.granularity==='annual';
-        const periods=annual?(values.size?Array.from({
-            length:Math.max(...values.keys())-Math.min(...values.keys())+1
-        }
-        ,(_,i)=>Math.min(...values.keys())+i):[]):filters.month?[Number(filters.month)]:Array.from({
-            length:12
-        }
-        ,(_,i)=>i+1);
-        const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        const labels=periods.map(p=>annual?String(p)+(p===result.current_year?' · YTD':''):months[p-1]),data=periods.map(p=>values.get(p)??null);
-        ae('yoy-title').textContent='Recorded cases over time · '+analyticsPeriodLabel(filters);
-        ae('yoy-context').textContent=(result.data.length?'Counts use the dataset reporting month. ':'No matching trend records. ')+(annual?(filters.month?'Selected month in each dataset year. ':'Dataset totals by year. '):'Monthly dataset totals. ')+'Coverage ends September 2026; October–December 2026 are not included.';
-        replaceAnalyticsChart('yoyChartInst','yoyMorbidityChart',{
-            type:filters.month?'bar':'line',data:{
-                labels,datasets:[{
-                    label:disease||'Recorded cases',data,borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,0.08)',fill:true,tension:0.15,spanGaps:false,pointRadius:4,borderWidth:2
-                }
-                ]
-            }
-            ,options:{
-                responsive:true,maintainAspectRatio:false,animation:false,plugins:{
-                    legend:{
-                        display:false
-                    }
-                }
-                ,scales:{
-                    y:{
-                        beginAtZero:true,ticks:{
-                            precision:0
-                        }
-                    }
-                    ,x:{
-                        grid:{
-                            display:false
-                        }
-                    }
-                }
-            }
-        }
-        );
-        analyticsTable('trend-table',['Period','Recorded cases'],periods.map((p,i)=>[labels[i],data[i]??'No matching records']));
-    }
-    catch{
-        if(id!==analyticsRequestId)return;
-        ae('yoy-context').textContent='Trend unavailable. Refresh or try another filter.';
-        ae('trend-table').textContent='Data unavailable.';
-    }
-}
-async function fetchAnalyticsDiseaseDistribution(filters,id){
-    try{
-        const result=await analyticsJson('disease-distribution',filters);
-        if(id!==analyticsRequestId)return;
-        const rows=result.data,total=rows.reduce((sum,row)=>sum+Number(row.count),0);
-        ae('mortality-title').textContent='Disease distribution';
-        ae('mortality-chart-wrap').classList.toggle('hidden',!total);
-        ae('mortality-empty').classList.toggle('hidden',!!total);
-        const colors=['#3b82f6','#8b5cf6','#14b8a6','#f59e0b','#ef4444','#64748b','#ec4899','#6366f1'];
-        if(total)replaceAnalyticsChart('mortChartInst','mortalityChart',{
-            type:'doughnut',plugins:[analyticsDonutTotal],data:{
-                labels:rows.map(row=>row.disease),datasets:[{
-                    data:rows.map(row=>Number(row.count)),backgroundColor:rows.map((_,i)=>colors[i%colors.length]),borderWidth:0
-                }
-                ]
-            }
-            ,options:{
-                responsive:true,maintainAspectRatio:false,animation:false,cutout:'68%',plugins:{
-                    legend:{
-                        position:'bottom',labels:{
-                            usePointStyle:true,padding:14,boxWidth:8
-                        }
-                    }
-                    ,tooltip:{
-                        callbacks:{
-                            label:item=>`${item.label}: ${item.raw} (${(Number(item.raw)/total*100).toFixed(1)}%)`
-                        }
-                    }
-                }
-            }
-        }
-        );
-        analyticsTable('mortality-table',['Condition','Cases','Share'],rows.map(row=>[row.disease,row.count,(Number(row.count)/total*100).toFixed(1)+'%']));
-    }
-    catch{
-        if(id!==analyticsRequestId)return;
-        ae('mortality-chart-wrap').classList.add('hidden');
-        ae('mortality-empty').classList.add('hidden');
-        ae('mortality-title').textContent='Disease distribution unavailable';
-        ae('mortality-table').textContent='Disease counts unavailable. Refresh to try again.';
-    }
-}
-async function fetchAnalyticsComparison(filters,requestId) {
-    const comparisonId=++comparisonRequestId;
-    const custom=ae('comparison-years-mode').value==='custom';
-    ae('comparison-year-choices').classList.toggle('hidden',!custom);
-    const years=custom?[...ae('comparison-year-options').querySelectorAll('input:checked')].map(input=>input.value):[];
-    if(window.comparisonChartInst){window.comparisonChartInst.destroy();window.comparisonChartInst=null;}
-    ae('comparison-chart-wrap').classList.add('hidden');
-    ae('comparison-table').textContent='Loading…';
-    if(custom && years.length<2){
-        ae('comparison-context').textContent='Choose at least two years to compare.';
-        ae('comparison-table').textContent='Choose at least two years to compare.';
-        return;
-    }
-    ae('comparison-context').textContent='Loading selected years…';
-    try {
-        const comparisonMonth = ae('comparison-month').value || 'all';
-        const result=await analyticsJson('year-comparison',{barangay:filters.barangay,age:filters.age,year:'all',years:custom?years.join(','):'all',period:ae('comparison-period').value||'calendar',comparisonMonth});
-        if(requestId!==analyticsRequestId || comparisonId!==comparisonRequestId)return;
-        const colors=['#3b82f6','#f59e0b','#06b6d4','#14b8a6','#ec4899','#8b5cf6'];
-        const same=result.period==='same';
-        const through=new Intl.DateTimeFormat('en-GB',{month:'short',day:'numeric',timeZone:'Asia/Manila'}).format(new Date(result.through+'T00:00:00+08:00'));
-        const yearLabel=year=>'CY '+year+(year===result.current_year?' · YTD':same?' · same dates':'');
-        const counts=new Map(result.data.map(row=>[row.disease+'|'+row.year,Number(row.cases)]));
-        ae('comparison-title').textContent='Recorded cases by disease · '+(custom?result.years.join(' vs '):'All years');
-        if (result.month) {
-            const month = analyticsMonthFormat.format(new Date('2000-' + result.month + '-01T00:00:00Z'));
-            const unavailable = result.years.filter(year => !result.data.some(row => row.year === year));
-            ae('comparison-title').textContent = 'Recorded cases by disease · ' + month;
-            ae('comparison-chart-wrap').classList.toggle('hidden', !result.data.length);
-            ae('comparison-context').textContent = month + ' dataset totals for the selected years.' +
-                (unavailable.length ? ' No dataset coverage for ' + unavailable.join(', ') + '.' : '');
-        } else {
-            ae('comparison-chart-wrap').classList.toggle('hidden',!result.data.length);
-            ae('comparison-context').textContent=(result.data.length?'Up to four leading categories across the comparison years. ':'No matching comparison records. ')+(same?'1 Jan–'+through+' in every year. ':result.years.includes(result.current_year)?'Dataset totals; 2026 ends in September. ':'Dataset totals: 2023–2025 cover January–December; 2026 covers January–September. ')+'Years have different coverage; compare with care.';
-        }
-        ae('comparisonChart').setAttribute('aria-label','Disease counts by year. '+result.years.map(yearLabel).join(', ')+'. '+(result.month?'Same calendar month in each year.':same?'January 1 through '+through+' in each year.':'Calendar totals; the current year is partial.'));
-        replaceAnalyticsChart('comparisonChartInst','comparisonChart',{
-            type:'bar',
-            data:{labels:result.diseases,datasets:result.years.map(year=>({
-                label:yearLabel(year),data:result.diseases.map(disease=>counts.get(disease+'|'+year)??null),backgroundColor:colors[(year-1900)%colors.length],borderRadius:4,maxBarThickness:36
-            }))},
-            options:{responsive:true,maintainAspectRatio:false,animation:false,
-                plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:10,padding:16}}},
-                scales:{y:{beginAtZero:true,ticks:{precision:0}},x:{grid:{display:false},ticks:{callback:function(value){const label=this.getLabelForValue(value);return label.length>24?label.slice(0,23)+'…':label;}}}}
-            }
-        });
-        analyticsTable('comparison-table',['Disease',...result.years.map(yearLabel)],result.diseases.map(disease=>[disease,...result.years.map(year=>counts.get(disease+'|'+year)??'No matching records')]));
-    } catch {
-        if(requestId!==analyticsRequestId || comparisonId!==comparisonRequestId)return;
-        ae('comparison-chart-wrap').classList.add('hidden');
-        ae('comparison-context').textContent='Year comparison unavailable. Refresh or try another filter.';
-        ae('comparison-table').textContent='Data unavailable.';
-    }
-}
-function updateYearComparison(){
-    return fetchAnalyticsComparison(selectedAnalyticsFilters(),analyticsRequestId);
-}
-function initializeComparisonYears(years){
-    const currentYear=Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Manila',year:'numeric'}).format(new Date()));
-    const available=[...new Set(years.map(Number))].filter(year=>Number.isInteger(year)&&year>=1900&&year<=currentYear).sort((a,b)=>a-b);
-    const target=ae('comparison-year-options');
-    target.replaceChildren();
-    available.forEach((year,index)=>{
-        const label=document.createElement('label');
-        label.className='inline-flex items-center gap-2 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm font-medium';
-        const input=document.createElement('input');input.type='checkbox';input.value=String(year);input.checked=index>=available.length-2;
-        input.className='h-4 w-4 accent-blue-600';input.addEventListener('change',updateYearComparison);
-        const text=document.createElement('span');text.textContent=String(year)+(year===currentYear?' · YTD':'');
-        label.append(input,text);target.append(label);
-    });
-    if(!available.length)target.textContent='No recorded years available.';
-}
-async function updateDynamicChart(){
-    const filters=selectedAnalyticsFilters(),id=++analyticsRequestId;
-    dashboardChartMonths.forEach(chart => {
-        ae('chart-month-' + chart).value = filters.month || 'all';
-    });
-    analyticsBreakdownData=null;analyticsProfileData=null;
-    ae('descriptive-findings').textContent='Loading findings…';ae('breakdown-context').textContent='Loading breakdown…';ae('breakdown-chart-wrap').classList.add('hidden');
-    ae('analytics-scope').textContent=analyticsPeriodLabel(filters)+' · '+(filters.barangay==='all'?'All barangays':filters.barangay);
-    ['stat-total','stat-active','stat-recovered','stat-risk'].forEach(target=>ae(target).textContent='…');
-    ae('insight-text').textContent='Loading the selected records…';
-    ae('action-text').textContent='Loading the recorded-case summary…';
-    ae('profile-empty').textContent='Loading…';
-    if(dynamicChart){
-        dynamicChart.destroy();
-        dynamicChart=null;
-    }
-    ['yoyChartInst','mortChartInst','comparisonChartInst','breakdownChartInst'].forEach(key=>{
-        if(window[key]){
-            window[key].destroy();
-            window[key]=null;
-        }
-    }
-    );
-    ae('mortality-empty').classList.add('hidden');
-    ae('yoy-context').textContent='Loading selected periods…';
-    ['trend-table','mortality-table','profile-table','comparison-table'].forEach(target=>ae(target).textContent='Loading…');
-    ae('comparison-context').textContent='Loading selected years…';
-    const panels=Promise.all([fetchLiveMHOStats(filters,id),fetchAnalyticsTrend(filters,id),fetchAnalyticsDiseaseDistribution(filters,id),fetchAnalyticsComparison(filters,id),fetchAnalyticsBreakdown(filters,id)]);
-    try{
-        const result=await analyticsJson('stats',filters);
-        if(id!==analyticsRequestId)return;
-        analyticsProfileData=result;renderDescriptiveFindings();
-        const description=MHOInsights.describeProfile(result.data,filters,result.summary);
-        ae('insight-text').textContent=description.text;
-        ae('action-text').textContent=description.text;
-        ae('profile-chart-wrap').classList.toggle('hidden',!result.data.length);
-        ae('profile-empty').textContent=result.data.length?'':'No matching disease cases for this selection.';
-        ae('analytics-data-context').textContent='Data source: ITR-derived records combined with generated monthly counts. Ages, severity and case outcomes are unavailable. '+(result.summary.first_recorded?`Recorded dates: ${result.summary.first_recorded} to ${result.summary.last_recorded}.`:'No matching record dates.');
-        dynamicChart=new Chart(ae('dynamicChart').getContext('2d'),{
-            type:'bar',plugins:[analyticsCountLabels],data:{
-                labels:result.data.map(row=>row.disease),datasets:[{
-                    label:'Recorded cases',data:result.data.map(row=>Number(row.cases)),backgroundColor:'#3b82f6',borderRadius:5,maxBarThickness:32
-                }
-                ]
-            }
-            ,options:{
-                indexAxis:'y',responsive:true,maintainAspectRatio:false,animation:false,layout:{
-                    padding:{
-                        right:44
-                    }
-                }
-                ,plugins:{
-                    legend:{
-                        display:false
-                    }
-                }
-                ,scales:{
-                    x:{
-                        beginAtZero:true,ticks:{
-                            precision:0
-                        }
-                    }
-                    ,y:{
-                        grid:{
-                            display:false
-                        },
-                        ticks:{
-                            callback:function(value){
-                                const label=this.getLabelForValue(value);
-                                const limit=this.chart.width<400?16:30;
-                                return label.length>limit?label.slice(0,limit-1)+'…':label;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        );
-        analyticsTable('profile-table',['Disease / case','Recorded cases'],result.data.map(row=>[row.disease,row.cases]));
-    }
-    catch{
-        if(id!==analyticsRequestId)return;
-        ae('insight-text').textContent='The selected records could not be loaded. Please refresh or try again.';
-        ae('action-text').textContent='The recorded-case summary is unavailable.';
-        ae('profile-empty').textContent='Data unavailable; this is not a zero count.';
-        ae('profile-table').textContent='Data unavailable.';
-        ae('analytics-data-context').textContent='A connection error does not mean zero cases.';
-        ae('descriptive-findings').textContent='Findings unavailable. Refresh to try again.';
-    }
-    finally{
-        await panels;
-    }
-}
-async function initializeMunicipalAnalytics(){
-    const optionsId=++analyticsOptionsRequestId;
-    try{
-        const result=await analyticsJson('analytics-options',{
-        }
-        ),currentYear=Number(new Intl.DateTimeFormat('en',{
-            timeZone:'Asia/Manila',year:'numeric'
-        }
-        ).format(new Date()));
-        if(optionsId!==analyticsOptionsRequestId)return;
-        for(const [id,values,label] of [['filter-year',result.years,value=>String(value)],['filter-barangay',result.barangays,value=>value],['filter-trend-disease',result.diseases,value=>value]]){
-            const select=ae(id);
-            while(select.options.length>1)select.remove(1);
-            values.forEach(value=>select.add(new Option(label(value),value)));
-        }
-        ae('filter-barangay').options[0].textContent='All configured barangays';
-        initializeComparisonYears(result.years);
-    }
-    catch{
-        /* Existing year and barangay choices remain available if options fail. */
-    }
-    if(optionsId===analyticsOptionsRequestId)await updateDynamicChart();
-}
-for(const dimension of ['barangay'])ae('breakdown-'+dimension+'-tab').addEventListener('keydown',event=>{
-    if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
-    event.preventDefault();const next='barangay';
-    setAnalyticsBreakdown(next);ae('breakdown-'+next+'-tab').focus();
-});
-setAnalyticsBreakdown('barangay');
-initializeMunicipalAnalytics();
+(() => {
+    const byId = id => document.getElementById(id);
+    const page = byId('view-analytics');
+    if (!page) return;
 
-function refreshMunicipalCaseCards(){
-    if(!document.hidden&&!ae('view-analytics').classList.contains('hidden')){
-        fetchLiveMHOStats(selectedAnalyticsFilters(),analyticsRequestId);
+    const status = byId('descriptive-status');
+    const results = byId('descriptive-results');
+    const diseaseFilter = byId('descriptive-disease');
+    const yearFilter = byId('filter-year');
+    const monthFilter = byId('filter-month');
+    const barangayFilter = byId('filter-barangay');
+    let monthlyFocus;
+    let yearDisease;
+    let distributionBarangay;
+    let spatialFocus = {};
+    const monthNames = Array.from({length: 12}, (_, i) =>
+        new Date(Date.UTC(2000, i, 1)).toLocaleString('en-PH', {month: 'long', timeZone: 'UTC'}));
+    const palette = ['#2563eb', '#0f766e', '#7c3aed', '#b45309', '#be185d'];
+    const format = new Intl.NumberFormat('en-PH');
+    const percent = new Intl.NumberFormat('en-PH', {style: 'percent', maximumFractionDigits: 1});
+    const sum = values => values.reduce((total, value) => total + value, 0);
+    const escape = value => String(value).replace(/[&<>"']/g, char => ({
+        '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+    })[char]);
+    const display = value => value == null ? '—' : format.format(value);
+    const monthLabel = period => period ? `${monthNames[Number(period.slice(5)) - 1]} ${period.slice(0, 4)}` : '—';
+    const monthsAverage = new Intl.NumberFormat('en-PH', {maximumFractionDigits: 1});
+    const names = new Intl.ListFormat('en-PH', {type: 'conjunction'});
+    const casesLabel = value => display(value) + (value === 1 ? ' case' : ' cases');
+    const takeaway = (chartName, text) => { byId('descriptive-' + chartName + '-takeaway').textContent = text; };
+    const charts = new Map();
+    let dataset;
+    let loading;
+
+    function table(headers, rows, caption) {
+        return `<div class="mho-descriptive-table" tabindex="0" role="region" aria-label="${escape(caption)}"><table><caption class="sr-only">${escape(caption)}</caption>
+            <thead><tr>${headers.map(head => `<th scope="col">${escape(head)}</th>`).join('')}</tr></thead>
+            <tbody>${rows.map(([row, ...cells]) => `<tr><th scope="row">${row}</th>${cells.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody>
+            </table></div>`;
     }
-}
-window.addEventListener('health-intel:cases-changed',refreshMunicipalCaseCards);
-document.addEventListener('visibilitychange',refreshMunicipalCaseCards);
-document.querySelector('[data-target="view-analytics"]')?.addEventListener('click',()=>requestAnimationFrame(refreshMunicipalCaseCards));
-const municipalCaseRefreshTimer=setInterval(refreshMunicipalCaseCards,30000);
-window.addEventListener('pagehide',event=>{if(!event.persisted)clearInterval(municipalCaseRefreshTimer);});
+
+    function count(series, indexes) {
+        return sum(series.map(group => sum(indexes.map(index => group.counts[index]))));
+    }
+
+    function share(value, total) {
+        return total ? percent.format(value / total) : '—';
+    }
+
+    function renderHeatmap(target, {caption, headers, rowNames, columns, values, attributes}) {
+        const cells = values.flat();
+        const positive = cells.filter(value => value > 0);
+        const min = Math.min(...positive);
+        const max = Math.max(...positive);
+        const step = Math.ceil((max - min + 1) / 5);
+        const bands = [];
+        if (positive.length) {
+            for (let low = min; low <= max; low += step) bands.push([low, Math.min(max, low + step - 1)]);
+        }
+        const legendItem = (tone, label) => '<span class="mho-heatmap-key"><span aria-hidden="true" data-level="'+tone+'"></span>'+label+'</span>';
+        const legend = [
+            ...(cells.includes(0) ? [legendItem('0', '0 cases')] : []),
+            ...bands.map(([low, high], index) => legendItem(index + 1, low === high ? display(low) : display(low)+'–'+display(high))),
+            ...(cells.includes(null) ? [legendItem('missing', 'No historical coverage')] : [])
+        ].join('');
+        let first = true;
+        const rows = values.map((row, rowIndex) => [escape(rowNames[rowIndex]), ...row.map((value, column) => {
+            if (value === null) return '<span class="mho-heatmap-missing" data-level="missing"><span class="sr-only">No historical coverage</span></span>';
+            const tone = value === 0 ? 0 : 1 + bands.findIndex(([low, high]) => value >= low && value <= high);
+            const label = columns[column] + ' · ' + rowNames[rowIndex] + ' · ' + display(value) + (value === 1 ? ' case' : ' cases');
+            const tabIndex = first ? 0 : -1;
+            first = false;
+            return '<button type="button" class="mho-descriptive-cell" data-level="'+tone+'" data-heat-row="'+rowIndex+
+                '" data-heat-column="'+column+'" tabindex="'+tabIndex+'" aria-label="'+escape(label)+'" '+attributes(rowIndex, column)+'></button>';
+        })]);
+        target.innerHTML = '<div class="mho-heatmap-view"><div class="mho-descriptive-legend" aria-label="Historical case count legend">'+
+            '<span class="mho-heatmap-legend-label">Cases</span>'+legend+'</div>'+
+            '<p class="mho-chart-readout" data-heat-readout>Point to a cell or focus it with the keyboard to see its count.</p>'+
+            table(headers, rows, caption)+'</div>';
+    }
+
+    function removeCharts(target) {
+        for (const [canvas, chart] of charts) {
+            if (target.contains(canvas)) {
+                chart.destroy();
+                charts.delete(canvas);
+            }
+        }
+    }
+
+    function wrapDiseaseLabel(label) {
+        const lines = [];
+        let line = '';
+        for (const word of label.split(' ')) {
+            if (line && line.length + word.length + 1 > 14) {
+                lines.push(line);
+                line = '';
+            }
+            line = line ? line + ' ' + word : word;
+        }
+        if (line) lines.push(line);
+        return lines;
+    }
+
+    function chart(target, { title, type, labels, series, dataTable, yMax, compact = false, groupedYears = false, onHover }) {
+        removeCharts(target);
+        const hasChart = typeof Chart === 'function';
+        target.innerHTML = hasChart
+            ? `<div class="mho-descriptive-chart-scroll"${groupedYears ? ' tabindex="0" role="region" aria-label="Year comparison chart area"' : ''}><div class="mho-descriptive-chart${groupedYears ? ' mho-year-comparison-chart' : ''}"${groupedYears ? ' style="--year-disease-count:'+labels.length+'"' : ''}>
+                <canvas role="img" aria-label="${escape(title)}"></canvas></div></div><div class="sr-only">${dataTable}</div>`
+            : dataTable;
+        if (!hasChart) return;
+        const canvas = target.querySelector('canvas');
+        const ticks = {precision: 0, ...(compact ? {maxTicksLimit: 5} : {})};
+        charts.set(canvas, new Chart(canvas, {
+            type,
+            data: {labels, datasets: series.map((item, index) => {
+                const color = item.color || palette[index % palette.length];
+                return {...item, borderColor: color, backgroundColor: compact ? `${color}1f` : color,
+                    borderWidth: type === 'line' ? 2 : 0, fill: compact,
+                    pointRadius: compact ? 0 : 2, pointHoverRadius: 4, tension: 0, borderRadius: 3};
+            })},
+            options: {
+                maintainAspectRatio: false, animation: false, onHover,
+                interaction: {mode: 'index', intersect: false},
+                plugins: {
+                    legend: {display: series.length > 1, position: groupedYears ? 'top' : 'bottom', labels: {usePointStyle: true, boxWidth: 8}}
+                },
+                scales: {
+                    y: {beginAtZero: true, ...(yMax ? {max: yMax} : {}), ticks},
+                    x: {
+                        grid: {display: false},
+                        ticks: compact ? {maxRotation: 0, autoSkip: false,
+                            callback: index => labels[index]?.endsWith('-01') ? labels[index].slice(0, 4) : null}
+                            : groupedYears ? {minRotation: 0, maxRotation: 0, autoSkip: false, padding: 7, font: {size: 11, lineHeight: 1.18},
+                                callback: index => wrapDiseaseLabel(labels[index])}
+                            : {maxRotation: 0}
+                    }
+                }
+            }
+        }));
+    }
+
+    function periodIndexes(filters = {}) {
+        return dataset.months.flatMap((period, index) => {
+            const matchesYear = !filters.year || filters.year === 'all' || period.startsWith(filters.year);
+            const matchesMonth = !filters.month || period.endsWith(`-${filters.month}`);
+            return matchesYear && matchesMonth ? [index] : [];
+        });
+    }
+
+    function renderMonthly(groups, filters) {
+        const years = [...new Set(dataset.months.map(period => period.slice(0, 4)))];
+        const matrix = years.map(year => monthNames.map((_, month) => {
+            const period = `${year}-${String(month + 1).padStart(2, '0')}`;
+            const index = dataset.months.indexOf(period);
+            return index === -1 ? null : count(groups, [index]);
+        }));
+        const highest = Math.max(...matrix.flat().filter(value => value !== null));
+        const peaks = dataset.months.filter(period => {
+            const row = years.indexOf(period.slice(0, 4));
+            return matrix[row][Number(period.slice(5)) - 1] === highest;
+        });
+        const peakMonths = peaks.length > 2 ? `${display(peaks.length)} months` : names.format(peaks.map(monthLabel));
+        takeaway('heatmap', highest > 0
+            ? `The highest monthly count shown was ${casesLabel(highest)} in ${peakMonths}. Striped cells mark months outside the dataset.`
+            : 'The covered months shown have zero cases for this scope. Striped cells mark months outside the dataset.');
+        const commonMonths = monthNames.flatMap((_, month) => matrix.every(row => row[month] !== null)
+            ? [{month, total: sum(matrix.map(row => row[month]))}] : []);
+        const largest = Math.max(...commonMonths.map(({total}) => total));
+        const highestMonths = commonMonths.filter(({total}) => total === largest).map(({month}) => monthNames[month]);
+        const first = commonMonths.at(0);
+        const last = commonMonths.at(-1);
+        const coverage = first && last && commonMonths.length === last.month - first.month + 1
+            ? first === last ? monthNames[first.month] : `${monthNames[first.month]}–${monthNames[last.month]}`
+            : 'months covered in every year';
+        takeaway('season', largest > 0
+            ? `Across ${coverage}, ${names.format(highestMonths)} had the highest monthly average (${monthsAverage.format(largest / years.length)} cases${highestMonths.length === 1 ? '' : ' each'}).`
+            : commonMonths.length
+                ? 'Months covered in every year have zero cases for this scope.'
+                : 'No calendar month is covered in every year shown.');
+        const columns = monthNames;
+        const headers = ['Year', ...columns.map(month => month.slice(0, 3))];
+        const totals = years.map((year, row) => [year, ...matrix[row].map(display), display(sum(matrix[row]))]);
+        const exactCounts = table([...headers, 'Covered total'], totals, 'Monthly totals by year');
+        renderHeatmap(byId('descriptive-heatmap'), {
+            caption: 'Cases by historical year and month', headers, rowNames: years, columns, values: matrix,
+            attributes: (row, month) => {
+                const year = years[row];
+                const monthKey = String(month + 1).padStart(2, '0');
+                const active = filters.year === year && (!filters.month || filters.month === monthKey);
+                return 'data-year="'+year+'" data-month="'+monthKey+'" aria-pressed="'+active+'"';
+            }
+        });
+        const readout = byId('descriptive-season-readout');
+        function showMonth(index) {
+            const counts = years.map((year, row) => {
+                const value = matrix[row][index];
+                return year+' '+(value === null ? 'no coverage' : display(value));
+            });
+            const hasSynthetic = (dataset.synthetic_extension_months || []).some(month => Number(month.slice(5)) - 1 === index);
+            readout.textContent = monthNames[index]+' · '+counts.join(' · ')+(hasSynthetic ? ' · 2026 count is synthetic' : '');
+        }
+        showMonth(filters.month ? Number(filters.month) - 1 : 0);
+        chart(byId('descriptive-season'), {
+            title: 'Monthly patterns by year', type: 'line', labels: headers.slice(1),
+            series: years.map((year, i) => ({
+                label: year, data: matrix[i],
+                color: filters.year !== 'all' && filters.year !== year ? `${palette[i]}88` : palette[i],
+                pointRadius: 2
+            })),
+            onHover: (_event, active) => { if (active.length) showMonth(active[0].index); },
+            dataTable: exactCounts
+        });
+    }
+
+    function renderRanking(target, labels, groups, indexes, dimension, selection) {
+        const chartName = dimension === 'disease' ? 'diseases' : 'barangays';
+        if (!indexes.length) {
+            takeaway(chartName, 'No historical coverage for this period.');
+            target.replaceChildren();
+            return;
+        }
+        const ranked = labels.map(label => ({
+            label, cases: count(groups.filter(group => group[dimension] === label), indexes)
+        })).sort((left, right) => right.cases - left.cases || left.label.localeCompare(right.label));
+        const peak = ranked[0].cases;
+        const total = sum(ranked.map(row => row.cases));
+        const leaders = ranked.filter(row => row.cases === peak).map(row => row.label);
+        const highest = leaders.length > 1
+            ? `${names.format(leaders)} tied for the highest count at ${casesLabel(peak)} each`
+            : `${leaders[0]} had the highest count, with ${casesLabel(peak)}`;
+        takeaway(chartName, !total ? 'The selected period has zero cases in this chart.'
+            : `${highest} (${share(peak, total)} of the cases shown${leaders.length > 1 ? ' per ' + dimension : ''}).` +
+                (dimension === 'barangay' ? ` Barangay totals range from ${display(ranked.at(-1).cases)} to ${display(peak)} cases.` : ''));
+        target.innerHTML = `<div class="mho-descriptive-bars">${ranked.map(({label, cases}) =>
+            `<button type="button" class="mho-descriptive-bar" data-${dimension}="${escape(label)}"
+                ${dimension === 'barangay' ? `aria-haspopup="dialog" data-selected="${label === selection}"` : `aria-pressed="${label === selection}"`}
+                aria-label="${escape(label)}, ${display(cases)} cases${total ? `, ${share(cases, total)} of chart cases` : ''}">
+                <span>${escape(label)}</span><span class="mho-descriptive-bar-track" aria-hidden="true">
+                <span style="width:${peak ? 100 * cases / peak : 0}%"></span></span>
+                <strong>${display(cases)}</strong><small>${share(cases, total)}</small>
+            </button>`).join('')}</div>`;
+    }
+
+    function renderYearComparison(groups) {
+        const years = [...new Set(dataset.months.map(period => period.slice(0, 4)))];
+        const cutoff = dataset.months.at(-1).slice(5);
+        const cutoffLabel = monthNames[Number(cutoff) - 1];
+        byId('descriptive-comparison-note').textContent = 'January to '+cutoffLabel+' in every year for a like-for-like comparison.';
+        const selectedDisease = yearDisease || diseaseFilter.value;
+        const diseases = selectedDisease === 'all' ? dataset.diseases : [selectedDisease];
+        const scopedYears = years.map(year => periodIndexes({year}).filter(index => dataset.months[index].slice(5) <= cutoff));
+        const series = diseases.map(disease => {
+            const condition = groups.filter(group => group.disease === disease);
+            return {disease, counts: scopedYears.map(indexes => count(condition, indexes))};
+        }).sort((left, right) => sum(right.counts) - sum(left.counts) || left.disease.localeCompare(right.disease));
+        const comparisonLabel = selectedDisease === 'all' ? 'The ten study diseases' : selectedDisease;
+        const earlierYear = years.at(-2);
+        const latestYear = years.at(-1);
+        const before = sum(series.map(row => row.counts.at(-2)));
+        const after = sum(series.map(row => row.counts.at(-1)));
+        const direction = after > before ? 'more' : 'fewer';
+        const comparisonMonths = cutoff === '01' ? 'January' : 'January–' + cutoffLabel;
+        let yearTakeaway = `${comparisonLabel} had ${casesLabel(after)} in ${comparisonMonths} ${latestYear}.`;
+        if (earlierYear) {
+            const change = after === before ? 'the same total'
+                : before ? `${percent.format(Math.abs(after - before) / before)} ${direction}`
+                    : `${display(after)} more ${after === 1 ? 'case' : 'cases'}`;
+            yearTakeaway += ` That was ${change} compared with the same months in ${earlierYear} (${casesLabel(before)}).`;
+        }
+        takeaway('years', yearTakeaway);
+        const yearColors = ['#94a3b8', '#3278ec', '#0f766e', '#c8780a'];
+        const readout = byId('descriptive-year-readout');
+        const describe = ({disease, counts}) => {
+            const prior = counts.at(-2);
+            const change = prior > 0 ? ' · '+percent.format((counts.at(-1) - prior) / prior)+' vs. '+years.at(-2) : '';
+            readout.textContent = disease+' · '+years.map((year, index) => year+' '+display(counts[index])).join(' · ')+change;
+        };
+        describe(series[0]);
+        const rows = series.map(({disease, counts}) => {
+            const prior = counts.at(-2);
+            return [escape(disease), ...counts.map(display),
+                prior > 0 ? share(counts.at(-1) - prior, prior) : '—'];
+        });
+        chart(byId('descriptive-years'), {
+            title: 'Year-over-year disease comparison', type: 'bar', labels: series.map(row => row.disease), groupedYears: true,
+            series: years.map((year, index) => ({label: 'CY '+year, color: yearColors[index], data: series.map(row => row.counts[index])})),
+            onHover: (_event, active) => { if (active.length) describe(series[active[0].index]); },
+            dataTable: table(['Disease', ...years, 'Year-over-year change'], rows, 'Disease case counts by year')
+        });
+    }
+
+    function renderMatrix(indexes, filters) {
+        const values = dataset.barangays.map(barangay => dataset.diseases.map(disease =>
+            indexes.length ? count(dataset.series.filter(group => group.barangay === barangay && group.disease === disease), indexes) : null));
+        const highest = Math.max(...values.flat().filter(value => value !== null));
+        const peaks = values.flatMap((row, place) => row.flatMap((value, disease) => value === highest
+            ? [`${dataset.diseases[disease]} in ${dataset.barangays[place]}`] : []));
+        const peakPairs = peaks.length > 2 ? `${display(peaks.length)} barangay–disease pairs` : names.format(peaks);
+        takeaway('matrix', !indexes.length ? 'No historical coverage for this period.'
+            : highest > 0 ? `The highest cell count was ${casesLabel(highest)} for ${peakPairs}. Darker cells represent higher counts.`
+                : 'All barangay and disease combinations shown have zero cases in this period.');
+        const headers = ['Barangay', ...dataset.diseases];
+        renderHeatmap(byId('descriptive-matrix'), {
+            caption: 'Historical cases by barangay and disease', headers, rowNames: dataset.barangays,
+            columns: dataset.diseases, values,
+            attributes: (row, column) => {
+                const barangay = dataset.barangays[row];
+                const disease = dataset.diseases[column];
+                const active = filters.barangay === barangay && (spatialFocus.disease || diseaseFilter.value) === disease;
+                return 'data-barangay="'+escape(barangay)+'" data-disease="'+escape(disease)+'" aria-pressed="'+active+'"';
+            }
+        });
+    }
+
+    function renderDiseaseMix(indexes, groups) {
+        const target = byId('descriptive-mix');
+        const note = byId('descriptive-mix-note');
+        if (!indexes.length) {
+            target.replaceChildren();
+            note.textContent = '';
+            takeaway('mix', 'No historical coverage for this period.');
+            return;
+        }
+        const places = dataset.barangays;
+        const selectedDisease = spatialFocus.disease || diseaseFilter.value;
+        const diseases = selectedDisease === 'all' ? dataset.diseases : [selectedDisease];
+        const series = diseases.map(disease => {
+            const condition = groups.filter(group => group.disease === disease);
+            return {disease, counts: places.map(place => count(condition.filter(group => group.barangay === place), indexes))};
+        }).sort((left, right) => sum(right.counts) - sum(left.counts) || left.disease.localeCompare(right.disease));
+        const maximum = Math.max(...series.flatMap(row => row.counts));
+        takeaway('mix', maximum > 0 ? 'Each card shows where one disease had the most cases. Equal bar lengths represent equal counts across cards.'
+            : 'The diseases shown have zero cases in this period.');
+        note.textContent = `Case totals across all seven barangays for the selected period · Shared scale 0–${display(maximum)} cases.`;
+        target.innerHTML = `<div class="mho-barangay-grid">${series.map(({disease, counts}) => {
+            const peak = Math.max(...counts);
+            const leaders = places.filter((_, index) => counts[index] === peak);
+            const summary = !peak ? 'Zero cases across all seven barangays.'
+                : leaders.length > 2 ? `${leaders.length} barangays tied at ${casesLabel(peak)} each.`
+                    : leaders.length === 2 ? `${names.format(leaders)} tied at ${casesLabel(peak)} each.`
+                        : `${leaders[0]} had the most cases (${display(peak)}).`;
+            return `
+            <article class="mho-comparison-card" data-barangay-disease="${escape(disease)}">
+                <h4>${escape(disease)}</h4>
+                <p class="mho-card-takeaway">${escape(summary)}</p>
+                <dl class="mho-barangay-rows">${places.map((barangay, index) => `
+                    <div${(spatialFocus.barangay || barangayFilter.value) === barangay ? ' class="mho-barangay-selected"' : ''}>
+                        <dt>${escape(barangay)}</dt>
+                        <dd>
+                            <span class="mho-descriptive-bar-track" aria-hidden="true"><span style="width:${maximum ? 100 * counts[index] / maximum : 0}%"></span></span>
+                            <strong>${display(counts[index])}</strong>
+                        </dd>
+                    </div>`).join('')}
+                </dl>
+            </article>`;
+        }).join('')}</div>`;
+    }
+
+    function renderSmallMultiples() {
+        const target = byId('descriptive-trends');
+        const barangay = barangayFilter.value;
+        const groups = dataset.series.filter(group => barangay === 'all' || group.barangay === barangay);
+        const values = dataset.diseases.map(disease => dataset.months.map((_, index) =>
+            count(groups.filter(group => group.disease === disease), [index])));
+        const yMax = Math.max(10, Math.ceil(Math.max(...values.flat()) / 10) * 10);
+        const scope = barangay === 'all' ? 'All seven barangays combined' : barangay;
+        takeaway('trends', `${scope}, ${monthLabel(dataset.months[0])}–${monthLabel(dataset.months.at(-1))}. Each line shows how one disease’s monthly case count changed on a shared scale.`);
+        removeCharts(target);
+        target.innerHTML = dataset.diseases.map((disease, index) => {
+            const monthly = values[index];
+            const peak = Math.max(...monthly);
+            const peakIndex = monthly.indexOf(peak);
+            const peakPeriod = dataset.months[peakIndex];
+            const minimum = Math.min(...monthly);
+            const latest = monthly.at(-1);
+            const previous = monthly.at(-2);
+            const latestMonth = monthLabel(dataset.months.at(-1));
+            const previousMonth = monthLabel(dataset.months.at(-2));
+            const range = minimum === peak ? `Every covered month shows ${casesLabel(peak)}.`
+                : `Monthly counts ranged from ${display(minimum)} to ${display(peak)} cases.`;
+            let summary = range;
+            if (peak && monthly.length > 1) {
+                summary += latest === previous
+                    ? ` ${latestMonth} matched ${previousMonth} at ${casesLabel(latest)}.`
+                    : ` In ${latestMonth}, cases ${latest > previous ? 'rose' : 'fell'} from ${display(previous)} to ${display(latest)}.`;
+            }
+            return `<section class="mho-descriptive-mini mho-descriptive-figure">
+                <h4 class="mho-descriptive-trend-title">${escape(disease)}</h4>
+                <dl class="mho-trend-facts">
+                    <div><dt>Latest · ${monthLabel(dataset.months.at(-1))}</dt><dd>${display(monthly.at(-1))} cases</dd></div>
+                    <div><dt>${peak ? 'Peak · ' + monthLabel(peakPeriod) : 'Peak'}</dt><dd>${casesLabel(peak)}</dd></div>
+                </dl><div class="mho-trend-chart"></div><p class="mho-card-takeaway">${escape(summary)}</p>
+            </section>`;
+        }).join('');
+        [...target.children].forEach((card, index) => {
+            const disease = dataset.diseases[index];
+            chart(card.querySelector('.mho-trend-chart'), {
+                title: `${disease} monthly cases`, type: 'line', labels: dataset.months, yMax, compact: true,
+                series: [{label: 'Cases', data: values[index], color: '#0f766e'}],
+                dataTable: table(['Month', 'Cases'], dataset.months.map((month, i) => [monthLabel(month), display(values[index][i])]), `${disease} monthly cases`)
+            });
+        });
+    }
+
+    function render() {
+        if (!dataset) return;
+        const filters = selectedAnalyticsFilters();
+        const disease = diseaseFilter.value;
+        const geography = dataset.series.filter(group => filters.barangay === 'all' || group.barangay === filters.barangay);
+        const diseases = geography.filter(group => disease === 'all' || group.disease === disease);
+        const allPlaces = dataset.series.filter(group => disease === 'all' || group.disease === disease);
+        const indexes = periodIndexes(filters);
+        const total = count(diseases, indexes);
+        const ranked = dataset.diseases.map(label => [label, count(diseases.filter(group => group.disease === label), indexes)])
+            .sort((left, right) => right[1] - left[1]);
+        const leaders = ranked.filter(([, cases]) => cases && cases === ranked[0][1]);
+        const monthCounts = indexes.map(index => [dataset.months[index], count(diseases, [index])]).sort((left, right) => right[1] - left[1]);
+        const [peak, peakCount] = monthCounts[0] || [];
+        const covered = `${monthLabel(dataset.months[0])} to ${monthLabel(dataset.months.at(-1))}`;
+        const extensionMonths = dataset.synthetic_extension_months || [];
+        const extension = extensionMonths.length
+            ? ` · Synthetic extension: ${names.format(extensionMonths.map(monthLabel))}.`
+            : '';
+        const comparisonYears = [...new Set(dataset.months.map(period => period.slice(0, 4)))].slice(-2);
+        const cutoff = dataset.months.at(-1).slice(5);
+        const [before, after] = comparisonYears.map(year => count(diseases,
+            periodIndexes({year}).filter(index => dataset.months[index].slice(5) <= cutoff)));
+        const difference = before ? percent.format((after - before) / before) : '—';
+        const places = dataset.barangays.map(barangay => [barangay, count(allPlaces.filter(group => group.barangay === barangay), indexes)])
+            .sort((left, right) => right[1] - left[1]);
+        const [place, placeCount] = places[0];
+        status.textContent = indexes.length
+            ? `Historical study dataset · ${covered} · Includes generated counts.${extension}`
+            : `No historical coverage for this selection. The study dataset covers ${covered}.${extension}`;
+        const comparisonThrough = monthNames[Number(cutoff) - 1].slice(0, 3);
+        const comparisonPeriod = cutoff === '01' ? 'Jan' : 'Jan–' + comparisonThrough;
+        byId('descriptive-summary').innerHTML = [
+            ['Historical cases', indexes.length ? display(total) : '—', indexes.length ? `${indexes.length} covered ${indexes.length === 1 ? 'month' : 'months'} in this selection` : 'No coverage'],
+            ['Year-over-year change', difference, `${comparisonPeriod} ${comparisonYears.join(' vs. ')} · ${display(before)} to ${display(after)} cases`],
+            ['Leading disease', leaders.length ? leaders.map(([name]) => name).join(' / ') : '—', leaders.length ? `${display(leaders[0][1])} cases${leaders.length > 1 ? ' each' : ''}` : 'No matching cases'],
+            ['Highest barangay count', placeCount ? place : '—', placeCount ? `${display(placeCount)} cases across the selected period` : 'No matching cases'],
+            ['Peak month', peakCount ? monthLabel(peak) : '—', peakCount ? `${display(peakCount)} historical cases` : 'No matching cases']
+        ].map(([label, value, detail]) => `<div class="mho-descriptive-card mho-descriptive-stat">
+            <span>${escape(label)}</span><strong>${escape(value)}</strong><small>${escape(detail)}</small></div>`).join('');
+        renderMonthlyPanel();
+        renderDiseasePanel();
+        renderBarangayDistribution();
+        renderBarangayComparison();
+        renderSmallMultiples();
+    }
+
+    function renderMonthlyPanel() {
+        if (!dataset) return;
+        const filters = selectedAnalyticsFilters();
+        const groups = dataset.series.filter(group =>
+            (filters.barangay === 'all' || filters.barangay === group.barangay) &&
+            (diseaseFilter.value === 'all' || diseaseFilter.value === group.disease));
+        renderMonthly(groups, {...filters, ...monthlyFocus});
+    }
+
+    function renderDiseasePanel() {
+        if (!dataset) return;
+        const filters = selectedAnalyticsFilters();
+        const groups = dataset.series.filter(group => filters.barangay === 'all' || group.barangay === filters.barangay);
+        renderRanking(byId('descriptive-diseases'), dataset.diseases, groups, periodIndexes(filters),
+            'disease', yearDisease || diseaseFilter.value);
+        renderYearComparison(groups);
+    }
+
+    function renderBarangayDistribution() {
+        const filters = selectedAnalyticsFilters();
+        const disease = diseaseFilter.value;
+        const groups = dataset.series.filter(group => disease === 'all' || disease === group.disease);
+        renderRanking(byId('descriptive-barangays'), dataset.barangays, groups, periodIndexes(filters),
+            'barangay', distributionBarangay || filters.barangay);
+    }
+
+    function showBarangayHighlights(barangay) {
+        const indexes = periodIndexes(selectedAnalyticsFilters());
+        const disease = diseaseFilter.value;
+        const groups = dataset.series.filter(group => disease === 'all' || group.disease === disease);
+        const barangayGroups = groups.filter(group => group.barangay === barangay);
+        const total = count(barangayGroups, indexes);
+        const chartTotal = count(groups, indexes);
+        const breakdown = barangayGroups.map(group => [group.disease, count([group], indexes)])
+            .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]));
+        const periods = indexes.map(index => dataset.months[index]);
+        const coverage = periods.length === 1 ? monthLabel(periods[0])
+            : `${periods.length} covered months · ${monthLabel(periods[0])} to ${monthLabel(periods.at(-1))}`;
+        const generated = periods.filter(period => dataset.synthetic_extension_months?.includes(period));
+        Swal.fire({
+            titleText: barangay,
+            width: 540,
+            customClass: {popup:'hi-dialog mho-barangay-dialog', confirmButton:'hi-vital-button'},
+            buttonsStyling: false,
+            showCloseButton: true,
+            closeButtonAriaLabel: 'Close barangay highlights',
+            confirmButtonText: 'Close',
+            html: `<p class="mho-barangay-dialog-context">${escape(coverage)} · ${escape(disease === 'all' ? 'All study diseases' : disease)}</p>
+                <dl class="mho-barangay-dialog-metrics">
+                    <div><dt>Historical cases</dt><dd>${display(total)}</dd></div>
+                    <div><dt>Share of cases across seven barangays</dt><dd>${share(total, chartTotal)}</dd></div>
+                </dl>
+                <h2 class="mho-barangay-dialog-heading">Cases by disease</h2>
+                ${table(['Disease', 'Cases'], breakdown.map(([name, cases]) => [escape(name), display(cases)]), 'Historical cases by disease')}
+                ${generated.length ? `<p class="mho-barangay-dialog-context">Includes synthetic study counts for ${escape(names.format(generated.map(monthLabel)))}.</p>` : ''}`
+        });
+    }
+
+    function renderBarangayComparison() {
+        const filters = selectedAnalyticsFilters();
+        const indexes = periodIndexes(filters);
+        const disease = spatialFocus.disease || diseaseFilter.value;
+        const groups = dataset.series.filter(group => disease === 'all' || disease === group.disease);
+        renderMatrix(indexes, {...filters, barangay: spatialFocus.barangay || filters.barangay});
+        renderDiseaseMix(indexes, groups);
+    }
+
+    function applyDrilldown(button) {
+        const {year, month, barangay, disease} = button.dataset;
+        const panel = button.closest('.mho-descriptive-panel');
+        if (year && month) {
+            monthlyFocus = monthlyFocus?.year === year && monthlyFocus.month === month ? undefined : {year, month};
+            renderMonthlyPanel();
+        } else if (barangay && disease) {
+            const repeat = spatialFocus.barangay === barangay && spatialFocus.disease === disease;
+            spatialFocus = repeat ? {} : {barangay, disease};
+            renderBarangayComparison();
+        } else if (barangay) {
+            distributionBarangay = barangay;
+            renderBarangayDistribution();
+        } else if (disease) {
+            yearDisease = yearDisease === disease ? undefined : disease;
+            renderDiseasePanel();
+        }
+        const replacement = [...panel.querySelectorAll('button')].find(candidate =>
+            ['year', 'month', 'barangay', 'disease'].every(key => candidate.dataset[key] === button.dataset[key]));
+        replacement?.focus({preventScroll: true});
+        if (barangay && !disease) showBarangayHighlights(barangay);
+    }
+
+    async function load() {
+        if (loading) return loading;
+        const retry = byId('descriptive-retry');
+        retry.hidden = true;
+        status.textContent = 'Loading historical study data…';
+        loading = (async () => {
+            try {
+                const response = await fetch('/api/mho/descriptive-analytics');
+                const data = await response.json();
+                if (!response.ok || !data.success || !data.months?.length || !data.series?.length ||
+                    !data.barangays?.length || !data.diseases?.length) throw Error('Study data unavailable');
+                dataset = data;
+                for (const [select, options] of [
+                    [yearFilter, [...new Set(dataset.months.map(month => month.slice(0, 4)))]],
+                    [barangayFilter, dataset.barangays],
+                    [diseaseFilter, dataset.diseases]
+                ]) {
+                    while (select.options.length > 1) select.remove(select.options.length - 1);
+                    options.forEach(option => select.add(new Option(option, option)));
+                }
+                monthNames.forEach((label, index) => monthFilter.add(new Option(label, String(index + 1).padStart(2, '0'))));
+                for (const select of [yearFilter, barangayFilter, monthFilter, diseaseFilter]) select.disabled = false;
+                results.hidden = false;
+                render();
+            } catch {
+                status.textContent = 'Historical data could not be loaded.';
+                retry.hidden = false;
+            } finally {
+                loading = null;
+            }
+        })();
+        return loading;
+    }
+
+    window.updateDynamicChart = render;
+    for (const select of [yearFilter, monthFilter, barangayFilter, diseaseFilter]) select.addEventListener('change', () => {
+        monthlyFocus = undefined;
+        yearDisease = undefined;
+        distributionBarangay = undefined;
+        spatialFocus = {};
+        render();
+    });
+    byId('descriptive-retry').addEventListener('click', load);
+    function showCellCount(event) {
+        const cell = event.target.closest('button[data-heat-row]');
+        if (!cell) return;
+        const heatmap = cell.closest('.mho-heatmap-view');
+        heatmap.querySelector('[data-heat-readout]').textContent = cell.getAttribute('aria-label');
+        if (event.type === 'focusin') {
+            const previous = heatmap.querySelector('button[tabindex="0"]');
+            if (previous && previous !== cell) previous.tabIndex = -1;
+            cell.tabIndex = 0;
+        }
+    }
+    results.addEventListener('pointerover', showCellCount);
+    results.addEventListener('focusin', showCellCount);
+    results.addEventListener('keydown', event => {
+        const cell = event.target.closest('button[data-heat-row]');
+        const directions = {ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1]};
+        if (!cell || !Object.hasOwn(directions, event.key)) return;
+        event.preventDefault();
+        const [rowStep, columnStep] = directions[event.key];
+        const row = Number(cell.dataset.heatRow) + rowStep;
+        const column = Number(cell.dataset.heatColumn) + columnStep;
+        cell.closest('.mho-heatmap-view').querySelector('button[data-heat-row="'+row+'"][data-heat-column="'+column+'"]')?.focus();
+    });
+    results.addEventListener('click', event => {
+        const button = event.target.closest('button[data-year],button[data-disease],button[data-barangay]');
+        if (button) applyDrilldown(button);
+    });
+    load();
+})();

@@ -1,7 +1,8 @@
 (() => {
     const originalFetch = window.fetch.bind(window);
+    const localReview = ['localhost', '127.0.0.1'].includes(window.location.hostname) && ['3001', '3126'].includes(window.location.port);
     const apiOrigin = window.HEALTH_INTEL_API_ORIGIN ||
-        (window.location.protocol === 'https:' ? window.location.origin : 'http://localhost:3000');
+        (localReview || window.location.protocol === 'https:' ? window.location.origin : 'http://localhost:3000');
     const tokenKey = 'health_intel_token';
     localStorage.removeItem(tokenKey);
     localStorage.removeItem('active_user_id');

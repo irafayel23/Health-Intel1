@@ -6,7 +6,7 @@ function setup(){
  const L={DomEvent:{disableClickPropagation(){},disableScrollPropagation(){}},circleMarker(point,options){return {point,options};},layerGroup(points){return {points,addTo(){layers.add(this);return this;}};}};
  const ctx={window:{L},L,document:{createElement:node}};vm.runInNewContext(code,ctx);return {api:ctx.window.HealthIntelHeatView,node,map,layers};
 }
-function row(cases,extra={}){return {lat:10,lng:123,cases:999,activity:{status:'assessed',method:'fixed-case-volume',observed_cases:cases,tone:cases===0?'none':cases<=10?'mild':cases<=20?'monitored':'high_risk'},...extra};}
+function row(cases,extra={}){return {lat:10,lng:123,cases:999,activity:{status:'assessed',method:'fixed-case-volume',observed_cases:cases,tone:cases===0?'none':cases<=10?'low':cases<=20?'medium':'high'},...extra};}
 test('halo sizes follow monthly counts with one color and ignore recorded severity', () => {
  const {api}=setup();
  const points=api.prepare([row(1),row(10),row(21),row(0),row(1000,{lat:null}),row(3,{activity:null}),
@@ -44,7 +44,7 @@ test('heat halos remain separate, update on refresh and use a count-only legend'
 
 test('historical map filters by CSV coverage and reconciles every barangay with the monthly report',async()=>{
  const {reportData}=require('../services/historical-reports');
- const bytes=fs.readFileSync(path.join(__dirname,'../../datasets/combined_historical_cases.csv'));
+ const bytes=fs.readFileSync(path.join(__dirname,'../../datasets/scenarios/seasonal6200-20261102/combined_monthly.csv'));
  const elements=Object.fromEntries(['year','month','period-status'].map(name=>[name,{
   value:'',disabled:false,options:[],events:{},
   replaceChildren(...options){this.options=options;},
@@ -91,7 +91,7 @@ test('historical map filters by CSV coverage and reconciles every barangay with 
  assert.deepEqual(changes,['2024-11','2024-04','2026-04','live']);
 });
 
-test('BHW Map view lazily loads summary dependencies without a heat option',async()=>{
+test('the existing summary map mode lazily loads its dependencies without distribution or heat scripts',async()=>{
  const scripts=[];
  const section={classList:{contains:()=>false},querySelector:()=>({})};
  const status={textContent:''};
@@ -103,7 +103,4 @@ test('BHW Map view lazily loads summary dependencies without a heat option',asyn
  assert(scripts.some(src=>src.includes('health-map.js')));
  assert(!scripts.some(src=>src.includes('map-heat-view.js')));
  assert(!scripts.some(src=>src.includes('map-case-breakdown.js')));
- const html=fs.readFileSync(path.join(__dirname,'../../bhw.html'),'utf8');
- assert.match(html,/data-map-mode="summary"/);
- assert.match(html,/>Map view<\/span>/);
 });

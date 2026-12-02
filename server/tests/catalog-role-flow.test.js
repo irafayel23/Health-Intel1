@@ -34,7 +34,7 @@ test('Admin adds name → BHW selects it and saves consultation → MHO finds th
     const saved=await api('bhw','/patients',patient('Listed',{disease,condition_not_listed:false}));assert.equal(saved.status,201,JSON.stringify(saved));
     const original=await bhwCase(saved.id);assert.equal(original.disease,disease);assert.equal(original.disease_review_status,'Recorded');
     const dossier=await mhoHistory('Listed',saved.id),record=dossier.history.find(row=>row.id===saved.id);
-    assert.equal(record.disease,disease);assert.equal(record.severity,'Monitored');assert.equal(record.status,'Active');
+    assert.equal(record.disease,disease);assert.ok(!Object.hasOwn(record,'severity'));assert.equal(record.status,'Active');
     const visits=dossier.visits.filter(row=>row.case_id===saved.id);assert.equal(visits.length,1);assert.equal(visits[0].nature_of_visit,'New consultation/case');
     const queue=await api('mho','/mho/disease-reviews');assert.ok(!queue.data.some(row=>row.id===saved.id),'Listed cases do not need classification approval');
 });
@@ -65,5 +65,5 @@ test('MHO approves a new unlisted disease → Admin catalog and BHW/MHO choices 
     assert.ok((await api('bhw','/bhw/encoding-options')).data.some(row=>row.name===disease));
     assert.ok((await api('mho','/mho/walk-in-options')).data.diseases.some(row=>row.name===disease));
     const dossier=await mhoHistory('NewReviewed',saved.id);assert.equal(dossier.history.find(row=>row.id===saved.id).disease,disease);
-    const updated=await bhwCase(saved.id);assert.equal(updated.disease_review_status,'Reviewed');assert.equal(updated.severity,'Monitored');
+    const updated=await bhwCase(saved.id);assert.equal(updated.disease_review_status,'Reviewed');assert.ok(!Object.hasOwn(updated,'severity'));
 });

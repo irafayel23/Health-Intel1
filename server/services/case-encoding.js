@@ -11,7 +11,7 @@ const {lockReferralAssessment,linkReferralAssessment}=require('./patient-intakes
 function createCaseEncoding(db) {
     return {
         async save(patient, input, brgy_id, systemId, actorRole) {
-            const visit = validateVisit(input.visit, patient.date_recorded);
+            const unlinkedVisit = input.intake_id == null ? validateVisit(input.visit, patient.date_recorded) : null;
             return transaction(db, async (connection) => {
                 const [selectedBarangays] = await connection.execute(
                     'SELECT id,name FROM barangays WHERE id=? FOR UPDATE',
@@ -20,8 +20,21 @@ function createCaseEncoding(db) {
                 if (!selectedBarangays.length) {
                     throw invalid('Select an existing barangay.');
                 }
-                const intakeId = await lockReferralAssessment(connection,input,brgy_id,actorRole);
-                if (intakeId && visit?.transaction_mode !== 'Referral') throw invalid('Use Referral as the transaction mode.');
+                const intake = await lockReferralAssessment(connection,input,brgy_id,actorRole,systemId);
+                let visit = unlinkedVisit;
+                if (intake) {
+                    if (input.visit?.transaction_mode !== 'Referral') throw invalid('Use Referral as the transaction mode.');
+                    const sourceCase = intake.source_case_id == null ? null : Number(intake.source_case_id);
+                    if (sourceCase !== null && (input.visit.nature_of_visit !== 'Follow-up visit' || input.visit.case_id !== sourceCase)) {
+                        throw invalid('Record this follow-up under the original disease case.',409);
+                    }
+                    visit = validateVisit({
+                        ...input.visit,
+                        referred_by: intake.recorded_by ? selectedBarangays[0].name + ' · ' + intake.recorded_by : selectedBarangays[0].name + ' BHW',
+                        referral_reason: intake.referral_reason
+                    },patient.date_recorded);
+                }
+                const intakeId = intake?.id;
                 const chosen=await selectedResident(connection,input,patient,brgy_id);
                 if(chosen)patient.selected_resident_id=chosen.id;
                 if (visit && visit.nature_of_visit !== 'New consultation/case') {
@@ -85,7 +98,7 @@ function createCaseEncoding(db) {
                     resident_id = resident.insertId;
                 }
                 const [result] = await connection.execute(
-                    'INSERT INTO health_cases (resident_id,first_name,last_name,patient_name,birthdate,age,purok,disease,remarks,status,encoded_by,barangay_id,date_recorded,severity,disease_id,disease_review_status,disease_reported,condition_source,suffix) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                    'INSERT INTO health_cases (resident_id,first_name,last_name,patient_name,birthdate,age,purok,disease,remarks,status,encoded_by,barangay_id,date_recorded,disease_id,disease_review_status,disease_reported,condition_source,suffix) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                     [
                         resident_id,
                         patient.first_name,
@@ -100,7 +113,6 @@ function createCaseEncoding(db) {
                         systemId,
                         brgy_id,
                         patient.date_recorded,
-                        patient.severity,
                         classification.disease_id,
                         classification.review,
                         classification.reported,

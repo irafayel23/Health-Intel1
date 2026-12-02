@@ -1,53 +1,77 @@
-// Superadmin health overview and manual service-restart guidance.
-// Classic script: load through superadmin.html; cross-feature functions share its page scope.
-      async function loadSystemHealth(result) {
-          try {
-              if (result === undefined) {
-                  const res = await fetch('http://localhost:3000/api/superadmin/health');
-                  result = res.ok ? await res.json() : null;
-              }
-              if (!result?.success) throw Error('Connection check unavailable');
-              if (result.success) {
-                  const data = result.data;
-                  document.getElementById("stat-total-logs").innerText = data.total_logs;
-                  document.getElementById("stat-db-size").innerText = data.db_size + " MB";
+// System Health uses the same readiness checks as the application deployment.
+let systemHealthRequest;
 
-                  // Format uptime (seconds) into something readable
-                  let up = data.uptime;
-                  let hours = Math.floor(up / 3600);
-                  let minutes = Math.floor((up % 3600) / 60);
-                  document.getElementById("stat-uptime").innerText = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
-                  if (up < 60) document.getElementById("stat-uptime").innerText = "< 1m";
+function renderSystemMetrics(result) {
+    const data = result?.success ? result.data : null;
+    const uptime = data?.uptime;
+    const hours = Math.floor(uptime / 3600);
+    const minutes = Math.floor((uptime % 3600) / 60);
+    document.getElementById('stat-uptime').textContent = !Number.isFinite(uptime) ? '—' :
+        uptime < 60 ? '< 1m' : hours ? hours + 'h ' + minutes + 'm' : minutes + 'm';
+    document.getElementById('stat-db-size').textContent = data?.db_size == null ? '—' : data.db_size + ' MB';
+    document.getElementById('sys-status-text').textContent = data
+        ? 'API and database responded.'
+        : 'Connection could not be verified.';
+    if (data) document.getElementById('stat-total-logs').innerText = data.total_logs;
+}
 
-                  document.getElementById("status-db").innerText = "Connected";
-                  document.getElementById("status-db").className = "text-emerald-700 dark:text-emerald-400 font-bold";
-                  document.getElementById("status-api").innerText = "Connected";
-                  document.getElementById("status-api").className = "text-emerald-700 dark:text-emerald-400 font-bold";
+async function loadSystemHealth(overviewResult) {
+    if (overviewResult !== undefined) {
+        renderSystemMetrics(overviewResult);
+        return;
+    }
+    if (systemHealthRequest) return systemHealthRequest;
 
-                  const st = document.getElementById("sys-status-text");
-                  if(st) st.innerText = "Server and database responded";
-                  const sb = document.getElementById("sys-status-bar");
-                  if(sb) sb.className = "h-full bg-emerald-500";
-              }
-          } catch (e) {
-              const st = document.getElementById("sys-status-text");
-              if(st) { st.innerText = "Connection check unavailable. Please try again."; st.className = "text-red-700 dark:text-red-400 font-bold text-sm mb-8"; }
-              const sb = document.getElementById("sys-status-bar");
-              if(sb) sb.className = "h-full bg-red-500";
+    const button = document.getElementById('health-refresh');
+    const title = document.getElementById('health-summary-title');
+    const origin = window.HealthIntel?.apiOrigin || 'http://localhost:3000';
+    const setState = (id, state, text) => {
+        const node = document.getElementById(id);
+        node.dataset.state = state;
+        node.textContent = text;
+    };
+    const fetchJson = async (route, allowUnavailable = false) => {
+        const response = await fetch(origin + route, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+        if (!response.ok && !(allowUnavailable && response.status === 503)) throw Error('Unavailable');
+        return response.json();
+    };
 
-              const sdb = document.getElementById("status-db");
-              if (sdb) {
-                  sdb.innerText = "Not verified";
-                  sdb.className = "text-red-700 dark:text-red-400 font-bold";
-              }
-              const sapi = document.getElementById("status-api");
-              if (sapi) {
-                  sapi.innerText = "Not verified";
-                  sapi.className = "text-red-700 dark:text-red-400 font-bold";
-              }
-          }
-      }
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    title.textContent = 'Checking services…';
+    title.dataset.state = 'unknown';
+    systemHealthRequest = Promise.allSettled([
+        fetchJson('/readyz', true),
+        fetchJson('/api/superadmin/health')
+    ]).then(([readiness, diagnostics]) => {
+        const report = readiness.value;
+        const checks = report?.checks;
+        const verified = ['ready', 'unavailable'].includes(report?.status) &&
+            typeof checks?.database === 'boolean' && typeof checks?.forecast_assets === 'boolean';
+        const metrics = diagnostics.value?.success === true ? diagnostics.value : null;
 
+        renderSystemMetrics(metrics);
+        setState('status-api', verified || metrics ? 'ok' : 'unknown', verified || metrics ? 'Responding' : 'Not verified');
+        setState('status-db', verified ? checks.database ? 'ok' : 'issue' : 'unknown',
+            verified ? checks.database ? 'Connected' : 'Check failed' : 'Not verified');
+        setState('status-forecast', verified ? checks.forecast_assets ? 'ok' : 'issue' : 'unknown',
+            verified ? checks.forecast_assets ? 'Available' : 'Check failed' : 'Not verified');
+
+        const summary = !verified ? 'Readiness could not be verified' :
+            checks.database && checks.forecast_assets ? 'All service checks passed' : 'A service needs attention';
+        setState('health-summary-title', !verified ? 'unknown' : report.status === 'ready' ? 'ok' : 'issue', summary);
+        const checkedAt = document.getElementById('health-checked-at');
+        const now = new Date();
+        checkedAt.dateTime = now.toISOString();
+        const stamp = now.toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' });
+        checkedAt.textContent = (verified ? 'Last checked ' : 'Last attempt ') + stamp + ' PHT';
+    }).finally(() => {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        systemHealthRequest = null;
+    });
+    return systemHealthRequest;
+}
 
       function restartServices() {
         return Swal.fire({showCloseButton:true, closeButtonAriaLabel:"Close dialog",

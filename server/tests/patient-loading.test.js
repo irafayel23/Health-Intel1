@@ -94,14 +94,7 @@ test('BHW patient and resident purok filters share configured and recorded choic
 });
 
 
-test('BHW severity badges use approved colors and escape unexpected values', () => {
-    const f=fixture();
-    f.context.escapeText=value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    assert.match(f.context.bhwSeverityMarkup('Mild'),/bhw-severity-mild.*Mild/);
-    assert.match(f.context.bhwSeverityMarkup('Monitored'),/bhw-severity-monitored.*Monitored/);
-    assert.match(f.context.bhwSeverityMarkup('High Risk'),/bhw-severity-high-risk.*High Risk/);
-    assert.match(f.context.bhwSeverityMarkup(null),/bhw-severity-unknown.*Not recorded/);
-    const unexpected=f.context.bhwSeverityMarkup('<img>');
-    assert.match(unexpected,/bhw-severity-unknown.*&lt;img&gt;/);
-    assert.doesNotMatch(unexpected,/<img>/);
+test('retired BHW patient view does not render severity', () => {
+    const source = fs.readFileSync(path.join(__dirname, '../../assets/js/bhw/bhw-records.js'), 'utf8');
+    assert.doesNotMatch(source, /severity/i);
 });

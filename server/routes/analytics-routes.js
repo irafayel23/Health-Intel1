@@ -31,16 +31,13 @@ function registerAnalyticsRoutes(app, db) {
     app.get('/api/bhw-stats', async (req, res) => {
         const { barangay_id } = req.query;
         try {
-            const { total, active, cleared, mild, monitored, high_risk } =
+            const { total, active, cleared } =
                 await dashboard.bhwStats(barangay_id);
             res.json({
                 success: true,
                 total: total.count,
                 active: active.count,
-                cleared: cleared.count,
-                mild: mild.count,
-                monitored: monitored.count,
-                high_risk: high_risk.count
+                cleared: cleared.count
             });
         } catch (error) {
             res.status(500).json({ success: false, error: 'Database error' });
@@ -49,13 +46,12 @@ function registerAnalyticsRoutes(app, db) {
 
     app.get('/api/mho-stats', async (req, res) => {
         try {
-            const { activeResult, recoveredResult, highRiskResult } = await dashboard.legacyMhoStats();
+            const { activeResult, recoveredResult } = await dashboard.legacyMhoStats();
             res.json({
                 success: true,
                 data: {
                     active: activeResult.count,
-                    recovered: recoveredResult.count,
-                    high_risk: highRiskResult.count
+                    recovered: recoveredResult.count
                 }
             });
         } catch (error) {

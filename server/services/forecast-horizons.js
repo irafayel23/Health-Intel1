@@ -24,6 +24,10 @@ function windowFrom(cutoff, reference) {
     });
 }
 
+function upcoming(cutoff, reference) {
+    return windowFrom(cutoff, shift(reference, 1));
+}
+
 function step(fit, horizon) {
     if (!fit.usable) return null;
     if (horizon === 1) return {
@@ -92,4 +96,4 @@ function outcomesFor(target, forecast, reports, issued) {
     return { target, status: Date.parse(issued) < Date.parse(target + '-01T00:00:00+08:00') ? 'issued_before_target' : 'issued_during_target', rows };
 }
 
-module.exports = { FORMAT, HORIZONS, keyFor, shift, windowFrom, step, extend, outcomesFor };
+module.exports = { FORMAT, HORIZONS, keyFor, shift, windowFrom, upcoming, step, extend, outcomesFor };

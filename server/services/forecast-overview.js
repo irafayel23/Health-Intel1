@@ -63,13 +63,16 @@ function createForecastDemo() {
         if (reference <= packet.cutoff) throw D.fail('Choose a month after the demonstration cutoff.');
         const targets = H.windowFrom(packet.cutoff, reference);
         const probabilities = new Map();
-        const views = D.DISEASES.flatMap(disease => (barangay ? [barangay] : D.BARANGAYS).map(place => {
-            const fileKey = H.keyFor(disease, place);
-            const saved = baseline.forecast({ disease, barangay: place });
-            const view = saved.view, extra = extras.get(fileKey);
+        const savedScopes = D.DISEASES.flatMap(disease => (barangay ? [barangay] : D.BARANGAYS).map(place =>
+            baseline.forecast({ disease, barangay: place })
+        ));
+        const views = cmp.augmentMany(savedScopes).map(saved => {
+            const view = saved.view;
+            const fileKey = H.keyFor(view.disease, view.barangay);
+            const extra = extras.get(fileKey);
             if (!extra || extra.estimates[1] !== view.production[1].prediction) throw D.fail('The demonstration scope failed verification.', 503);
             if (cmp.enabled) {
-                const original = cmp.augment(saved).experimental_probability;
+                const original = saved.experimental_probability;
                 probabilities.set(fileKey, { ...extra.probabilities, 1: original?.status === 'available' ? original : null });
             }
             for (const horizon of H.HORIZONS.slice(1)) {
@@ -79,7 +82,7 @@ function createForecastDemo() {
                 view.protocols['80_20'][horizon] = { rows, metrics: metrics(rows) };
             }
             return view;
-        }));
+        });
         const firstTarget = H.shift(packet.cutoff, 1);
         const previousTarget = reference > firstTarget
             ? { target: firstTarget, horizon: 1, previous: true, outside: false } : null;

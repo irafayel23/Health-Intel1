@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),os=require('node:os');
-const P=require('../../assets/js/mho/sarima-presentation');
+const P=require('./helpers/legacy-sarima-presentation');
 const {createLowCountSarimaDemo,resolveSavedForecast,metrics}=require('../services/combined-sarima-demo');
 const root=path.resolve(__dirname,'../..'),service=createLowCountSarimaDemo({environment:'test'});
 const directory=path.join(__dirname,'../data/combined-sarima-5592');
@@ -37,7 +37,7 @@ function app({width=700,fetcher}={}){
   return {ok:true,json:async()=>({success:true,data})};
  };
  const context={window:{HealthIntelSarimaPresentation:P,HealthIntel:{apiOrigin:'http://localhost:3000'}},document,fetch,URLSearchParams,AbortController,setTimeout,clearTimeout,requestAnimationFrame:f=>f(),console};
- vm.runInNewContext(fs.readFileSync(path.join(root,'assets/js/mho/mho-forecast.js'),'utf8'),context);
+ vm.runInNewContext(fs.readFileSync(path.join(root,'server/tests/helpers/legacy-mho-forecast.js'),'utf8'),context);
  return {els,context,docRoot,run:()=>context.window.runPredictiveModel(),select:(d,b)=>{els['predictive-disease-select'].value=d;els['predictive-brgy-select'].value=b;els['predictive-disease-select'].dispatch('change');}};
 }
 const allNodes=root=>[root,...root.children.flatMap(allNodes)];

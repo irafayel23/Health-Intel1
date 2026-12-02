@@ -6,10 +6,10 @@ async function caseDirectory(db,user,input={},archived=false){
  if(user.role==='bhw'&&(!scope||(input.barangay_id&&String(input.barangay_id)!==String(scope))))throw invalid('Only your assigned barangay is available.',403);
  if(scope&&scope!=='null'){if(!/^\d+$/.test(String(scope))||!Number.isSafeInteger(+scope)||+scope<1)throw invalid('Invalid barangay.');conditions.push('h.barangay_id=?');params.push(+scope);}
  const scopeWhere=conditions.join(' AND '),scopeParams=[...params];
- for(const [field,max]of [['q',100],['purok',100],['status',30],['severity',30],['year',4],['month',2]])if(input[field]!==undefined&&(typeof input[field]!=='string'||input[field].length>max))throw invalid('Invalid case filter.');
+ for(const [field,max]of [['q',100],['purok',100],['status',30],['year',4],['month',2]])if(input[field]!==undefined&&(typeof input[field]!=='string'||input[field].length>max))throw invalid('Invalid case filter.');
  if(input.q){const pattern='%'+input.q.trim().replace(/[!%_]/g,c=>'!'+c)+'%';conditions.push("(h.patient_name LIKE ? ESCAPE '!' OR COALESCE(NULLIF(h.disease_reported,''),h.disease) LIKE ? ESCAPE '!')");params.push(pattern,pattern);}
  if(input.purok){conditions.push('LOWER(TRIM(h.purok))=?');params.push(input.purok.trim().toLowerCase());}
- for(const [field,allowed]of [['status',['Active','Cleared']],['severity',['Mild','Monitored','High Risk']]])if(input[field]){if(!allowed.includes(input[field]))throw invalid('Invalid case filter.');conditions.push('h.'+field+'=?');params.push(input[field]);}
+ if(input.status){if(!['Active','Cleared'].includes(input.status))throw invalid('Invalid case filter.');conditions.push('h.status=?');params.push(input.status);}
  if(input.year){if(!/^\d{4}$/.test(input.year)||+input.year<1900||+input.year>9998)throw invalid('Invalid year.');conditions.push('h.date_recorded>=? AND h.date_recorded<?');params.push(input.year+'-01-01',(+input.year+1)+'-01-01');}
  if(input.month){if(!/^\d{1,2}$/.test(input.month)||+input.month<1||+input.month>12)throw invalid('Invalid month.');conditions.push('MONTH(h.date_recorded)=?');params.push(+input.month);}
  const where=' WHERE '+conditions.join(' AND ');

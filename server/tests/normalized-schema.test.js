@@ -177,5 +177,5 @@ test('MHO can update, correct and archive its own walk-in case only', async () =
  const [audit] = await f.db.execute("SELECT role FROM system_audit_logs WHERE user_id=? AND action='Record Archived'", [f.users.mho]);
  assert.deepEqual(audit, [{ role: 'MHO' }]);
  const [[row]] = await f.db.execute('SELECT status,severity FROM health_cases WHERE id=?', [saved.id]);
- assert.deepEqual(row, { status: 'Cleared', severity: 'Monitored' });
+ assert.deepEqual(row, { status: 'Cleared', severity: null });
 });

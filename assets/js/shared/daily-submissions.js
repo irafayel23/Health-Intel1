@@ -150,12 +150,18 @@
             const result=await Swal.fire({
                 titleText:`${row.name} daily report`, text:details.join(' · '),
                 confirmButtonText:row.has_pdf?'Download Report PDF':'Close',
+                showDenyButton:Boolean(row.has_pdf),denyButtonText:'Preview report',
                 showCancelButton:Boolean(row.has_pdf),cancelButtonText:'Close',returnFocus:true
             });
-            if(result.isConfirmed&&row.has_pdf) {
+            if((result.isConfirmed || result.isDenied) && row.has_pdf) {
                 try {
                     const query=new URLSearchParams({date,barangay_id:row.id});
-                    await HealthIntel.download('/api/admin/reports/daily-submissions/pdf?'+query);
+                    const url='/api/admin/reports/daily-submissions/pdf?'+query;
+                    if (result.isDenied) {
+                        await HealthIntelReportPreview.fetch(url, 'Barangay_Daily_Report.pdf', `${row.name} daily report · ${date}`);
+                        return;
+                    }
+                    await HealthIntel.download(url);
                 } catch(error) { await Swal.fire({icon:'error',titleText:'Report unavailable',text:error.message}); }
             }
         }

@@ -1,6 +1,6 @@
 // Display policy only. Never fits, modifies or replaces the frozen SARIMA results.
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory(require('./mho-action-guidance'));
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('../../../assets/js/mho/mho-action-guidance'));
     else root.HealthIntelSarimaPresentation = factory(root.HealthIntelActionGuidance);
 })(typeof window === 'object' ? window : this, function (guidance) {
     'use strict';

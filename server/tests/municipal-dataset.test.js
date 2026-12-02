@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {create}=require('../../assets/js/mho/municipal-dataset');
-const {loadDataset,aggregateDataset}=require('../services/dataset-analytics');
+const {loadDataset,aggregateDataset,descriptiveDataset}=require('../services/dataset-analytics');
 const rows=loadDataset();
 function fixture(){let requests=0,fail=false;const read=create(async url=>{requests++;if(fail)return {ok:false,json:async()=>({success:false})};return {ok:true,json:async()=>aggregateDataset(rows,Object.fromEntries(new URL(url,'http://fixture').searchParams))};});return {read,count:()=>requests,fail:value=>{fail=value;}};}
 test('existing six Municipal charts share the same 6200 counts and only five initial CSV requests',async()=>{
@@ -58,37 +58,124 @@ test('month selection matches recorded dates across the dataset panels and live 
     assert.deepEqual(caseWhere(december).params,['2026-12-01','2027-01-01']);
     assert.deepEqual(caseWhere(december,{includeYear:false}).params,[]);
 });
-test('MHO keeps existing chart containers, removes separate view and unsupported controls, preserves Predictions section',()=>{
- const html=fs.readFileSync(require('node:path').join(__dirname,'../../mho.html'),'utf8');assert(!html.includes('id="dataset-analytics"'));assert(!html.includes('Analytics source'));assert(html.includes('id="operational-analytics" class="space-y-5"'));
- for(const id of ['dynamicChart','yoyMorbidityChart','mortalityChart','comparisonChart','breakdownChart','sarima-chart'])assert(html.includes('id="'+id+'"'),id);
- assert(html.indexOf('municipal-dataset.js')<html.indexOf('mho-analytics.js'));assert(html.includes('hidden disabled id="breakdown-age-tab"'));
+
+test('MHO exposes the requested descriptive panels without prototype controls and keeps Predictions',()=>{
+    const html=fs.readFileSync(require('node:path').join(__dirname,'../../mho.html'),'utf8');
+    for (const id of ['descriptive-heatmap','descriptive-season','descriptive-diseases','descriptive-years',
+        'descriptive-barangays','descriptive-matrix','descriptive-mix','descriptive-trends']) assert(html.includes('id="'+id+'"'),id);
+    assert.match(html, /id="mho-descriptive-title">Mun\. Analytics<\/h1>/);
+    assert.match(html, /data-forecast-board="mho"/);
+    const analytics=html.slice(html.indexOf('id="view-analytics"'),html.indexOf('id="daily-bhw-template"'));
+    assert.equal((analytics.match(/<select\b/g)||[]).length,4);
+    assert.doesNotMatch(analytics,/dashboard barangay|Same as page filter/i);
+    assert.equal((analytics.match(/class="mho-chart-takeaway"/g)||[]).length,8);
+    assert.doesNotMatch(analytics, /How to read these charts/);
+    for (const [chart, note] of [['season','heatmap'], ['years','diseases'], ['barangays','barangays'], ['matrix','matrix'], ['trends','trends']]) {
+        const panel = analytics.slice(analytics.indexOf('id="descriptive-' + chart + '"'));
+        const footer = panel.slice(0, panel.indexOf('</footer>'));
+        assert.match(footer, /<footer class="mho-descriptive-panel-body mho-descriptive-reading"/);
+        assert.ok(footer.includes('id="descriptive-' + note + '-takeaway"'));
+    }
+    assert.doesNotMatch(analytics, /<details|<summary|data-lucide="chevron/);
+    assert.doesNotMatch(html, /id="(?:analytics-scope|stat-risk|stat-total|descriptive-source|dataset-analytics)"|Export Filtered CSV|Display Metric|Dataset Audit/);
 });
 
-test('existing Municipal controller renders five original charts, findings and filtered totals with separate live patient status cards',async()=>{
- const vm=require('node:vm'),path=require('node:path');
- class E{constructor(){this.children=[];this.options=[];this.value='';this.dataset={};this.classList={add(){},remove(){},toggle(){},contains(){return false;}};}append(...n){this.children.push(...n);}replaceChildren(...n){this.children=n;}setAttribute(){}addEventListener(){}getContext(){return {};}add(o){this.options.push(o);}remove(i){this.options.splice(i,1);}querySelectorAll(){return [];}createTHead(){return this.section();}createTBody(){return this.section();}section(){return {insertRow(){return {append(){},insertCell(){return {};}};}};}}
- const html=fs.readFileSync(path.join(__dirname,'../../mho.html'),'utf8'),els=new Map([...html.matchAll(/id="([^"\n]+)"/g)].map(m=>[m[1],new E()]));
- for(const id of ['filter-year','filter-barangay','filter-age']){els.get(id).value='all';els.get(id).options=[{textContent:'All'}];}els.get('filter-trend-disease').options=[{textContent:'All'}];els.get('comparison-years-mode').value='all';els.get('comparison-period').value='calendar';
- const charts=[],events={};let recordedAfterDataset=2;const scope={window:{addEventListener:(name,callback)=>{events[name]=callback;}},document:{getElementById:id=>els.get(id),createElement:()=>new E(),addEventListener(){},querySelector(){return null;}},setInterval:()=>1,Option:function(text,value){return {textContent:text,value};},Chart:function(ctx,config){this.config=config;this.destroy=()=>{};charts.push(this);},URLSearchParams,Intl,Date,Map,fetch:async url=>{if(url.startsWith('/api/mho/kpi?'))return {ok:true,json:async()=>({success:true,active:6,recovered:12,highRisk:1,recordedAfterDataset})};assert(url.startsWith('/api/mho/dataset-analytics?'));return {ok:true,json:async()=>aggregateDataset(rows,Object.fromEntries(new URL(url,'http://fixture').searchParams))};},MunicipalDataset:{create}};
- vm.createContext(scope);vm.runInContext(fs.readFileSync(path.join(__dirname,'../../assets/js/mho/mho-insights.js'),'utf8'),scope);scope.MHOInsights=scope.window.MHOInsights;vm.runInContext(fs.readFileSync(path.join(__dirname,'../../assets/js/mho/mho-analytics.js'),'utf8'),scope);for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));
- assert.equal(els.get('stat-total').textContent,'6,202');assert.equal(els.get('stat-total-period').textContent,'All years');for(const [id,value]of [['stat-active','6'],['stat-recovered','12'],['stat-risk','1']])assert.equal(els.get(id).textContent,value);assert.equal(charts.length,5);assert.equal(els.get('descriptive-findings').children.length,3);assert.equal(els.get('mortality-title').textContent,'Disease distribution');assert(!els.get('comparison-context').textContent.includes('unavailable'));
- recordedAfterDataset++;events['health-intel:cases-changed']();await new Promise(r=>setImmediate(r));assert.equal(els.get('stat-total').textContent,'6,203');
- assert(!html.includes('id="mho-patient-search-button"'));
- assert.doesNotMatch(html, /<select id="(?:filter-month|chart-month-[^"]+)"[^>]*\bdisabled\b/);
- await vm.runInContext("setDashboardChartMonth('09')",scope);
- assert.equal(els.get('stat-total-period').textContent,'September · All years');
- els.get('filter-year').value='2026';
- await vm.runInContext('updateDynamicChart()',scope);
- assert.equal(els.get('filter-month').value,'09');
- assert.equal(els.get('chart-month-trend').value,'09');
- assert.equal(els.get('stat-total-period').textContent,'September 2026');
- await vm.runInContext("setDashboardChartMonth('all')",scope);
- els.get('filter-barangay').value='Caliban';els.get('filter-year').value='2026';await vm.runInContext('updateDynamicChart()',scope);assert.equal(els.get('stat-total').textContent,(aggregateDataset(rows,{barangay:'Caliban',year:'2026'}).total+3).toLocaleString('en-PH'));assert(els.get('analytics-data-context').textContent.includes('generated monthly counts'));
- let pending=[];const datasetFetch=scope.fetch;scope.fetch=url=>url.startsWith('/api/mho/kpi?')?new Promise(resolve=>pending.push({url,resolve})):datasetFetch(url);
- vm.runInContext('analyticsRequestId=101',scope);const stale=vm.runInContext("fetchLiveMHOStats({year:'2025',barangay:'Caliban'},101)",scope);
- vm.runInContext('analyticsRequestId=102',scope);const fresh=vm.runInContext("fetchLiveMHOStats({year:'2026',barangay:'Salvacion'},102)",scope);
- assert(pending[1].url.includes('barangay=Salvacion'));pending[1].resolve({ok:true,json:async()=>({success:true,active:0,recovered:3,highRisk:0})});await fresh;
- pending[0].resolve({ok:true,json:async()=>({success:true,active:99,recovered:99,highRisk:99})});await stale;assert.equal(els.get('stat-active').textContent,'0');
- scope.fetch=async()=>({ok:false,json:async()=>({success:false})});await vm.runInContext('fetchLiveMHOStats({},102)',scope);assert.equal(els.get('stat-active').textContent,'Unavailable');assert.equal(els.get('stat-total').textContent,'Unavailable');
- scope.fetch=async()=>({ok:true,json:async()=>({success:true,active:null,recovered:0,highRisk:0})});await vm.runInContext('fetchLiveMHOStats({},102)',scope);assert.equal(els.get('stat-active').textContent,'Unavailable');
+test('descriptive selection uses the historical dataset and keeps uncovered months distinct from zero cases',async()=>{
+    const vm=require('node:vm'),path=require('node:path');
+    const elements=new Map();
+    const get=id=>{
+        if(!elements.has(id))elements.set(id,{value:'all',innerHTML:'',textContent:'',children:[],options:[{}],events:{},classList:{contains:()=>false},add(){},
+            replaceChildren(){this.children=[];this.innerHTML="";},addEventListener(name,fn){this.events[name]=fn;},querySelector(){return {getContext(){return {};}};},contains:()=>false});
+        return elements.get(id);
+    };
+    const chartConfigs=[];
+    const dialogs=[];
+
+    const window={addEventListener(){}};
+    const history=descriptiveDataset();
+    const document={getElementById:get,addEventListener(){},querySelector:()=>null};
+    const scope={window,document,Swal:{fire: options => dialogs.push(options)},setInterval:()=>1,URLSearchParams,Intl,Date,Option:class{},Chart:class{constructor(_ctx,config){chartConfigs.push(config);}},
+        fetch:async url=>{
+            assert.equal(url,'/api/mho/descriptive-analytics');
+            return {ok:true,json:async()=>({success:true,...history})};
+        }};
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../assets/js/mho/mho-analytics.js'),'utf8'),scope);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.match(get('descriptive-summary').innerHTML, /6,450/);
+    assert.match(get('descriptive-summary').innerHTML, /Jan–Nov 2025 vs. 2026/);
+    assert.match(get('descriptive-status').textContent, /Synthetic extension: October 2026 and November 2026/);
+    assert.match(get('descriptive-heatmap-takeaway').textContent, /190 cases in August 2023/);
+    assert.match(get('descriptive-season-takeaway').textContent, /January–November.*highest monthly average/);
+    assert.match(get('descriptive-diseases-takeaway').textContent, /Cough.*1,421 cases.*22%/);
+    assert.match(get('descriptive-years-takeaway').textContent, /1,450 cases in January–November 2026/);
+    assert.match(get('descriptive-barangays-takeaway').textContent, /Blumentritt.*947 cases/);
+    assert.match(get('descriptive-matrix-takeaway').textContent, /219 cases for Cough in Blumentritt/);
+    const trendNotes = get('descriptive-trends').innerHTML;
+    assert.equal((trendNotes.match(/class="mho-card-takeaway"/g) || []).length, 10);
+    assert.match(trendNotes, /Monthly counts ranged from 23 to 37 cases\. In November 2026, cases fell from 33 to 30\./);
+    const barangayCards = get('descriptive-mix').innerHTML;
+    assert.equal((barangayCards.match(/data-barangay-disease=/g)||[]).length,10);
+    assert.doesNotMatch(barangayCards,/Other study diseases/);
+    for (const disease of history.diseases) assert.ok(barangayCards.includes('data-barangay-disease="'+disease+'"'));
+    const yearly = () => chartConfigs.filter(config=>config.type==='bar').at(-1);
+    assert.equal(yearly().data.labels.length,10);
+    assert.equal(yearly().data.datasets.length,4);
+    assert.equal(yearly().options.scales.x.ticks.maxRotation,0);
+    for (const [index, disease] of yearly().data.labels.entries()) {
+        const label = yearly().options.scales.x.ticks.callback(index);
+        assert.equal(label.join(' '),disease);
+    }
+    const dashboard = get('descriptive-summary').innerHTML;
+    const click = dataset => {
+        const button={dataset,closest:()=>({querySelectorAll:()=>[]})};
+        get('descriptive-results').events.click({target:{closest:()=>button}});
+    };
+    click({disease:'Cough'});
+    assert.equal(yearly().data.labels.join(','),'Cough');
+    assert.match(get('descriptive-years-takeaway').textContent, /^Cough had /);
+    assert.equal(get('descriptive-mix').innerHTML,barangayCards);
+    assert.equal(get('descriptive-summary').innerHTML,dashboard);
+    assert.equal(get('descriptive-disease').value,'all');
+    click({barangay:'Blumentritt'});
+    assert.equal(get('descriptive-mix').innerHTML, barangayCards);
+    const distribution = get('descriptive-barangays').innerHTML;
+    assert.match(distribution, /data-barangay="Blumentritt"\s+aria-haspopup="dialog" data-selected="true"/);
+    assert.equal(dialogs[0].titleText, 'Blumentritt');
+    assert.match(dialogs[0].html, /947.*14\.7%/s);
+    assert.match(dialogs[0].html, /Cases by disease/);
+    click({disease:'URTI',barangay:'Caliban'});
+    assert.equal((get('descriptive-mix').innerHTML.match(/data-barangay-disease=/g)||[]).length,1);
+    assert.equal(get('descriptive-barangays').innerHTML, distribution);
+    assert.equal(yearly().data.labels.join(','),'Cough');
+    assert.equal(get('filter-barangay').value,'all');
+    get('filter-year').value='2023';get('filter-month').value='11';get('filter-barangay').value='Blumentritt';
+    get('filter-year').events.change();
+    assert.equal(yearly().data.labels.length,10);
+    assert.match(get('descriptive-summary').innerHTML, /<strong>18<\/strong>/);
+    assert.match(get('descriptive-trends').innerHTML,/Cough/);
+    assert.equal((get('descriptive-trends').innerHTML.match(/mho-descriptive-trend-title/g)||[]).length,10);
+    get('filter-year').value='2026';
+    get('filter-barangay').value='all';
+    for (const [month, cases] of [['10', 132], ['11', 118]]) {
+        get('filter-month').value=month;
+        window.updateDynamicChart();
+        assert.ok(get('descriptive-summary').innerHTML.includes('<strong>' + cases + '</strong>'));
+        assert.match(get('descriptive-season-readout').textContent, /2026 count is synthetic/);
+    }
+    get('filter-month').value='12';
+    window.updateDynamicChart();
+    assert.match(get('descriptive-status').textContent,/No historical coverage/);
+    for (const name of ['diseases', 'barangays', 'mix', 'matrix']) {
+        assert.equal(get('descriptive-' + name + '-takeaway').textContent, 'No historical coverage for this period.');
+    }
+    assert.match(get('descriptive-summary').innerHTML, /<strong>—<\/strong>/);
+    assert.equal((get('descriptive-matrix').innerHTML.match(/class="mho-heatmap-missing"/g)||[]).length,70);
+    assert.match(get('descriptive-heatmap').innerHTML, /aria-label="November · 2023 · 141 cases"[^>]*><\/button>/);
+    assert.match(get('descriptive-heatmap').innerHTML, /data-heat-readout/);
+    for (const id of ['descriptive-heatmap','descriptive-matrix','descriptive-season','descriptive-years','descriptive-trends']) {
+        assert.doesNotMatch(get(id).innerHTML, /<details|View chart data|View exact counts/);
+    }
+    assert.match(get('descriptive-trends').innerHTML, /Latest · November 2026/);
+    assert.match(get('descriptive-trends').innerHTML, /Peak · /);
+    assert.match(get('descriptive-season-readout').textContent, /2023/);
 });

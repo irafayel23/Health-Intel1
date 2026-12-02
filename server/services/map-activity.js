@@ -13,7 +13,7 @@ function periods(now=new Date()) {
 function band(current) {
     if(!Number.isSafeInteger(current)||current<0)throw Error('Invalid recorded case count.');
     const level=current===0?-1:current<=10?0:current<=20?1:2;
-    return {current,level,label:level<0?'No recorded cases':['Mild','Monitored','High Risk'][level],tone:level<0?'none':['mild','monitored','high_risk'][level]};
+    return {current,level,label:level<0?'No recorded cases':['Low case volume','Moderate case volume','High case volume'][level],tone:level<0?'none':['low','medium','high'][level]};
 }
 function assess(rows,barangayId,disease='',now=new Date()) {
     const period=periods(now);
@@ -45,7 +45,7 @@ function assess(rows,barangayId,disease='',now=new Date()) {
         reason:!assessed?'MHO Disease Review must resolve pending records before this disease can receive a low case-volume band.':
             observed_cases===0?'No eligible new case records were found in the current calendar month through today.':
             `${observed_cases} new recorded cases this month fall in the ${overall.level===0?'1-10':overall.level===1?'11-20':'21+'} case-volume band (${overall.label}).`,
-        scope:disease||'All recorded conditions',provisional:true,method:'fixed-case-volume',thresholds:{mild_max:10,monitored_min:11,monitored_max:20,high_min:21}};
+        scope:disease||'All recorded conditions',provisional:true,method:'fixed-case-volume',thresholds:{low_max:10,medium_min:11,medium_max:20,high_min:21}};
 
 }
 module.exports={periods,band,assess};

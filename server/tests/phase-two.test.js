@@ -43,7 +43,7 @@ const patient=require('./helpers/consultation-fixture').withConsultation({first_
 test('patient encoding stores explicit date, severity, computed age and resident link; duplicates are blocked',async()=>{
     const response=await request('/api/patients',patient);assert.equal(response.status,201,JSON.stringify(await response.clone().json()));
     const [[row]]=await db.query("SELECT *,DATE_FORMAT(date_recorded,'%Y-%m-%d') AS case_day FROM health_cases WHERE disease='Phase2 Test Disease' ORDER BY id DESC LIMIT 1");
-    assert.equal(row.age,24);assert.equal(row.severity,'Monitored');assert.equal(row.case_day,'2025-09-20');assert.ok(row.resident_id);assert.equal(row.encoded_by,'PHASE2-BHW');
+    assert.equal(row.age,24);assert.equal(row.severity,null);assert.equal(row.case_day,'2025-09-20');assert.ok(row.resident_id);assert.equal(row.encoded_by,'PHASE2-BHW');
     assert.equal((await request('/api/patients',patient)).status,409);
     const concurrent=await Promise.all([request('/api/patients',{...patient,date_recorded:'2025-09-21'}),request('/api/patients',{...patient,date_recorded:'2025-09-21'})]);assert.deepEqual(concurrent.map(r=>r.status).sort(),[201,409]);
     const [[count]]=await db.query('SELECT COUNT(*) AS n FROM residents WHERE id=?',[row.resident_id]);assert.equal(count.n,1);

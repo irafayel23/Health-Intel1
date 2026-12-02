@@ -71,7 +71,7 @@
                 values.forEach(value => field.add(new Option(value, value))); field.dataset.loaded = 'true';
             }
             const scope = data.filters.barangay === 'all' ? 'All seven barangays' : data.filters.barangay;
-            byId('dataset-status').textContent = `${scope} · ${data.coverage.first_month} through ${data.coverage.last_month}. Ages, severity and outcomes are not recorded in this monthly dataset.`;
+            byId('dataset-status').textContent = `${scope} · ${data.coverage.first_month} through ${data.coverage.last_month}. Ages and outcomes are not recorded in this monthly dataset.`;
             for (const [title, value] of [['Historical cases', data.total], ['Months represented', data.coverage.months]]) {
                 const card = element('section', '', cardClass);
                 card.append(element('h3', title, 'text-sm font-semibold'), element('p', value.toLocaleString(), 'text-3xl font-bold my-2 text-blue-700 dark:text-blue-400'), element('p', label, 'text-xs')); byId('dataset-summary').append(card);

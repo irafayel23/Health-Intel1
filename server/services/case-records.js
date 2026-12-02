@@ -4,7 +4,7 @@ const { CASE_ACTIONS, withCaseReference } = require('./case-audit');
 const {textField,validDate,validateSuffix}=require('./patient-validation');
 const {invalid}=require('./service-errors');
 const {vitalSelect,vitalJoins}=require('./resident-vital');
-const {caseFields,visitFields}=require('./age-groups');
+const {caseFields,visitFields,withoutRetiredCaseField}=require('./age-groups');
 
 function createCaseRecords(db) {
     return {
@@ -39,7 +39,7 @@ function createCaseRecords(db) {
 
         async recentWalkIns(systemId, archived = false) {
             const [rows] = await db.execute(
-                `SELECT h.id,h.resident_id,h.patient_name,h.purok,h.disease,h.disease_review_status,h.disease_reported,h.severity,h.status,h.is_archived,DATE_FORMAT(h.date_recorded,'%Y-%m-%d') AS date_recorded,b.name AS barangay_name,
+                `SELECT h.id,h.resident_id,h.patient_name,h.purok,h.disease,h.disease_review_status,h.disease_reported,h.status,h.is_archived,DATE_FORMAT(h.date_recorded,'%Y-%m-%d') AS date_recorded,b.name AS barangay_name,
                         EXISTS(SELECT 1 FROM case_visits v WHERE v.case_id=h.id) AS has_visits
                         FROM health_cases h JOIN barangays b ON b.id=h.barangay_id
                         WHERE h.encoded_by=? AND h.is_archived=? ORDER BY h.created_at DESC,h.id DESC ${archived ? "" : "LIMIT 25"}`,
@@ -194,7 +194,7 @@ function createCaseRecords(db) {
             query += ` ORDER BY deleted_at DESC`;
 
             const [rows] = await db.execute(query, params);
-            return rows;
+            return rows.map(withoutRetiredCaseField);
         }
     };
 }

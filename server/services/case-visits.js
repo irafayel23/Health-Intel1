@@ -29,7 +29,10 @@ function validateVisit(input, consultationDate) {
     if (blood_pressure !== null) {
         if (typeof blood_pressure !== 'string') throw invalid('Enter blood pressure as systolic/diastolic, for example 120/80.');
         const match = /^\s*(\d{1,3})\s*\/\s*(\d{1,3})\s*$/.exec(blood_pressure);
-        if (!match || match.slice(1).some(n => Number(n) < 1 || Number(n) > 500)) throw invalid('Enter blood pressure as two positive numbers, for example 120/80.');
+        if (!match || match.slice(1).some(n => Number(n) < 1)) throw invalid('Enter blood pressure as two positive numbers, for example 120/80.');
+        if (Number(match[1]) > 300 || Number(match[2]) > 220) {
+            throw invalid('Check blood pressure. Maximum is 300 mmHg systolic and 220 mmHg diastolic.');
+        }
         blood_pressure = `${Number(match[1])}/${Number(match[2])}`;
     }
     const case_id = input.case_id;
@@ -44,8 +47,8 @@ function validateVisit(input, consultationDate) {
     return { transaction_mode: input.transaction_mode, nature_of_visit: input.nature_of_visit, consultation_time,
         next_followup_date, followup_instructions,
         referred_by, referral_reason, blood_pressure,
-        temperature_c: measurement('temperature_c', 'Temperature in °C', 100),
-        height_cm: measurement('height_cm', 'Height in cm', 500), weight_kg: measurement('weight_kg', 'Weight in kg', 1500), case_id };
+        temperature_c: measurement('temperature_c', 'Temperature in °C', 45),
+        height_cm: measurement('height_cm', 'Height in cm', 300), weight_kg: measurement('weight_kg', 'Weight in kg', 700), case_id };
 }
 
 async function migrateCaseVisits(db) {
@@ -61,21 +64,31 @@ async function migrateCaseVisits(db) {
         referred_by VARCHAR(500) NULL, referral_reason VARCHAR(1000) NULL,
         blood_pressure VARCHAR(7) NULL, temperature_c DECIMAL(5,2) NULL,
         height_cm DECIMAL(6,2) NULL, weight_kg DECIMAL(7,2) NULL,
-        severity ENUM('Mild','Monitored','High Risk') NOT NULL, remarks TEXT NULL,
+        remarks TEXT NULL,
         encoded_by VARCHAR(50) NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_case_visits_case_date (case_id, consultation_date, id),
         CONSTRAINT fk_case_visits_case FOREIGN KEY (case_id) REFERENCES health_cases(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
     const [visitColumns] = await db.query('SHOW COLUMNS FROM case_visits');
+    await allowUnclassifiedVisitSeverity(db, visitColumns);
     if (!visitColumns.some(c => c.Field === 'next_followup_date')) await db.query('ALTER TABLE case_visits ADD COLUMN next_followup_date DATE NULL');
     if (!visitColumns.some(c => c.Field === 'followup_instructions')) await db.query('ALTER TABLE case_visits ADD COLUMN followup_instructions VARCHAR(2000) NULL');
 }
 
+// Existing installations can make visit severity optional without rewriting historical values.
+async function allowUnclassifiedVisitSeverity(db, columns) {
+    if (!columns) [columns] = await db.query("SHOW COLUMNS FROM case_visits LIKE 'severity'");
+    const severity = columns.find(column => column.Field === 'severity');
+    if (severity?.Null === 'NO') {
+        await db.query("ALTER TABLE case_visits MODIFY COLUMN severity ENUM('Mild','Monitored','High Risk') NULL DEFAULT NULL");
+    }
+}
+
 async function saveVisit(connection, caseId, patient, visit, systemId) {
     const [result] = await connection.execute(`INSERT INTO case_visits
-        (case_id,consultation_date,consultation_time,transaction_mode,nature_of_visit,referred_by,referral_reason,blood_pressure,temperature_c,height_cm,weight_kg,severity,remarks,encoded_by,next_followup_date,followup_instructions)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, [caseId, patient.date_recorded, visit.consultation_time, visit.transaction_mode, visit.nature_of_visit,
-        visit.referred_by || null, visit.referral_reason || null, visit.blood_pressure, visit.temperature_c, visit.height_cm, visit.weight_kg, patient.severity, patient.remarks || null, systemId, visit.next_followup_date || null, visit.followup_instructions || null]);
+        (case_id,consultation_date,consultation_time,transaction_mode,nature_of_visit,referred_by,referral_reason,blood_pressure,temperature_c,height_cm,weight_kg,remarks,encoded_by,next_followup_date,followup_instructions)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, [caseId, patient.date_recorded, visit.consultation_time, visit.transaction_mode, visit.nature_of_visit,
+        visit.referred_by || null, visit.referral_reason || null, visit.blood_pressure, visit.temperature_c, visit.height_cm, visit.weight_kg, patient.remarks || null, systemId, visit.next_followup_date || null, visit.followup_instructions || null]);
     return result.insertId;
 }
 
@@ -111,4 +124,4 @@ async function caseVisits(db, caseId, user) {
     return rows.map(require('./age-groups').visitFields);
 }
 
-module.exports = { validateVisit, migrateCaseVisits, saveVisit, saveExistingVisit, caseVisits };
+module.exports = { validateVisit, migrateCaseVisits, allowUnclassifiedVisitSeverity, saveVisit, saveExistingVisit, caseVisits };

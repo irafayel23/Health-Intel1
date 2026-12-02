@@ -12,7 +12,7 @@ function createReportData(db) {
 
         async weekly(period) {
             const [rows] = await db.execute(
-                `SELECT disease, barangay_id, status, severity, date_recorded,${ageGroupSql(caseAgeSql())} AS age_group FROM health_cases WHERE date_recorded>=? AND date_recorded<? ORDER BY date_recorded DESC`,
+                `SELECT disease, barangay_id, status, date_recorded,${ageGroupSql(caseAgeSql())} AS age_group FROM health_cases WHERE date_recorded>=? AND date_recorded<? ORDER BY date_recorded DESC`,
                 [period.start, period.end]
             );
             return rows;

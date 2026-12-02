@@ -7,19 +7,21 @@
     </script>
     <script src="assets/js/shared/theme.js"></script>
     <script src="assets/js/shared/accessible-modal.js"></script>
-    <script src="assets/js/shared/api-session.js?v=20261117-tab-accounts"></script>
-    <script src="assets/js/shared/safe-text.js"></script>
+    <link rel="stylesheet" href="assets/css/shared/report-preview.css?v=20261201-report-controls">
+    <script src="assets/js/shared/report-preview.js?v=20261201-download-only"></script>
+    <script src="assets/js/shared/api-session.js?v=20261201-local-api-port"></script>
+    <script src="assets/js/shared/safe-text.js?v=20261129-case-fields"></script>
     <script src="assets/js/shared/pagination.js?v=20261111-page-start"></script>
-    <script src="assets/js/shared/case-corrections.js?v=20261116-placeholder"></script>
+    <script src="assets/js/shared/case-corrections.js?v=20261129-case-fields"></script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="assets/img/Health-Intel-Symbol.png?v=20261003" />
     <title>HEALTH-INTEL | Admin Portal</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" href="assets/css/shared/mho.css" />
+    <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261129-case-fields" />
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261115-comparison" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261124-admin-fullscreen" />
-    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261128-monthly-review" />
+    <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-map-shades" />
+    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261130-shared-heatmap" />
     <link rel="stylesheet" href="assets/css/admin/admin-overview.css?v=1" />
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -29,12 +31,12 @@
     <link rel="stylesheet" href="assets/css/admin/admin-page.css?v=20261119-view-report" />
 
       <link rel="stylesheet" href="assets/css/shared/encoding-controls.css?v=20261101-chevron">
-    <script src="assets/js/shared/encoding-controls.js?v=20261101-select-scroll"></script>
+    <script src="assets/js/shared/encoding-controls.js?v=20261130-condition-classification"></script>
     <link rel="stylesheet" href="assets/css/shared/portal-responsive.css?v=20261120-loading">
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
       <script src="assets/js/shared/date-format.js"></script>
-    <script defer src="assets/js/shared/daily-submissions.js?v=20261127-bhw-workflow"></script>
-    <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261128-ui-polish" />
+    <script defer src="assets/js/shared/daily-submissions.js?v=20261201-report-preview"></script>
+    <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261201-read-only-actions" />
   </head>
   <body class="hi-portal hi-role-readable">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
@@ -316,21 +318,29 @@
             </section>
           </div>
 
-          <section id="view-admin-heatmap" class="view-section" aria-labelledby="admin-heatmap-title">
-            <div class="admin-list-card">
-              <header class="admin-list-header">
+          <section id="view-admin-heatmap" class="view-section" aria-labelledby="admin-heatmap-title" data-case-heatmap="admin">
+            <div class="case-heatmap-card">
+              <header class="case-heatmap-header">
                 <h1 id="admin-heatmap-title">Heatmap Cases</h1>
                 <p>Recorded case totals across the seven pilot barangays.</p>
               </header>
-              <div class="admin-list-body admin-analytics aa-map-body">
-                <div class="aa-filter">
-                  <label>Year<select id="aa-map-year"></select></label>
-                  <label>Month<select id="aa-map-month"></select></label>
-                  <label>Disease<select id="aa-map-disease"><option value="all">All study diseases</option></select></label>
-                  <label>Barangay<select id="aa-map-barangay"><option value="all">All barangays</option></select></label>
+              <div class="case-heatmap-body">
+                <div id="aa-map-filters" class="case-heatmap-filters" role="group" aria-label="Filter case map">
+                  <label>Year<select id="aa-map-year" data-map-filter="year" disabled></select></label>
+                  <label>Month<select id="aa-map-month" data-map-filter="month" disabled></select></label>
+                  <label>Disease<select id="aa-map-disease" data-map-filter="disease" disabled><option value="all">All study diseases</option></select></label>
+                  <label>Barangay<select id="aa-map-barangay" data-map-filter="barangay" disabled><option value="all">All barangays</option></select></label>
                 </div>
-                <p id="aa-map-status" class="aa-status" role="status"></p>
-                <div id="aa-map" aria-label="Map of recorded cases by barangay"></div>
+                <div class="case-map-views" role="group" aria-label="Map display">
+                  <button type="button" data-map-view="summary" aria-pressed="true" aria-controls="aa-map" disabled>Barangay Summary</button>
+                  <button type="button" data-map-view="heat" aria-pressed="false" aria-controls="aa-map" disabled>Heat View</button>
+                </div>
+                <p id="aa-map-status" class="case-heatmap-status" role="status" data-map-status>Loading recorded case counts…</p>
+                <div class="case-map-disease-legend" data-map-disease-legend hidden>
+                  <p data-map-legend-note></p>
+                  <table class="case-map-count-scale" aria-label="Case count shades by barangay"></table>
+                </div>
+                <div id="aa-map" class="case-heatmap-canvas" role="region" aria-label="Map of recorded cases by barangay" hidden></div>
               </div>
             </div>
           </section>
@@ -339,16 +349,17 @@
             <div class="admin-list-card">
               <header class="admin-list-header">
                 <h1 id="admin-analytics-title">Data &amp; Predictions</h1>
-                <p>Manage monthly datasets, train models, and review published forecasts.</p>
+                <p>Manage monthly datasets, train models, review publications, and explore predictive analytics.</p>
               </header>
               <div class="admin-list-body">
                 <div id="aa-tabs" class="sub-tabs admin-list-tabs" role="tablist" aria-label="Data and predictions">
-                  <button type="button" id="aa-tab-datasets" class="sub-tab-btn active" role="tab" aria-controls="aa-panel-datasets" aria-selected="true">Datasets</button>
+                  <button type="button" id="aa-tab-predictive" class="sub-tab-btn active" role="tab" aria-controls="aa-panel-predictive" aria-selected="true">Predictive Analytics</button>
+                  <button type="button" id="aa-tab-datasets" class="sub-tab-btn" role="tab" aria-controls="aa-panel-datasets" aria-selected="false" tabindex="-1">Datasets</button>
                   <button type="button" id="aa-tab-training" class="sub-tab-btn" role="tab" aria-controls="view-admin-training" aria-selected="false" tabindex="-1">Model Training</button>
                   <button type="button" id="aa-tab-predictions" class="sub-tab-btn" role="tab" aria-controls="aa-panel-predictions" aria-selected="false" tabindex="-1">Published Predictions</button>
                 </div>
                 <div class="admin-analytics aa-workspace">
-                  <div id="aa-panel-datasets" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-datasets" tabindex="0">
+                  <div id="aa-panel-datasets" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-datasets" tabindex="0" hidden>
                     <div class="aa-columns">
                       <section class="aa-panel aa-dataset-card" aria-labelledby="aa-dataset-title">
                         <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="database"></i></span><div><h3 id="aa-dataset-title">Historical dataset</h3><p>Monthly case counts by barangay and disease. The bundled history includes synthetic counts.</p></div></header>
@@ -375,24 +386,31 @@
                       <p id="aa-versions-status" class="aa-status aa-empty" role="status">Loading saved uploads…</p>
                       <div id="aa-versions-table" class="aa-table" hidden><table><caption class="sr-only">Dataset versions</caption><thead><tr><th scope="col">Version</th><th scope="col">Coverage</th><th scope="col">Cases</th><th scope="col">Training</th><th scope="col">Saved</th></tr></thead><tbody id="aa-versions"></tbody></table></div>
                     </section>
+                    <section class="aa-panel aa-versions" id="forecast-population-admin">
+                      <details>
+                        <summary>Approved barangay population figures</summary>
+                        <p>Use an approved population count and cite its source. The figure applies to forecast months from the reference date onward.</p>
+                        <form class="forecast-plan-form">
+                          <label class="prediction-field"><span>Barangay</span><select name="barangay" required><option value="" disabled selected>Select barangay</option><option>Salvacion</option><option>Alegria</option><option>Blumentritt</option><option>Caliban</option><option>Cansilayan</option><option>Sta. Rosa</option><option>Minoyan</option></select></label>
+                          <label class="prediction-field"><span>Population reference date</span><input type="date" name="asOf" required></label>
+                          <label class="prediction-field"><span>Residents</span><input type="number" name="residents" required min="1" step="1"></label>
+                          <label class="prediction-field"><span>Approved source</span><input type="text" name="source" maxlength="255" required></label>
+                          <label><input type="checkbox" name="acknowledged" required> I verified the population against an approved source.</label>
+                          <button type="submit" class="prediction-action">Save approved population</button>
+                          <p role="status" class="forecast-info"></p>
+                        </form>
+                      </details>
+                    </section>
                   </div>
                   <div id="aa-panel-predictions" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-predictions" tabindex="0" hidden>
-                    <section class="forecast-board" data-forecast-board="admin" aria-label="Published and preview predictions"></section>
-                    <section class="aa-panel" aria-labelledby="aa-published-title" hidden>
-                      <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="search"></i></span><div><h3 id="aa-published-title">Prediction lookup</h3><p>Look up the one-month SARIMA estimate and any available COM-Poisson probabilities.</p></div></header>
-                      <form id="aa-published-form" class="aa-filter aa-lookup">
-                        <label>Prediction source<select id="aa-published-source"><option value="demo">SARIMA predictive preview</option><option value="published">Published operational prediction</option></select></label>
-                        <label>Disease<select id="aa-published-disease" required></select></label>
-                        <label>Barangay<select id="aa-published-barangay" required></select></label>
-                        <button type="submit" class="aa-primary" id="aa-published-view">View prediction</button>
-                      </form>
-                      <p id="aa-published-result" class="aa-status aa-feedback" role="status"></p>
-                      <section id="aa-cmp" class="aa-feedback" aria-labelledby="aa-cmp-title" hidden>
-                        <h3 id="aa-cmp-title">COM-Poisson probabilities</h3>
-                        <dl id="aa-cmp-metrics" class="aa-summary"></dl>
-                        <p id="aa-cmp-status" class="aa-status" role="status"></p>
-                      </section>
-                    </section>
+                    <section class="forecast-board" data-forecast-board="admin" aria-label="Published predictions and saved drafts"></section>
+                  </div>
+                  <div id="aa-panel-predictive" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-predictive" tabindex="0">
+                    <header>
+                      <h2 class="text-2xl font-bold tracking-tight">Predictive Analytics</h2>
+                      <p class="mt-1 text-sm text-muted-foreground">Explore estimated monthly disease cases and the history behind them.</p>
+                    </header>
+                    <section class="forecast-board" data-forecast-board="admin" data-prediction-source="demo" aria-label="Monthly disease predictions"></section>
                   </div>
                   <div id="view-admin-training" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-training" tabindex="0" hidden>
                     <section id="monthly-updates" class="admin-monthly">
@@ -598,7 +616,7 @@
           <div>
             <label for="new_disease_name" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-2">Disease Name *</label>
             <input type="text" id="new_disease_name" required maxlength="255" aria-describedby="disease-name-help disease-form-error" data-modal-initial-focus class="w-full px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 focus:outline-none focus:ring-2 focus:ring-brandBlue/50 focus:border-brandBlue transition-all text-slate-700 dark:text-slate-100 bg-white dark:bg-slate-800" placeholder="Enter an approved disease name" />
-            <p id="disease-name-help" class="mt-2 text-sm text-slate-600 dark:text-slate-300">Use a clear, consistent disease name. It will be available in BHW and MHO consultation forms. Severity is recorded separately for each case or visit.</p>
+            <p id="disease-name-help" class="mt-2 text-sm text-slate-600 dark:text-slate-300">Use a clear, consistent disease name. It will be available in MHO consultation forms.</p>
             <p id="disease-form-error" role="alert" class="mt-2 text-sm text-red-700 dark:text-red-300" hidden></p>
           </div>
           <input id="new_disease_cat" type="hidden" value="morbidity">
@@ -619,17 +637,19 @@
     <script src="assets/js/shared/role-overview.js?v=20261125-admin"></script>
     <script src="assets/js/admin/admin-shell.js?v=20261125-polish"></script>
     <script src="assets/js/admin/operational-monthly.js?v=20261128-cmp-label"></script>
-    <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
+    <script src="assets/js/shared/map-details.js?v=20261129-case-fields"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
-    <script src="assets/js/admin/admin-analytics.js?v=20261128-cmp-label"></script>
+    <script src="assets/js/shared/case-heatmap.js?v=20261202-map-shades"></script>
+    <script src="assets/js/admin/admin-analytics.js?v=20261130-shared-heatmap"></script>
     <script src="assets/js/shared/staff-access.js?v=4"></script>
-    <script src="assets/js/admin/admin-records.js?v=20261111-page-start"></script>
+    <script src="assets/js/admin/admin-records.js?v=20261129-case-fields"></script>
     <script src="assets/js/admin/admin-registry.js?v=20261107-dialog-actions"></script>
     <script src="assets/js/admin/admin-audit.js?v=20261111-page-start"></script>
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261125-details"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261128-predictive-preview"></script>
+    <script src="assets/js/shared/forecast-preparedness.js?v=20261201-population-only"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261201-read-only-actions"></script>
   </body>
 </html>
 

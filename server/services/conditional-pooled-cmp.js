@@ -21,24 +21,38 @@ function createConditionalCmp({env=process.env,directory=path.join(__dirname,'..
   ? env.ENABLE_SAVED_PREDICTION_EXTRAS==='true'
   : env.ENABLE_EXPERIMENTAL_CMP==='true');
  const unavailable=code=>({schema:1,status:'unavailable',experimental:true,policy:'conditional-pooled-CMP',reason:code});
- function augment(result){
-  if(!enabled)return result;
-  let attachment;
-  try{
-   const raw=fs.readFileSync(path.join(directory,'manifest.json'));if(hash(raw)!==EXPECTED_MANIFEST)throw Error('manifest');
-   const manifest=JSON.parse(raw),binding=manifest.binding;
-   const bytes=fs.readFileSync(path.join(directory,'results.json'));if(hash(bytes)!==manifest.results_sha256)throw Error('results');
-   const sm=JSON.parse(fs.readFileSync(path.join(sourceDirectory,'manifest.json')));
-   if(sm.dataset_sha256!==binding.dataset_sha256||sm.snapshot_sha256!==binding.snapshot_sha256||hash(fs.readFileSync(path.join(sourceDirectory,'snapshot.json')))!==binding.snapshot_sha256||hash(fs.readFileSync(path.join(sourceDirectory,'SYNTHETIC_monthly.csv')))!==binding.dataset_sha256||hash(fs.readFileSync(policyPath))!==binding.sarima_policy_sha256)throw Error('source');
-   const {context:c,view:v,provenance:p}=result,forecast=v?.production?.['1'];
-   if(p?.mode!==binding.mode||p.version!==binding.sarima_version||p.dataset_sha256!==binding.dataset_sha256||c?.source_sha256!==binding.dataset_sha256||c.cutoff!==binding.cutoff||forecast?.cutoff!==binding.cutoff||forecast.target!==binding.target||forecast.horizon!==1||forecast.actual_model!=='SARIMA'||!finite(forecast.prediction)||forecast.prediction<0)throw Error('binding');
-   const all=JSON.parse(bytes);if(all.schema!==1||all.policy!==binding.cmp_policy||all.rows.length!==70||new Set(all.rows.map(r=>r.disease+'\0'+r.barangay)).size!==70)throw Error('scope');
-   const row=validateRow(all.rows.find(r=>r.disease===v.disease&&r.barangay===v.barangay));
-   if(Math.abs(row.mean-forecast.prediction)>1e-10||row.count!==Math.floor(forecast.prediction+.5))throw Error('mean');
-   attachment={schema:1,status:'available',experimental:true,policy:binding.cmp_policy,binding:{...binding,manifest_sha256:EXPECTED_MANIFEST,results_sha256:manifest.results_sha256},...row};
-  }catch{attachment=unavailable('PROBABILITY_EVIDENCE_UNAVAILABLE_OR_MISMATCHED');}
-  return {...result,experimental_probability:attachment};
+ function loadEvidence(){
+  const raw=fs.readFileSync(path.join(directory,'manifest.json'));
+  if(hash(raw)!==EXPECTED_MANIFEST)throw Error('manifest');
+  const manifest=JSON.parse(raw),binding=manifest.binding;
+  const bytes=fs.readFileSync(path.join(directory,'results.json'));
+  if(hash(bytes)!==manifest.results_sha256)throw Error('results');
+  const sm=JSON.parse(fs.readFileSync(path.join(sourceDirectory,'manifest.json')));
+  if(sm.dataset_sha256!==binding.dataset_sha256||sm.snapshot_sha256!==binding.snapshot_sha256||hash(fs.readFileSync(path.join(sourceDirectory,'snapshot.json')))!==binding.snapshot_sha256||hash(fs.readFileSync(path.join(sourceDirectory,'SYNTHETIC_monthly.csv')))!==binding.dataset_sha256||hash(fs.readFileSync(policyPath))!==binding.sarima_policy_sha256)throw Error('source');
+  const all=JSON.parse(bytes);
+  if(all.schema!==1||all.policy!==binding.cmp_policy||all.rows.length!==70)throw Error('scope');
+  const rows=new Map(all.rows.map(row=>[row.disease+'\0'+row.barangay,row]));
+  if(rows.size!==70)throw Error('scope');
+  return {binding, rows, resultsHash:manifest.results_sha256};
  }
- return {enabled,augment};
+ function augmentMany(results){
+  if(!enabled||!results.length)return results;
+  const unavailableAttachment=result=>({...result,experimental_probability:unavailable('PROBABILITY_EVIDENCE_UNAVAILABLE_OR_MISMATCHED')});
+  let evidence;
+  try { evidence=loadEvidence(); }
+  catch { return results.map(unavailableAttachment); }
+  const {binding,rows,resultsHash}=evidence;
+  return results.map(result=>{
+   try {
+    const {context:c,view:v,provenance:p}=result,forecast=v?.production?.['1'];
+    if(p?.mode!==binding.mode||p.version!==binding.sarima_version||p.dataset_sha256!==binding.dataset_sha256||c?.source_sha256!==binding.dataset_sha256||c.cutoff!==binding.cutoff||forecast?.cutoff!==binding.cutoff||forecast.target!==binding.target||forecast.horizon!==1||forecast.actual_model!=='SARIMA'||!finite(forecast.prediction)||forecast.prediction<0)throw Error('binding');
+    const row=validateRow(rows.get(v.disease+'\0'+v.barangay));
+    if(Math.abs(row.mean-forecast.prediction)>1e-10||row.count!==Math.floor(forecast.prediction+.5))throw Error('mean');
+    return {...result,experimental_probability:{schema:1,status:'available',experimental:true,policy:binding.cmp_policy,binding:{...binding,manifest_sha256:EXPECTED_MANIFEST,results_sha256:resultsHash},...row}};
+   }catch{return unavailableAttachment(result);}
+  });
+ }
+ function augment(result){return augmentMany([result])[0];}
+ return {enabled,augment,augmentMany};
 }
 module.exports={createConditionalCmp,validateRow,EXPECTED_MANIFEST};

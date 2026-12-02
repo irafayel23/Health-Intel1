@@ -41,7 +41,21 @@ function createMhoPatients(db) {
                     DATE_FORMAT(MAX(CASE WHEN v.consultation_date IS NULL THEN h.date_recorded WHEN h.date_recorded IS NULL THEN v.consultation_date ELSE GREATEST(v.consultation_date,h.date_recorded) END),'%Y-%m-%d') AS last_consultation
                     FROM health_cases h LEFT JOIN case_visits v ON v.case_id=h.id WHERE h.${key} IN (${selected.map(()=>'?').join(',')}) GROUP BY h.${key}`,selected.map(row=>row.id));
                 const byId=new Map(stats.map(row=>[row.lookup_id,row]));
-                for(const row of selected)Object.assign(row,{case_count:0,active_count:0,archived_count:0,last_consultation:null},byId.get(row.id)||{});
+                const [latestVisits] = await db.execute(
+                    `SELECT lookup_id, assessment_date, nature_of_visit FROM (
+                        SELECT h.${key} AS lookup_id, DATE_FORMAT(v.consultation_date,'%Y-%m-%d') AS assessment_date,
+                            v.nature_of_visit, ROW_NUMBER() OVER (
+                                PARTITION BY h.${key} ORDER BY v.consultation_date DESC, v.consultation_time DESC, v.id DESC
+                            ) AS visit_rank
+                        FROM health_cases h JOIN case_visits v ON v.case_id=h.id
+                        WHERE h.${key} IN (${selected.map(()=>'?').join(',')})
+                    ) ranked WHERE visit_rank=1`, selected.map(row=>row.id));
+                const visitsById = new Map(latestVisits.map(visit => [visit.lookup_id, visit]));
+                for (const row of selected) {
+                    Object.assign(row, {case_count:0,active_count:0,archived_count:0,last_consultation:null}, byId.get(row.id));
+                    const visit = visitsById.get(row.id);
+                    row.last_visit_type = visit?.assessment_date === row.last_consultation ? visit.nature_of_visit : null;
+                }
             }
             return {data:rows,total:Number(count.total),page:current,page_count:pages,page_size:size};
         },

@@ -39,9 +39,6 @@ function createCaseMapData(db, now=()=>new Date()) {
             const query = `
                         SELECT b.id as barangay_id, b.name as barangay_name, b.latitude, b.longitude,
                             COUNT(h.id) as cases,
-                            SUM(CASE WHEN h.severity = 'Mild' THEN 1 ELSE 0 END) as mild,
-                            SUM(CASE WHEN h.severity = 'Monitored' THEN 1 ELSE 0 END) as monitored,
-                            SUM(CASE WHEN h.severity = 'High Risk' THEN 1 ELSE 0 END) as high_risk,
                             SUM(CASE WHEN h.disease_review_status IN ('Pending','Clarification') THEN 1 ELSE 0 END) as pending_classification
                         FROM barangays b
                         LEFT JOIN health_cases h ON h.barangay_id = b.id AND h.status = 'Active' AND h.is_archived = FALSE AND (? = '' OR h.disease = ?)
@@ -51,16 +48,15 @@ function createCaseMapData(db, now=()=>new Date()) {
             const [rows] = await db.execute(query, params);
             const [diseaseRows] = await db.execute(
                 `
-                        SELECT h.barangay_id, h.severity,
+                        SELECT h.barangay_id,
                             COALESCE(NULLIF(TRIM(h.disease), ''), 'Not recorded') AS disease,
                             COUNT(*) AS cases
                         FROM health_cases h
                         WHERE h.status = 'Active' AND h.is_archived = FALSE
-                            AND h.severity IN ('Mild', 'Monitored', 'High Risk')
                             AND (? = '' OR h.disease = ?)
                             ${scoped ? 'AND h.barangay_id = ?' : ''}
-                        GROUP BY h.barangay_id, h.severity, COALESCE(NULLIF(TRIM(h.disease), ''), 'Not recorded')
-                        ORDER BY h.barangay_id, h.severity, cases DESC, disease ASC
+                        GROUP BY h.barangay_id, COALESCE(NULLIF(TRIM(h.disease), ''), 'Not recorded')
+                        ORDER BY h.barangay_id, cases DESC, disease ASC
                     `,
                 params
             );
@@ -75,29 +71,15 @@ function createCaseMapData(db, now=()=>new Date()) {
                 scoped ? [window.start,window.end,barangayId] : [window.start,window.end]
             );
             const diseasesByBarangay = new Map();
-            const severityKeys = { Mild: 'mild', Monitored: 'monitored', 'High Risk': 'high_risk' };
             for (const row of diseaseRows) {
                 const key = String(row.barangay_id);
-                if (!diseasesByBarangay.has(key))
-                    diseasesByBarangay.set(key, { mild: [], monitored: [], high_risk: [] });
-                diseasesByBarangay
-                    .get(key)
-                    [severityKeys[row.severity]].push({ disease: row.disease, cases: Number(row.cases) });
+                if (!diseasesByBarangay.has(key)) diseasesByBarangay.set(key, []);
+                diseasesByBarangay.get(key).push({ disease: row.disease, cases: Number(row.cases) });
             }
             const data = rows.map((r) => {
                 const cases = Number(r.cases);
-                const severityCounts = {
-                    mild: Number(r.mild),
-                    monitored: Number(r.monitored),
-                    high_risk: Number(r.high_risk)
-                };
-                severityCounts.unknown = Math.max(
-                    0,
-                    cases - severityCounts.mild - severityCounts.monitored - severityCounts.high_risk
-                );
-
                 const activity=assess(activityRows,r.barangay_id,disease,activityNow);
-                const color={mild:'#16a34a',monitored:'#d97706',high_risk:'#dc2626',none:'#64748b'}[activity.tone];
+                const color={low:'#16a34a',medium:'#d97706',high:'#dc2626',none:'#64748b'}[activity.tone];
 
                 return {
                     id: r.barangay_id,
@@ -106,13 +88,7 @@ function createCaseMapData(db, now=()=>new Date()) {
                     lng: parseFloat(r.longitude),
                     cases,
                     pending_classification: Number(r.pending_classification),
-                    severity_counts: severityCounts,
-                    diseases_by_severity: diseasesByBarangay.get(String(r.barangay_id)) || {
-                        mild: [],
-                        monitored: [],
-                        high_risk: []
-                    },
-                    high_risk_diseases: diseasesByBarangay.get(String(r.barangay_id))?.high_risk || [],
+                    diseases: diseasesByBarangay.get(String(r.barangay_id)) || [],
                     activity,
                     risk: activity.label,
                     color: color,

@@ -140,7 +140,7 @@ test('automatic viewer selection replays the demo only with an opt-in and no pub
     try {
         process.env.NODE_ENV = 'production';
         process.env.ENABLE_SARIMA_DEMO = 'true';
-        registerMonthlyPredictionRoutes(app, db, service);
+        registerMonthlyPredictionRoutes(app, db, service, { now: () => new Date('2026-11-30T12:00:00+08:00') });
         assert.equal((await load('mho')).data.status, 'demonstration');
         const bhw = (await load('bhw')).data;
         assert.equal(bhw.status, 'demonstration');
@@ -159,7 +159,7 @@ test('automatic viewer selection replays the demo only with an opt-in and no pub
         process.env.HOST = '127.0.0.1';
         process.env.ENABLE_LOCAL_FORECAST_REPLAY = 'true';
         const original = await load('mho');
-        assert.deepEqual(original.data.targets.map(row => row.target), ['2026-10','2026-11','2026-12']);
+        assert.deepEqual(original.data.targets.map(row => row.target), ['2026-12','2027-01','2027-02']);
 
         result = published;
         for (const role of ['mho','bhw']) {

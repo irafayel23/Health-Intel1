@@ -133,7 +133,7 @@ function goToAdminCasePage(list, page) {
                   ['Patient',record.patient_name || `${record.first_name || ''} ${record.last_name || ''}`],
                   ['Barangay',record.barangay_name || 'Not recorded'],['Purok / Zone',record.purok || 'Not recorded'],
                   ['Case date',record.date_recorded || 'Not recorded'],['Disease / Case',HealthIntelEncoding.conditionLabel(record)],['Classification review',record.disease_review_status || 'Recorded'],['Reported condition',record.disease_reported || 'Not applicable'],['Condition source',record.condition_source || 'Not recorded'],['Review note',record.disease_review_note || 'None'],
-                  ['Recorded severity',record.severity || 'Not recorded'],['Case status',record.status || 'Not recorded'],
+                  ['Case status',record.status || 'Not recorded'],
                   ['Record location',archived ? 'Archived records' : 'Current records'],
                   ['Encoded by',record.encoded_by || 'Not recorded'],['Resident ID',record.resident_id ? `RES-${record.resident_id}` : 'This case is not linked to a resident profile.'],
                   ['Remarks / Follow-up',record.remarks || 'None recorded']

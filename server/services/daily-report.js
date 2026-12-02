@@ -16,9 +16,9 @@ async function dailyReportData(db, user, period) {
         THEN CONCAT(COALESCE(NULLIF(h.disease_reported,''),'Unlisted condition'),' (',h.disease_review_status,')')
         ELSE COALESCE(h.disease,'Not recorded') END`;
     const [cases] = await db.execute(`SELECT b.name AS barangay, ${condition} AS condition_label,
-        h.status, h.severity, ${ageGroupSql(caseAgeSql('h'))} AS age_group, COUNT(*) AS count FROM health_cases h JOIN barangays b ON b.id=h.barangay_id
+        h.status, ${ageGroupSql(caseAgeSql('h'))} AS age_group, COUNT(*) AS count FROM health_cases h JOIN barangays b ON b.id=h.barangay_id
         WHERE h.date_recorded>=? AND h.date_recorded<?${scope}
-        GROUP BY b.id,b.name,condition_label,h.status,h.severity,age_group ORDER BY b.name,condition_label,h.status,h.severity,age_group`, params);
+        GROUP BY b.id,b.name,condition_label,h.status,age_group ORDER BY b.name,condition_label,h.status,age_group`, params);
     const [visits] = await db.execute(`SELECT b.name AS barangay, ${condition} AS condition_label,
         v.nature_of_visit, v.transaction_mode, ${ageGroupSql(visitAgeSql())} AS age_group, COUNT(*) AS count
         FROM case_visits v JOIN health_cases h ON h.id=v.case_id JOIN barangays b ON b.id=h.barangay_id
@@ -57,6 +57,17 @@ function renderReportHeading(doc, title, subtitle) {
         .text('ACADEMIC SAMPLE - NOT FOR OFFICIAL SUBMISSION',left,114,{width});
     doc.moveTo(left,131).lineTo(left+width,131).lineWidth(1).strokeColor('#cadbd9').stroke();
     doc.y=140;
+}
+
+// Submitted snapshots may contain multiple rows for the same displayed case group.
+function displayedCaseGroups(rows) {
+    const groups = new Map();
+    for (const {barangay, condition_label, status, age_group, count} of rows) {
+        const key = JSON.stringify([barangay, condition_label, status, age_group]);
+        if (!groups.has(key)) groups.set(key, {barangay, condition_label, status, age_group, count:0});
+        groups.get(key).count += Number(count);
+    }
+    return [...groups.values()];
 }
 
 function renderDailyReport(doc, data, period, role, options={}) {
@@ -106,8 +117,8 @@ function renderDailyReport(doc, data, period, role, options={}) {
     }
     table(`1. Disease cases dated ${day}`,[
         {label:'Barangay',key:'barangay',width:85},{label:'Recorded condition',key:'condition_label',width:145},
-        {label:'Case status',key:'status',width:70},{label:'Severity',key:'severity',width:70},{label:'Age group',key:'age_group',width:85},{label:'Cases',key:'count',width:56}
-    ],data.cases,`No disease cases are dated ${day} in this scope.`);
+        {label:'Case status',key:'status',width:70},{label:'Age group',key:'age_group',width:155},{label:'Cases',key:'count',width:56}
+    ],displayedCaseGroups(data.cases),`No disease cases are dated ${day} in this scope.`);
     table(`2. Consultations dated ${day}`,[
         {label:'Barangay',key:'barangay',width:80},{label:'Recorded condition',key:'condition_label',width:125},
         {label:'Nature of visit',key:'nature_of_visit',width:95},{label:'Transaction',key:'transaction_mode',width:75},{label:'Age group',key:'age_group',width:80},{label:'Visits',key:'count',width:56}

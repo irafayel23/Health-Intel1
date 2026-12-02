@@ -17,6 +17,8 @@ The Markdown owner record is an agreement, not an atomic filesystem lock or auto
 
 ## Preserve implementation and evidence
 
+- Tell the owner before adding a user-facing control, action, or behavior they did not request. Get approval before expanding the agreed scope. Summarize all additions and any assumptions in the final handoff.
+
 - Keep the existing vanilla HTML/JavaScript frontend and focused Express services. No unnecessary framework, package, cloud service or database additions.
 - Preserve existing HTML IDs and onclick hooks unless a user-authorized change explicitly requires coordinating all consumers. Use existing Tailwind tooling and styles; do not introduce inline style blocks as a shortcut.
 - Keep code and research separate. The current MHO SARIMA demonstration serves saved synthetic evidence; it does not fit a model or read operational cases when Run Forecast is clicked. The owner authorized retirement of the older AR(1) path on 1 November 2026: `/api/predict` returns 410 and the Python worker is removed. Preserve the current `/api/mho/sarima-demo` SARIMA path; do not restore AR(1) without authorization.

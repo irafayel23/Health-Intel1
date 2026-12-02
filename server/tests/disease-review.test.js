@@ -32,14 +32,12 @@ test('unlisted encoding requires a source, saves a stable ID/resident/audit, and
     for(const change of [{condition_source:''},{reported_condition:''},{reported_condition:'<script>'}])assert.equal((await request('/patients','bhw',{...patient(),...change},'POST')).status,400);
     const id=await save();const [[row]]=await db.query('SELECT * FROM health_cases WHERE id=?',[id]);assert.equal(row.disease,PENDING_DISEASE);assert.equal(row.disease_review_status,'Pending');assert.ok(row.resident_id);assert.equal(row.disease_id,null);
     assert.equal((await request('/patients','bhw')).result.data[0].id,id);
-    const map=(await request('/heatmap-data','bhw')).result.data.find(b=>b.id===own);assert.equal(map.cases,1);assert.equal(map.pending_classification,1);assert.deepEqual(map.diseases_by_severity.mild,[{disease:PENDING_DISEASE,cases:1}]);
+    const map=(await request('/heatmap-data','bhw')).result.data.find(b=>b.id===own);assert.equal(map.cases,1);assert.equal(map.pending_classification,1);assert.deepEqual(map.diseases,[{disease:PENDING_DISEASE,cases:1}]);
     assert.equal((await request('/patients','bhw',patient(),'POST')).status,409);
     await save({...patient(),reported_condition:'Different unlisted condition'});
     assert.equal((await request('/predict?disease=Pending%20classification&barangay=Review%20Fixture%20A')).status,410);
     const walkin=await save(patient('Unlisted Walkin'),'mho');assert.equal((await queue(walkin)).disease_review_status,'Pending');
-    const edit=(await request('/patients/'+id+'/correction','bhw')).result.data;
-    assert.equal((await request('/patients/'+id+'/correction','bhw',{version:edit.version,date_recorded:edit.date_recorded,disease:PENDING_DISEASE,severity:'Monitored',reason:'Synthetic severity source checked'})).status,200);
-    const [[corrected]]=await db.query('SELECT severity,disease_review_status FROM health_cases WHERE id=?',[id]);assert.equal(corrected.severity,'Monitored');assert.equal(corrected.disease_review_status,'Pending');
+    assert.equal((await queue(id)).disease_review_status,'Pending');
 });
 test('approved selection uses a stable registry ID; historical-only or archived choices cannot seed new cases',async()=>{
     const id=await save({...patient('Known'),condition_not_listed:false,disease:'Review Known Disease'});const [[row]]=await db.query('SELECT disease_id,disease_review_status FROM health_cases WHERE id=?',[id]);assert.equal(row.disease_id,diseaseId);assert.equal(row.disease_review_status,'Recorded');
@@ -108,7 +106,7 @@ test('name-only catalog entries reach both consultation forms; archive retains c
     assert.equal((await request('/diseases/'+entry.id+'/archive','admin',{},'PUT')).status,200);
     for(const list of await choices())assert.ok(!list.some(row=>row.name===name));
     const [[retained]]=await db.query('SELECT disease,severity,is_archived FROM health_cases WHERE id=?',[id]);
-    assert.equal(retained.disease,name);assert.equal(retained.severity,'Mild');assert.equal(Number(retained.is_archived),0);
+    assert.equal(retained.disease,name);assert.equal(retained.severity,null);assert.equal(Number(retained.is_archived),0);
     assert.equal((await request('/diseases','admin',{name},'POST')).status,409);
     assert.equal((await request('/diseases/'+entry.id+'/restore','admin',{},'PUT')).status,200);
     for(const list of await choices())assert.ok(list.some(row=>row.name===name));

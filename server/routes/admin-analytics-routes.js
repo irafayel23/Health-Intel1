@@ -8,9 +8,9 @@ function registerAdminAnalyticsRoutes(app, db, operational, probability = create
     const base = '/api/admin/analytics';
     const data = createAdminAnalytics(db, operational);
     const demo = createLowCountSarimaDemo();
-    const handle = action => async (req, res) => {
+    const handle = (action, role = 'admin') => async (req, res) => {
         res.set('Cache-Control', 'no-store');
-        if (req.user?.role !== 'admin') return res.status(403).json({ success: false, error: 'Admin access is required.' });
+        if (req.user?.role !== role) return res.status(403).json({ success: false, error: role === 'admin' ? 'Admin access is required.' : 'MHO access is required.' });
         try {
             const value = await action(req, res);
             if (!res.headersSent) res.json({ success: true, data: value });
@@ -26,7 +26,11 @@ function registerAdminAnalyticsRoutes(app, db, operational, probability = create
     });
 
     app.get(base + '/datasets', handle(() => data.datasets()));
-    app.get(base + '/heatmap', handle(req => data.map(req.query)));
+    for (const role of ['admin', 'mho']) {
+        const heatmap = '/api/' + role + '/analytics/heatmap';
+        app.get(heatmap, handle(req => data.map(req.query), role));
+        app.get(heatmap + '/options', handle(() => data.mapOptions(), role));
+    }
     app.get(base + '/historical.csv', download('health-intel-historical-cases.csv', data.exportCsv));
     app.get(base + '/template.csv', download('health-intel-dataset-template.csv', data.template));
     const csvBody = text({ type: 'text/csv', limit: '250kb' });

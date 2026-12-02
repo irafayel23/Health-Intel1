@@ -11,7 +11,7 @@ function sampleAnalytics(endpoint,query,places,now=new Date()){
         const month=n%(year===currentYear?Number(through.slice(5,7)):12)+1;
         const date=`${year}-${String(month).padStart(2,'0')}-${year===currentYear&&month===Number(through.slice(5,7))&&Number(through.slice(8))<3?'01':'03'}`;
         records.push({date,year,month,disease:diseases[d],barangay:barangays[(n+d)%barangays.length],age:group([3,9,15,32,48,67,null][(n*3+d)%7]),
-            status:d<5&&n<d+2?'Deceased':year===currentYear&&n%5===0?'Active':'Cleared',severity:n%11===0?'High Risk':n%4===0?'Monitored':'Mild'});
+            status:d<5&&n<d+2?'Deceased':year===currentYear&&n%5===0?'Active':'Cleared'});
     }
     const scoped=records.filter(row=>(filters.barangay==='all'||row.barangay===filters.barangay)&&(filters.age==='all'||row.age===filters.age));
     const inYear=scoped.filter(row=>filters.year==='all'||row.year===Number(filters.year));
@@ -19,7 +19,7 @@ function sampleAnalytics(endpoint,query,places,now=new Date()){
     function count(rows,key){const counts=new Map();for(const row of rows){const name=key(row);counts.set(name,(counts.get(name)||0)+1);}return [...counts].map(([label,cases])=>({label,cases})).sort((a,b)=>b.cases-a.cases||String(a.label).localeCompare(String(b.label)));}
     const metadata={success:true,sample:true,filters,current_year:currentYear};
     if(endpoint==='analytics-options')return {...metadata,years:[...years].reverse(),barangays,diseases};
-    if(endpoint==='kpi')return {...metadata,total:inYear.length,active:inYear.filter(row=>row.status==='Active').length,recovered:inYear.filter(row=>row.status==='Cleared').length,highRisk:inYear.filter(row=>row.status==='Active'&&row.severity==='High Risk').length};
+    if(endpoint==='kpi')return {...metadata,total:inYear.length,active:inYear.filter(row=>row.status==='Active').length,recovered:inYear.filter(row=>row.status==='Cleared').length};
     if(endpoint==='stats'){
         const rows=count(selected,row=>row.disease).map(({label,cases})=>({disease:label,cases})),dates=selected.map(row=>row.date).sort();
         return {...metadata,data:rows.slice(0,10),summary:{total_cases:selected.length,unknown_age_cases:selected.filter(row=>row.age==='Not recorded').length,leading_categories:rows.filter(row=>row.cases===rows[0]?.cases).length,first_recorded:dates[0]||null,last_recorded:dates.at(-1)||null}};

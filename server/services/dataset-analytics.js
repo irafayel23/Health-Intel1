@@ -9,20 +9,54 @@ const SOURCE_HASH = '49b4ca92eff35bc574b61f46cde982a35b4d843b84d71228158e1941829
 const FIRST_LIVE_CASE_DATE = '2026-10-01';
 const DATASET = path.join(__dirname, '../data/seasonal-sarima-6200/SYNTHETIC_monthly.csv');
 
-function loadDataset(file = DATASET) {
+const DESCRIPTIVE_DATASET = path.join(__dirname, '../../datasets/combined_historical_cases.csv');
+const DESCRIPTIVE_HASH = '2848814806ffac51b2365b9b90697df3a4b5b399776ed9351bf3f68f034077d7';
+const EXTENSION_MONTHS = ['2026-10', '2026-11'];
+const STUDY_LAST_MONTH = EXTENSION_MONTHS.at(-1);
+const STUDY_MONTH_COUNT = 47;
+
+function readDataset(file, {hash, lastMonth, monthCount, caseTotal}) {
     const bytes = fs.readFileSync(file);
-    if (crypto.createHash('sha256').update(bytes).digest('hex') !== SOURCE_HASH) throw new Error('Historical dataset hash mismatch.');
+    if (crypto.createHash('sha256').update(bytes).digest('hex') !== hash) throw new Error('Historical dataset hash mismatch.');
     const rows = parse(bytes, { columns: true, skip_empty_lines: true, bom: true });
     const keys = new Set();
     for (const row of rows) {
         const key = [row.Date, row.Barangay, row.Disease].join('|');
-        if (!/^202[3-6]-(0[1-9]|1[0-2])$/.test(row.Date) || row.Date >= FIRST_LIVE_CASE_DATE.slice(0,7) || !BARANGAYS.includes(row.Barangay) ||
+        if (!/^202[3-6]-(0[1-9]|1[0-2])$/.test(row.Date) || row.Date > lastMonth || !BARANGAYS.includes(row.Barangay) ||
             !DISEASES.includes(row.Disease) || !/^\d+$/.test(row.Cases) || !Number.isSafeInteger(Number(row.Cases)) || keys.has(key)) throw new Error('Invalid historical dataset.');
         keys.add(key);
         row.Cases = Number(row.Cases);
     }
-    if (rows.length !== 3150 || rows.reduce((sum, row) => sum + row.Cases, 0) !== 6200) throw new Error('Historical dataset totals mismatch.');
+    if (rows.length !== monthCount * BARANGAYS.length * DISEASES.length ||
+        rows.reduce((sum, row) => sum + row.Cases, 0) !== caseTotal) throw new Error('Historical dataset totals mismatch.');
     return rows;
+}
+
+function loadDataset(file = DATASET) {
+    return readDataset(file, {hash: SOURCE_HASH, lastMonth: '2026-09', monthCount: 45, caseTotal: 6200});
+}
+
+function loadStudyDataset() {
+    return readDataset(DESCRIPTIVE_DATASET, {
+        hash: DESCRIPTIVE_HASH, lastMonth: STUDY_LAST_MONTH, monthCount: STUDY_MONTH_COUNT, caseTotal: 6450
+    });
+}
+
+function descriptiveDataset() {
+    const combined = loadStudyDataset();
+    const months = [...new Set(combined.map(row => row.Date))].sort();
+    const groups = new Map();
+    for (const barangay of BARANGAYS) for (const disease of DISEASES) {
+        groups.set(barangay+'|'+disease, { barangay, disease, counts: [] });
+    }
+    for (const row of combined.sort((left, right) => left.Date.localeCompare(right.Date))) {
+        const group = groups.get(row.Barangay+'|'+row.Disease);
+        group.counts.push(row.Cases);
+    }
+    if (months.length !== STUDY_MONTH_COUNT || [...groups.values()].some(group => group.counts.length !== months.length)) {
+        throw new Error('Historical coverage mismatch.');
+    }
+    return { months, barangays: BARANGAYS, diseases: DISEASES, series: [...groups.values()], synthetic_extension_months: EXTENSION_MONTHS };
 }
 
 function aggregateDataset(rows, query = {}, assignedBarangay) {
@@ -47,11 +81,21 @@ function aggregateDataset(rows, query = {}, assignedBarangay) {
         barangays: grouped(places, 'Barangay'), months: grouped(months, 'Date'),
         years: [...new Set(months.map(month => month.slice(0, 4)))].map(label => ({ label, cases: sum(selected.filter(row => row.Date.startsWith(label))) })),
         options: { years: ['2023', '2024', '2025', '2026'], diseases: DISEASES, barangays: places },
-        unavailable_dimensions: ['patient identity', 'age', 'severity', 'active status', 'case outcomes', 'consultations']
+        unavailable_dimensions: ['patient identity', 'age', 'active status', 'case outcomes', 'consultations']
     };
 }
 
 function registerDatasetAnalytics(app, db) {
+    let descriptive;
+    app.get('/api/mho/descriptive-analytics', (req, res) => {
+        if (req.user?.role !== 'mho') return res.status(403).json({ success: false, error: 'This analytics view is not authorized.' });
+        try {
+            descriptive ??= descriptiveDataset();
+            res.set('Cache-Control', 'no-store').json({ success: true, ...descriptive });
+        } catch {
+            res.status(503).json({ success: false, error: 'The historical study dataset is unavailable.' });
+        }
+    });
     // Read only on demand so an unavailable dataset cannot stop operational reporting.
     for (const role of ['mho', 'bhw']) app.get('/api/' + role + '/dataset-analytics', async (req, res) => {
         if (req.user?.role !== role) return res.status(403).json({ success: false, error: 'This analytics view is not authorized.' });
@@ -77,4 +121,4 @@ function registerDatasetAnalytics(app, db) {
         }
     });
 }
-module.exports = { loadDataset, aggregateDataset, registerDatasetAnalytics, LABEL, SOURCE_HASH, FIRST_LIVE_CASE_DATE };
+module.exports = { loadDataset, loadStudyDataset, STUDY_LAST_MONTH, aggregateDataset, descriptiveDataset, registerDatasetAnalytics, LABEL, SOURCE_HASH, FIRST_LIVE_CASE_DATE };

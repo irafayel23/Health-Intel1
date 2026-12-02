@@ -263,8 +263,8 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
    if(!['ready','published'].includes(row.status)||!row.output_hash)throw D.fail('This version is not ready to review.',409);
    v={...verified(row),row};
   }else v=await published();
-  const targets=H.windowFrom(v.input.cutoff,v.input.target);
   const currentMonth=D.currentMonth(now()),closedMonth=H.shift(currentMonth,-1);
+  const targets=H.upcoming(v.input.cutoff,currentMonth);
   let nextUpdate=null;
   if(!version&&closedMonth>v.input.cutoff){
    let status='pending';
@@ -288,8 +288,8 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
   }
   const views=Object.values(v.result.views).filter(view=>!barangay||view.barangay===barangay);
   return {source:v.input.mode==='operational'?'operational':v.input.uploaded_dataset_sha256?'uploaded preview':'dataset-backed preview',
-   status:v.row.status==='published'?'published':'draft',cutoff:v.input.cutoff,reference:v.input.target,targets,issued,
-   expired:targets.at(-1).target<currentMonth,next_update:nextUpdate,dataset_version:v.input.uploaded_dataset_sha256||v.row.input_hash,model_version:v.row.id,
+   status:v.row.status==='published'?'published':'draft',cutoff:v.input.cutoff,reference:currentMonth,targets,issued,
+   expired:targets.every(target=>target.horizon>4),next_update:nextUpdate,dataset_version:v.input.uploaded_dataset_sha256||v.row.input_hash,model_version:v.row.id,
    barangay:barangay??null,rows:displayRows(views,targets,(view,h)=>probabilityOf(probabilities.get(H.keyFor(view.disease,view.barangay)+'\0'+h)))};
  }
  async function publicationVersions(){

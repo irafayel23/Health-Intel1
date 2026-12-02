@@ -8,7 +8,7 @@ const { renderReportHeading } = require('./daily-report');
 const { months } = require('./report-periods');
 const { respond } = require('./service-errors');
 
-const datasetPath = path.join(__dirname, '../../datasets/combined_historical_cases.csv');
+const datasetPath = path.join(__dirname, '../../datasets/scenarios/seasonal6200-20261102/combined_monthly.csv');
 const source = 'Demonstration Dataset - Synthetic Historical Data';
 
 function reportData(bytes, query, barangay) {

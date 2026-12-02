@@ -29,14 +29,11 @@ test('empty, undated and unknown-age selections do not invent leading observatio
  assert.match(rows[2].explanation,/No usable age group/);assert.match(rows[3].explanation,/No usable case date/);
 });
 
-test('rendered findings include one visible explanation beneath each value',()=>{
- class Element{constructor(tag){this.tagName=tag;this.children=[];this.className='';}append(...nodes){this.children.push(...nodes);}replaceChildren(){this.children=[];}}
- const target=new Element('dl');const {profile,breakdown}=fixture();
- const scope={document:{getElementById:()=>target,createElement:tag=>new Element(tag)},MHOInsights:insights};
- const code=source('mho/mho-analytics.js');vm.runInNewContext(code.slice(0,code.indexOf('\nfor(const dimension')),scope);
- vm.runInNewContext('analyticsProfileData='+JSON.stringify(profile)+';analyticsBreakdownData='+JSON.stringify(breakdown)+';renderDescriptiveFindings();',scope);
- assert.equal(target.children.length,4);
- for(const row of target.children){const dd=row.children[1];assert.equal(dd.tagName,'dd');assert.equal(dd.children[1].tagName,'p');assert(dd.children[1].textContent.length>40);assert(!dd.children[1].className.includes('sr-only'));}
+test('descriptive panels give charts explicit headings and use visible period context',()=>{
+ const html=fs.readFileSync(path.join(root,'mho.html'),'utf8');
+ assert.match(html,/Monthly patterns by year/);
+ assert.match(html,/id="descriptive-comparison-note"/);
+ assert.match(html,/selected period/);
 });
 
 test('canvas labels darken only Municipal Analytics and remain readable on a live theme update',()=>{

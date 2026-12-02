@@ -1,3 +1,36 @@
+> Local forecasting shows read-only MHO surveillance recommendations with WHO source links. Authorized Admin can approve population denominators for barangay rates. The current local study preview is published.
+
+> The 47-month local Predictive preview reads the verified SARIMA and COM-Poisson artifacts. Separate study approval and publication events support scoped MHO and BHW viewing. The upcoming window begins after the reference month. Its December-defense window shows January–March 2027 at horizons 2–4.
+
+> Local MHO keeps existing-case referrals and clinical return visits in Follow-ups. Linked assessments preserve the BHW barangay and original referral reason.
+
+> MHO Descriptive Analytics is available in the local workspace. Historical charts use the verified January 2023 to September 2026 study dataset. Operational workflows remain available in their dedicated MHO views.
+
+
+> Superadmin activation reissue live on Azure (release 5d62b93) shows the verified roster match and links missing employees to roster entry before issuing a new code for the existing System ID.
+
+> Incoming Referrals live on Azure (release 5d62b93) assigns arrived referrals to one MHO staff member for assessment and outcome. The assigned MHO staff member can hand over ownership to another approved MHO account with an audit entry.
+
+2026-11-29T19:02:41.4164736+08:00 | CODEX-1 | FORECAST-PANEL-OVERVIEW | Local main d5d2a07. Updated assets/js/shared/forecast-board.js and its admin.html and mho.html references. Added the all-disease expected total, case and population interpretation, and moved the monthly SARIMA comparison first inside model results. Verified JS syntax and 28 focused tests. Saved December 2026 study preview: ten diseases, seven barangays, 137 expected episodes, Cough 31.59. Admin audit query excludes Superadmin events. No live browser check or deployment.
+
+> Locally, clinical severity is retired from case entry, patient and case views, reports and analytics. Map colors represent monthly case-volume ranges. Historical database fields are retained for compatibility.
+
+> Local MHO Municipal Analytics uses four summary cards and current MHO case views omit severity. Admin and MHO use the shared forecast board and retired forecast UI is retained only as test fixtures.
+
+> Superadmin System Health is live on localhost and Azure (GitHub main e15396d) with on-demand API, database and forecast file checks. The former backup link opens this page, with encrypted backup, audit and offline guide actions under Backup & Recovery.
+
+> Admin Data & Predictions on localhost and Azure opens on Predictive Analytics, followed by Datasets, Model Training and Published Predictions. Admin and MHO previews verify the shared frozen COM-Poisson evidence once per request with separate checks for each result. Saved forecast values are unchanged.
+
+> Admin Data & Predictions includes a dedicated Predictive Analytics tab for the historical study preview. Published Predictions contains published versions and saved drafts. Azure serves GitHub main 609d4eb for these views.
+
+> GitHub main d5d2a07 adds password visibility controls to every portal’s Profile & security dialog and removes the Predictions page from the BHW portal. The BHW dashboard and barangay reports remain available.
+
+> MHO consultation entry records the condition and clinician notes. New MHO walk-ins and linked referral assessments leave case and consultation severity unrecorded. Local and Azure visit storage accept NULL and retain past values. Azure serves GitHub main 1b641a6.
+
+> 2026-11-27T19:33:44+08:00 | CODEX-1 | BHW-WORKFLOW-CLEANUP. BHW uses Visits and Referrals for recording visits and handling assigned referral follow-ups. Resident Profiles shows visit and referral history. The retired clinical case views were removed from BHW pages and preserved in the database. Daily reports and Admin separate BHW visits, clinical consultations and disease cases. A changed aggregate report snapshot enables resubmission even when totals match. Earlier submitted reports have no saved BHW visit count until resubmitted. GitHub main b4921a6 passed preflight 45991233669. Azure serves all nine checked runtime assets and reports ready. Anonymous report request returned 401. Signed-in checks used synthetic local fixtures only.
+
+> 2026-11-27T10:48:57+08:00 | ROLLING-PREDICTIONS-LOCAL. A completed and approved operational version advances the window from the verified cutoff. The previous issue stays readable and eligible issued versions remain comparable to confirmed actuals in Admin. Local demo replay applies only while there is no published version. Data and model policy preserved.
+
 > 2026-11-16T23:50:37.783435+08:00 - CODEX-1 completed CLEAR-OLDER-CASES-20261116 local data maintenance after explicit owner clarification Mark older cases Cleared; keep staff accounts. Six non-archived Active cases recorded before 2026-11-01 changed to Cleared: Caliban 1, Cansilayan 1, Minoyan 1, Salvacion 1, Sta. Rosa 2; Alegria/Blumentritt 0. All three current-month active cases preserved (Blumentritt 2, Cansilayan 1). One transaction with per-case Status Updated audit metadata recording owner-requested cleanup rather than a clinical assessment. In-transaction fingerprints verified staff accounts, resident profiles, consultation rows, case row count and all other case fields unchanged except target status/update timestamp. Independent post-commit check confirmed zero older active cases and six corresponding audit entries. No deletions, archive changes, recurring month-end automation, source/runtime/model changes or Azure updates. External aggregate-only evidence and maintenance script in clear-older-cases-20261116. Local data operation is not part of the Azure runtime copy list.
 
 > 2026-11-16T23:41:44.453076+08:00 - CODEX-1 completed HEAT-COLORS-20261116 locally on main/e5946d4. MHO Heat View now uses the same assessed monthly activity totals/tone as Barangay Summary: 1-10 green #16a34a, 11-20 orange #d97706, 21+ red #dc2626. Replaced max-normalized active-case weights/additive Leaflet.heat interpolation with native Leaflet layerGroup/circleMarker soft fixed-category halos at supplied barangay centers; neighboring counts cannot add into a false higher band. No extra dependencies, case points or locations fabricated. Zero totals draw no halo; unavailable/invalid assessments are omitted explicitly. Legend shows fixed monthly ranges and location/risk limitations; class labels remain visible in Heat View. Existing dark basemap retained; native vectors redraw on update/resize and remove on returning to summary. BHW retains Summary-only mode. Twenty-seven focused heat/details/access/fullscreen checks passed, covering exact boundaries, relative-max independence, adjacent Mild halos, zero/missing state and switching/resize. Syntax/scoped diff checks passed; localhost served new script HTTP 200. Fresh signed-in visual QA not performed. No DB/backend/model/Azure changes or restart. Cache versions/deployment manifest updated.
@@ -39,6 +72,10 @@
 > Azure role UI update — 1 November 2026: Admin/Superadmin local Overview and light-mode contrast now deployed. Eight public frontend hashes verified; 2615 other runtime hashes unchanged; service active without restart. Earlier statements that this UI was local-only are historical. Browser visual QA remains pending.
 
 # Health-Intel project overview
+
+**Local BHW intake and MHO referral workflow (26 November 2026).** BHW writes patient intake records and can request a referral to Murcia MHO / RHU. The MHO portal handles issuance, receipt, arrival, assessment, and assigned follow-up. Intake rows link to existing resident profiles and acquire a clinical case link only through the assessment transaction. Referral status, follow-up, and the clinical case lifecycle have different meanings. The local review uses the existing MHO role for clinical assessment. Municipal routing and staff permissions require review before operational use.
+
+**Local MHO Referrals workspace (26 November 2026).** Municipal Analytics links to the Referrals page and shows requests that need issuance, acknowledgment, assessment, or an outcome. The Referrals page lists incoming and completed referrals. Its Follow-ups view has barangay referral tasks and scheduled return consultations, including walk-ins. Condition Classification handles catalog review. Historical BHW case entry activity is available under Reports.
 
 > Local navigation31October2026: allfourportals expanded220px bydefault withbrand-hover/keyboard-focus desktopcollapsecontrol,80pxiconrailwithtooltips,andindependent visiblemobilemenu/drawer. Sharedportal-navigation.js/portal-responsive.css;46tests pass;freshbrowservisualcheckpending. Azureunchanged.
 
@@ -107,7 +144,7 @@ All four roles use one login gateway; the authenticated role determines its port
 
 | Role | Implemented responsibilities | Boundaries |
 |---|---|---|
-| BHW | Assigned-barangay dashboard, new disease cases, linked consultation visits, resident histories, status/corrections/archive/restore, advised follow-up tracking, unlisted-condition reporting/clarification, resident death reports, maps and barangay reports. | Server enforces assignment, encoder identity and ownership of cases/residents; no MHO/SARIMA/Admin routes. |
+| BHW | Assigned-barangay dashboard, patient visits and referral requests, assigned referral follow-up outcomes, resident profiles, saved predictions and barangay reports. | Server scopes visit work and reports to the assigned barangay. MHO records clinical assessments and manages clinical return plans. |
 | MHO | Municipal operational analytics, walk-in disease cases and visits, directory/history/follow-ups, disease review, resident death-status review/correction, heatmap, sample reports, local saved SARIMA Predictions. | SARIMA saved API is MHO-only; cannot manage Admin access or perform Superadmin backup. |
 | Admin | Manage BHW/MHO account access; inspect/correct/archive/restore case records; add/archive/restore disease catalog entries; operational audit view. | Not routine consultation entry, MHO forecasting, or Admin approval. Some shared identity routes also admit Superadmin with target-role restrictions. |
 | Superadmin | Admin-access management/history, technical health/record totals, master activity ledger and encrypted database backup. | Current portal is not a routine patient-entry interface; no restore/factory-reset endpoint. Not automatically granted MHO forecast access. |
@@ -524,3 +561,125 @@ Municipal Analytics also opens filtered, paginated case lists for the Active cas
 2026-11-19T15:39:02+08:00 | CODEX-2 | DAILY-REPORT-SUBMISSIONS | Complete on localhost. Added BHW daily report preview and submission, Admin Report Management and its date/barangay filters, role-scoped APIs, and an additive submission snapshot table created on first use. Five daily report regressions and scoped fixture passed. Local /readyz, Admin and BHW HTML 200, anonymous APIs 401. Authenticated UI still requires user's local account. Azure untouched. Writer released.
 
 2026-11-19T15:48:57+08:00 | CODEX-2 | ADMIN-VIEW-DAILY-REPORT | Completed locally. Admin report rows open date/status/totals details and accessible PDF download where the submitted snapshot exists. Existing submissions with totals only remain viewable. New BHW submissions store aggregate snapshots. Additive schema supported. Five daily regressions and fictional PDF fixture passed. Local process 19240 ready 200 and anonymous PDF 401. Signed-in browser review pending. Azure untouched. Writer released.
+
+> 2026-11-23T14:17:20+08:00 | CODEX-1 | MHO-HISTORICAL-MAP | Completed on main/c65063c. MHO map defaults to live and offers Historical cases with dataset-backed year/month selectors. Barangay details show disease totals for the chosen month. MHO uses count-based halos and no draft activity bands; live details retain recorded patient severity. Map height adapts to the viewport. Changed MHO HTML/CSS, shared map CSS and scripts, mho-map-history.js and two map tests. Forty-one tests passed. Actual Leaflet browser fixture passed desktop/mobile layout and April 2024 coverage (seven barangays, 139 cases). Azure served the updated page and assets. Signed-in Azure interaction was not retested.
+
+2026-11-24T09:16:18.8731931+08:00 | Staff onboarding | Superadmin issues accounts from verified HRIS roster entries. Admin access requires independent review with a one-time logged SUPER-001 exception for the first Admin. Admin codes are handed over in person. HRIS staff password reset and BHW barangay transfers revoke active sessions and record the change. Public sign-up and Admin invitations are retired in the local implementation. Azure serves this workflow from GitHub main at 91f208a.
+
+## Admin analytics workspace
+
+Admin has Heatmap Cases and Data & Predictions. The heatmap uses month, year, disease and barangay filters. The historical export labels the bundled January 2023 to September 2026 demonstration counts and includes eligible MHO-confirmed counts for later closed months. Coverage reports identify missing and incomplete months.
+
+Admin can preview and save versioned aggregate CSVs. This workspace uses the existing one-month SARIMA model and its training inputs. Saved uploads are available for later work. MHO confirms reports and controls publication. Changes are verified locally with fixtures and await signed-in visual and database-backed verification.
+
+2026-11-24T20:36:24+08:00 | CODEX-3 | ADMIN-ANALYTICS-20261124 | Azure timer applied 61f3c58 after a one-file GitHub main fix moved the Admin analytics markup away from live Report Management differences. Tested a three-way merge against the actual public HTML and the portal asset-link check passed. Updater reported preserving live Admin HTML, shell and access middleware changes. Confirmed both new views over HTTPS, exact asset contents, readiness and HTTP 401 for anonymous dataset access. No signed-in workflow or training run. No manual Azure file edits.
+
+The local Admin sidebar now has a separate Model Training view for SARIMA configuration, worker status and run history. Data & Predictions contains the historical download, upload and version list, and the existing one-month prediction lookup.
+
+2026-11-24T20:53:42+08:00 | CODEX-3 | ADMIN-ANALYTICS-UI | Released the redesigned Data & Predictions and separate Model Training view on Azure via GitHub main 0544c97. Six focused tests, a three-way merge simulation against the live files and GitHub preflight passed. Azure served the new sidebar and training section, both v2 assets matched the release, and readiness returned ready. No live training or upload was exercised. Only the three frontend files were pushed.
+
+The local Admin Data & Predictions workspace contains Datasets, Predictions and Model Training tabs. Heatmap Cases and Data & Predictions share the Patient Records header design. The Admin audit page is labeled Activity Log.
+
+2026-11-24T21:05:11+08:00 | CODEX-3 | ADMIN-ANALYTICS-TABS | Pushed 56389b9 to GitHub main. Six focused tests and GitHub preflight passed. The automatic rollout served the three tabs and Activity Log on Azure. Both v3 assets matched the release and readiness returned ready. No live training or upload was exercised.
+
+2026-11-24T21:41:35+08:00 | CODEX-3 | ADMIN-PREDICTION-WORKFLOW | Consolidated the monthly workflow in Admin > Data & Predictions > Model Training. Admin confirms reports, trains SARIMA, prepares eligible COM-Poisson probabilities, reviews, publishes and assesses outcomes. MHO Predictions now views saved and published results. The management APIs enforce Admin access and the frozen models are unchanged. Includes the previously pending Admin COM-Poisson display. Thirty-six focused tests passed and a pre-existing MHO trend assertion failed identically against HEAD. Completed the entire update flow with fictional reports and a stub model worker in a local browser; 390px review overflow corrected and verified. No real model run, production writes, push or Azure deployment. Writer released.
+
+2026-11-24T21:45:28+08:00 | CODEX-3 | ADMIN-PREDICTION-WORKFLOW | Pushed cf981fd to GitHub main. Thirty-three focused tests, the public-file merge simulation and GitHub preflight passed. Azure deployed automatically. Verified Admin Monthly Updates, read-only MHO Predictions markup, five exact frontend asset contents and Azure readiness. No authenticated production model run was started.
+
+Admin coverage shows the last complete month checked, the latest confirmed report month, the latest fully confirmed month and gaps. Saved monthly CSV versions can be selected for SARIMA preview training when they cover at least 45 consecutive complete months. Upload previews cannot replace published predictions.
+
+Admin Overview tracks report confirmations, cases, disease catalog and activity. Superadmin owns staff account management. Admin retains the independent access-review action. Historical dataset downloads use Date, Barangay, Disease and Cases.
+
+
+2026-11-25 | Multi-month predictions are integrated locally. The portable worker prepares immutable four-horizon versions. Admin reviews and approves operational forecasts, MHO sees municipal and barangay results, and BHW reads its authorized barangay only. The dashboard selects three months per saved reference. Missing-report demonstrations use the last observed month. The frozen one-month evidence and genuine reporting policy remain in force.
+
+
+2026-11-25 | Local development MHO/BHW forecast dashboards automatically display the checksum-verified delayed demonstration. Operational auto requests use only published forecasts. Admin retains source and version controls. The shared desktop drawer sits beside the compact disease comparison table and becomes a modal on smaller screens.
+
+
+The MHO and BHW prediction pages and the Admin Published Predictions preview share a chart-first Predictive Analytics workspace. Overview, Barangay Analysis (My Barangay for BHW), Performance and Recommended Actions use the same scope and month selection. The overview API supplies the saved data at runtime. The Performance chart plots the saved retrospective predictions against recorded counts. Legacy one-month rendering is exercised in test fixtures. Saved one-month evidence and APIs remain accessible to existing programmatic callers. The portal demonstration shows the three months immediately following September 2026, with October as the first prediction month. The API preserves the separately selectable delayed scenario. The centered prediction details dialog exposes recommended actions, actual same-month history, retrospective evaluation and saved fit details. History controls the chart window. A local barangay filter updates barangay probabilities and recommendations while municipal totals retain municipality scope. Overview cards follow the selected disease and geographic scope and open a compact month summary. Prediction filters use the shared portal selection controls. Chart-point popups and the collapsible recorded-counts table use the values plotted in the chart. Municipal results sum seven unrounded estimates, while supported individual calculations are displayed only after matching the saved estimate. Admin can compare the originally issued operational version to subsequently confirmed actual counts.
+
+
+The shared forecast board uses a compact header with saved historical coverage and target months, demonstration provenance, and a text note for gaps. Model identifiers are available in the drawer. Staff prediction controls and Admin version actions continue to use their existing APIs.
+
+The BHW dashboard shows open referrals and assigned referral follow-ups for the signed-in barangay in Visits and referrals. Scheduled clinical follow-ups remain a separate dashboard row and Patient Records retains the Active status filter.
+
+The BHW dashboard centers on visits and referrals, scheduled follow-ups and today’s barangay report status. Historical demo counts and chart live in Brgy Reports. Clinician-recorded severity is available in case details and MHO analytics.
+
+
+### BHW dashboard activity and recorded cases
+
+Commit 262d3a9 on main adds a 14-day patient visit chart using visits scoped to the BHW’s assigned barangay and Philippine visit dates. The historical case chart and Recorded cases · All years are on the dashboard again and still available in Brgy Reports. The bundled demonstration counts are labeled separately from live visit activity. The activity endpoint is read-only and returns day-level counts.
+
+
+### BHW patient profile
+
+BHW resident cards show View resident record and the linked case count. The compact popup has keyboard-accessible tabs for visit and referral history and earlier read-only cases. With no saved visit history and at least one case, Case history opens by default. Empty visit history uses a single message. Case PDF downloads and per-case visit history stay available. Visit history shows the latest visit, referral status, recorded concerns, and follow-up outcomes. The intake query uses both patient and signed-in barangay scope. Both BHW history charts keep the all-years total and available period while using a short synthetic-data disclosure.
+
+
+### BHW visits and referrals
+
+BHW visit history rows open a centered visit details dialog. The popup uses the resident record header and shows the patient, visit ID, date, barangay, status, visit reason, referral timeline and available actions. The close control and focus restoration reuse the portal modal helper. Removed its redundant navigation button. Search recorded cases and archived cases moved to Resident Profiles. The sidebar label follows the same typography as Resident Profiles. The dashboard card opens the same page. The embedded queue still refreshes when a visit is saved or a referral changes.
+
+
+BHW navigation omits the map. MHO and Admin retain their barangay maps.
+
+
+BHW visit activity uses its original 14-day bar chart with a zero baseline, room above low values, narrower rounded bars and a persistent final date label.
+
+
+2026-11-28T15:35:20+08:00 | Admin Model Training separates current worker progress from saved versions. Monthly report review supports a single Admin batch confirmation bound to the exact reviewed report digests. The existing single-report reopen workflow and publication safeguards remain available.
+
+
+2026-11-28T15:52:16+08:00 | CODEX-1 | ADMIN-MONTHLY-REVIEW-RELEASE | Pushed six scoped files to GitHub main 09e2a06. Exact-commit preflight 46122936891 succeeded. Azure served matching Admin HTML, CSS and JavaScript, returned ready and denied anonymous Admin status access with 401. Signed-in Brave confirmed the Model Training progress card, October 7/7 reports and individual report detail, and November preview review with 70/70 accepted SARIMA predictions. Production verification was read-only. Bulk confirmation writes were exercised in the prior disposable database suite only. The Azure management console requested reauthentication, so a direct host backend hash was not verified. No production report, model or publication changes performed during verification. Writer released.
+
+
+2026-11-28T16:09:41+08:00 | CODEX-1 | ADMIN-PREDICTION-EMPTY | main/09e2a06. Admin Published Predictions distinguishes an absent publication from a loading failure. It gives direct access to the latest saved draft or Model Training, retains a separate labelled demonstration, and exposes version choices only when useful. Existing API, publication lifecycle and model evidence unchanged. Updated admin.html, forecast-board.css, forecast-board.js and forecast-admin-views.test.js. 59 focused tests passed. Local browser fixture using the real frontend and saved demonstration evidence verified keyboard draft opening, switching draft versions, demonstration metadata, Model Training shortcut and light 1280px/dark 390px layout. Local only. No push or Azure deployment. Writer released.
+
+28 November 2026 local prediction overview shows all ten conditions by month and authorized scope, with separate planning, SARIMA and experimental barangay probability evidence. Operational predictions use confirmed eligible case counts. Population rates require approved denominators. See PREDICTION-PANEL-REVIEW in the changelog.
+
+28 November 2026 local Admin Data & Predictions now includes a Predictive Analytics tab that opens the study preview using the shared board. Published Predictions retains the saved drafts, published versions and outcome comparison.
+
+
+2026-12-01T19:08:27+08:00 | Identity unconfirmed | MHO-ASSESSMENT-LABELS | The MHO Patient Directory displays the Visit Type from the latest recorded assessment after Profile Type. Historical cases without an assessment type display Not recorded. Arrival method identifies walk-in or referral. Visit Type identifies a new assessment or a return visit.
+
+
+2026-12-01T19:36:21+08:00 | Identity unconfirmed | DESCRIPTIVE-TAKEAWAYS | MHO historical charts show always-visible takeaways calculated from the same displayed case totals and geographic or time scope. No coverage remains distinct from zero cases.
+
+2026-12-01T19:47:24+08:00 | Identity unconfirmed | MHO-BARANGAY-PANELS | Split Barangay distribution and Compare barangays by disease into separate cards with independent selections and shared page filters. Added each disease's historical monthly range and latest month comparison below its chart. Updated mho.html, assets/js/mho/mho-analytics.js and server/tests/municipal-dataset.test.js. 39 tests passed. Desktop and mobile browser fixtures verified all ten descriptions and both barangay interactions. Local HTTP 200. Signed-in portal was not exercised. Local only. Writer released.
+
+2026-12-01T19:59:16+08:00 | Identity unconfirmed | MHO-DESCRIPTIVE-47M | MHO Descriptive Analytics uses the hash-verified 47-month study file. Earlier 6,200 cases plus generated counts for October (132) and November (118) give 6,450. December is uncovered and year comparisons use January through November. Updated dataset-analytics.js, mho-analytics.js, mho.html and two regression suites. Operational reports, forecast artifacts and CSV files were preserved. All 46 tests passed, browser fixtures verified the filters on desktop and mobile, and the restarted local app returned readiness HTTP 200. Signed-in portal was not exercised. Local only. Writer released.
+
+2026-12-01T20:07:21+08:00 | Identity unconfirmed | REPORT-PREVIEWS | Added authenticated PDF previews to the six MHO/BHW Reports options and saved Admin daily submissions. Shares selected filters and PDF generation with downloads. Added report-preview.js and report-preview.css and updated three role pages, daily-report-controls.js, daily-submissions.js, mho-reports.js and bhw-dialogs.js. Verified all seven options in a desktop/mobile fixture with fictional data and 47 focused tests. Broader workflow suite has two failures in unrelated resident-directory and Google verification fixtures. Local pages and assets returned HTTP 200. Signed-in accounts were not exercised. Local only. Writer released.
+
+2026-12-01T20:55:10+08:00 | Identity unconfirmed | DISEASE-HEAT-VIEW | Restored Heat View on the local MHO and Admin maps with ten fixed disease colors, ascending count-proportional bands, a legend, and exact popup counts. Shared role endpoints expose the selected aggregate counts and retain their sources and permissions. Updated mho.html, admin.html, case-heatmap.js, health-map.css, admin-analytics.js and its tests. All 43 focused tests passed. Brave fixtures checked desktop and mobile rendering, widths, filters and summary switching. Live local pages returned 200 and both unsigned endpoints returned 401. Signed-in portals and live basemap tiles were not exercised. Local only. Writer released.
+
+2026-12-01T21:01:23+08:00 | Identity unconfirmed | COMPACT-HEAT-LEGEND | Moved the compact disease legend above the map, added an explanation for empty months, restored dark basemap in Heat View, and connected both MHO and Admin to the 47-month study dataset with a separate operational source. October and November synthetic counts are 132 and 118, respectively. Updated both portal pages, shared map JS/CSS, both analytics services and map regression tests. All 50 focused tests passed. Desktop/mobile browser fixtures verified default November colors, October totals, dark basemap, compact legend and empty December operational state. Both updated local portal pages and readiness returned 200. Local only. Writer released.
+
+2026-12-01T21:08:17+08:00 | Identity unconfirmed | REMOVE-MAP-SOURCE-SELECT | Removed the Heatmap Cases Data source dropdown from MHO and Admin. The map starts at November 2026 and automatically uses study counts through November, then operational records from December. The source label stays visible. Updated both HTML files and shared map JS. All 43 focused tests passed. Desktop and mobile browser fixtures verified October, November and December source selection. Both local portals serve the revision. Local only. Writer released.
+
+The MHO and Admin Heat View release on 1 December 2026 adds barangay count popups that open on hover, tap or keyboard activation. The map uses the study dataset through November 2026, labels the last two months as synthetic, and uses operational counts from December. Historical report exports keep their own source. The MHO Patient Directory history shows total cases, active cases and assessments without a severity summary. The 2cc0d06 release was verified on Azure.
+
+The 4a5af93 release separates the two Admin and MHO map popups. Barangay Summary opens on marker activation and shows the place, month, total and data status. Heat View also opens on hover and adds an independently scrollable disease breakdown. Azure serves the release.
+
+Azure release 5c9087f displays the selected disease or All study diseases in Barangay Summary and keeps source provenance above the map. Heat View retains its source badge and disease breakdown. Updated 47-month CSVs are available on the study-datasets-47-months branch. Production report data was preserved.
+
+Azure release e9b70e2 adds a scrollable disease-count list to Barangay Summary for the selected month, barangay and disease filter. The study dataset covers January 2023 through November 2026. Heat View keeps its existing positive-count breakdown.
+
+Azure release a62af57 makes the local descriptive dashboard the MHO Mun. Analytics view. The view and sidebar use the requested label, and the MHO-only endpoint returns the 47-month study data with the October and November 2026 synthetic disclosure. The existing historical report and prediction data paths keep their prior sources.
+
+The local MHO Mun. Analytics barangay distribution opens a filtered case-count, share and disease breakdown dialog on row activation.
+
+2026-12-02T17:19:44+08:00 | Identity unconfirmed | HEAT-VIEW-BOUNDARIES | Completed locally on d5d2a07 working tree. Heat View uses approximate colors from the municipal map photo and the existing indicative GeoJSON polygons. Fixed volume bands are 1–5, 6–10, 11–20 and 21+ cases. Zero has an outline only and unconfirmed data uses gray dashed boundaries. Current disease and month filters drive the counts, and the exact totals remain in the barangay popup. Updated mho.html, admin.html, case-heatmap.js and health-map.css. Four installed files matched the tested copies by SHA-256. All 27 existing map checks passed. Brave fixtures for MHO desktop and Admin mobile verified all seven SVG boundaries, Blumentritt changing from pale blue at 3 cases to deep blue at 22, zero and unconfirmed styling, period and barangay filtering, keyboard popup, desktop hover dismissal, and Summary switching. Localhost on port 3001 did not serve the revised script during this check. Signed-in localhost verification is pending. Active writer released.
+
+2026-12-02T17:33:00+08:00 | Identity unconfirmed | HEAT-VIEW-BOUNDARIES-RELEASE | Published GitHub main 1309b72. The four-file release shades the seven existing barangay boundaries in MHO and Admin Heat View by filtered case count. The separate release checkout passed 36 focused map tests. GitHub preflight 46851857295 passed. Azure serves all four matching files, readiness returns 200 and both unsigned map options return 401. Signed-in MHO was verified on localhost only. Active writer remains none.
+
+2026-12-02T17:40:13+08:00 | Identity unconfirmed | DARK-HEAT-VIEW | Completed locally and deployed from GitHub main 3efcd97. MHO and Admin Heat View use a dark basemap in either portal theme. The legend lists each barangay in four fixed case-count bands. Modified admin.html, mho.html, case-heatmap.js and health-map.css. All 36 focused map tests passed. Brave desktop and mobile fixtures verified theme independence, match between legend and polygon shade, and Summary switching. Localhost served both assets. Azure served all four matching files, readiness 200 and anonymous map options 401. GitHub preflight 46853167098 passed. Signed-in Azure check pending.
+
+2026-12-02T17:46:12+08:00 | Identity unconfirmed | MAP-STATUS-SCROLLBAR | Completed locally and on Azure from GitHub main 8e6b319. The successful map status line is hidden, and loading and error messages remain visible when applicable. Heat View and Barangay Summary use thin disease list scrollbars in MHO and Admin. Modified admin.html, mho.html, case-heatmap.js and health-map.css. All 36 focused tests passed. Brave fixtures verified both popup scrollbars, hidden status and filtering. GitHub preflight 46854222310 passed. Azure served the four matching files, with readiness 200 and unsigned map access 401. Signed-in Azure workflows were not exercised for this release.
+
+2026-12-02T18:01:35+08:00 | Identity unconfirmed | HEAT-VIEW-SHADES | Completed locally and deployed from GitHub main ffd6815. Six exact reference palette values applied; Salvacion kept its existing value because the supplied hexadecimal code has five digits. Heat View interpolates shade continuously from case count and explains lighter and darker shades in the legend. Modified admin.html, mho.html, case-heatmap.js, health-map.css. All 36 focused map tests passed. Brave fixtures verified six colors, continuous shade progression, filters, keyboard popup and Summary. GitHub preflight 46856733969 passed; all four Azure files matched the commit, readiness 200 and unsigned map options 401. Signed-in Azure workflows were not exercised for this release.
+
+2026-12-02T18:41:04+08:00 | Identity unconfirmed | MHO-FOLLOWUP-ARRIVAL-ROUTING | Completed locally and on Azure from GitHub main bc4e8f3. Recent Assessments and Patient Directory open a new direct follow-up in Walk-in Patients. Changing the arrival method routes to Walk-in Patients or Referrals / Follow-ups, and saving uses the submitted arrival method. Original case linkage is preserved. Modified mho.html, mho-walkins.js and mho-walkin-feedback.test.js. All 49 focused tests passed. Brave fixtures verified both entry points, switching, close, and simulated saves into the same original case. Both local files returned 200. GitHub preflight 46863384963 passed; both Azure files matched, readiness 200. No patient records were written during verification. Signed-in Azure workflows were not exercised for this release.
+
+2026-12-02T18:51:50+08:00 | Identity unconfirmed | AZURE-GITHUB-FILE-AUDIT | Checked GitHub main against 116 public Azure files and 208 tracked runtime files in the local checkout. Synchronized two active deployed stylesheets to GitHub main b13d5d5. 57 focused tests and GitHub preflight 46865299239 passed. Azure readiness 200. 115 public files match after line-break normalization; the remaining legacy index-registration.js is unused by the portal. Static reference audit found no missing GitHub files across 88 HTML assets, nine JavaScript assets and 83 backend module references. Local-only study preview and other divergent development files were excluded. The 47-month dataset branch is on GitHub. Azure SSH timed out, so private backend parity could not be inspected. Active writer remains none.

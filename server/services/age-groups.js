@@ -6,4 +6,7 @@ function caseAgeSql(alias=''){
 }
 function visitAgeSql(){return `(CASE WHEN h.birthdate>='1900-01-01' AND v.consultation_date>=h.birthdate THEN TIMESTAMPDIFF(YEAR,h.birthdate,v.consultation_date) ELSE NULL END)`;}
 function ageGroupSql(expression){return `(CASE ${Object.entries(age.ranges).map(([label,[min,max]])=>`WHEN ${expression} BETWEEN ${min} AND ${max} THEN '${label}'`).join(' ')} ELSE 'Not recorded' END)`;}
-module.exports={...age,caseAgeSql,visitAgeSql,ageGroupSql};
+function withoutRetiredCaseField({severity, ...record}) { return record; }
+function caseFields(row) { return age.caseFields(withoutRetiredCaseField(row)); }
+function visitFields(row) { return age.visitFields(withoutRetiredCaseField(row)); }
+module.exports={...age,caseFields,visitFields,withoutRetiredCaseField,caseAgeSql,visitAgeSql,ageGroupSql};

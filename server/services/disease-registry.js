@@ -11,7 +11,6 @@ function createDiseaseRegistryHandlers(db) {
                 const name = plain(req.body.name, 'disease name', 255),
                     classification = plain(req.body.classification === undefined ? 'Standard' : req.body.classification, 'classification', 50);
                 // Retain legacy metadata for report compatibility. Catalog entry requires only a name;
-                // these defaults do not set severity on patient cases or consultations.
                 const category = req.body.category === undefined ? 'morbidity' : req.body.category;
                 if (name.toLowerCase() === 'pending classification')
                     throw invalid(

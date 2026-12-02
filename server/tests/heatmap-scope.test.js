@@ -25,7 +25,7 @@ function fixture(role='bhw',assignment=2){
   }
   if(sql.includes('FROM health_cases h')){
    const scoped=/AND h\.barangay_id = \?/.test(sql);assert.equal(params.length,scoped?3:2);
-   return [barangays.filter(b=>(!scoped||b.barangay_id===params[2])&&(!params[0]||params[0]==='Cough')).map(b=>({barangay_id:b.barangay_id,severity:'Mild',disease:'Cough',cases:b.cases}))];
+   return [barangays.filter(b=>(!scoped||b.barangay_id===params[2])&&(!params[0]||params[0]==='Cough')).map(b=>({barangay_id:b.barangay_id,disease:'Cough',cases:b.cases}))];
   }
   throw Error('Unexpected test SQL');
  }};
@@ -44,9 +44,11 @@ function fixture(role='bhw',assignment=2){
 }
 test('BHW map returns only canonical assigned barangay in both totals and disease-detail queries',async()=>{
  const f=fixture();const r=await f.request();assert.equal(r.status,200);assert.equal(r.body.data.length,1);assert.equal(r.body.data[0].id,2);
- assert.equal(r.body.data[0].cases,3);assert.equal(r.body.data[0].activity.provisional,true);assert.equal(r.body.data[0].activity.observed_cases,0);assert.deepEqual(r.body.data[0].diseases_by_severity.mild,[{disease:'Cough',cases:3}]);
+ assert.equal(r.body.data[0].cases,3);assert.equal(r.body.data[0].activity.provisional,true);assert.equal(r.body.data[0].activity.observed_cases,0);assert.deepEqual(r.body.data[0].diseases,[{disease:'Cough',cases:3}]);
  const maps=f.calls.filter(c=>c.sql.includes('FROM barangays b')||c.sql.includes('FROM health_cases h'));
  assert.ok(!Object.hasOwn(r.body.data[0],'purok_counts'));
+ assert.ok(!Object.hasOwn(r.body.data[0],'severity_counts'));
+ assert.ok(maps.every(c=>!c.sql.includes('severity')));
  assert.equal(maps.length,3);assert.ok(maps.every(c=>c.params.at(-1)===2));
  assert.ok(r.body.data.every(b=>!('patient_name' in b)&&!('resident_id' in b)));
 });
@@ -71,7 +73,7 @@ test('MHO municipal heatmap keeps all seven barangays and full aggregate totals'
 });
 test('disease filter, no-active-case state and authentication remain scoped',async()=>{
  const own=await fixture().request({disease:'Cough'});assert.equal(own.body.data.length,1);assert.equal(own.body.selected_disease,'Cough');
- const zero=await fixture().request({disease:'Other catalog disease'});assert.equal(zero.body.data.length,1);assert.equal(zero.body.data[0].cases,0);assert.deepEqual(zero.body.data[0].high_risk_diseases,[]);
+ const zero=await fixture().request({disease:'Other catalog disease'});assert.equal(zero.body.data.length,1);assert.equal(zero.body.data[0].cases,0);assert.deepEqual(zero.body.data[0].diseases,[]);
  assert.equal((await fixture().request({disease:'<invalid>'})).status,400);
  const anon=fixture();assert.equal((await anon.request({},false)).status,401);assert.equal(anon.calls.length,0);
 });

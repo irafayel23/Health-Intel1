@@ -45,7 +45,6 @@ function caseSummaryPdf(record, visits, office) {
             field('Recorded condition',underReview ? (record.disease_reported || 'Unlisted condition') + ' (' + reviewLabel + ')' : record.disease || null);
             field('Case date',date(record.date_recorded));
             field('Status',(record.status === 'Deceased' ? 'Historical outcome' : record.status || 'Not recorded') + (record.is_archived ? ' (Archived)' : ''));
-            field('Severity',record.severity || null);
             section('Consultation history');
             if (!visits.length) text('No consultations recorded for this case.',11,'#41566f');
             for (const visit of visits) {
@@ -82,7 +81,7 @@ function registerPatientCaseSummary(app, db) {
                 const [[record]] = await connection.execute(
                     `SELECT h.id, h.patient_name, h.age, DATE_FORMAT(h.birthdate,'%Y-%m-%d') AS birthdate,
                      DATE_FORMAT(h.date_recorded,'%Y-%m-%d') AS date_recorded, h.purok, b.name AS barangay_name,
-                     h.status, h.severity, h.disease, h.disease_review_status, h.disease_reported, h.is_archived
+                     h.status, h.disease, h.disease_review_status, h.disease_reported, h.is_archived
                      FROM health_cases h JOIN residents r ON r.id=h.resident_id LEFT JOIN barangays b ON b.id=h.barangay_id
                      WHERE h.id=?${isBhw ? ' AND h.barangay_id=? AND r.barangay_id=?' : ''}`,
                     isBhw ? [id,user.barangay_id,user.barangay_id] : [id]

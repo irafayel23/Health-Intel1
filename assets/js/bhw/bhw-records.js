@@ -1,15 +1,10 @@
 // BHW case state, tables, status updates and archive actions.
 // Classic script: load through bhw.html; cross-feature functions share its page scope.
 
-      function bhwSeverityMarkup(value) {
-          const label = String(value || '').trim() || 'Not recorded';
-          const tone = {'mild':'mild', 'monitored':'monitored', 'high risk':'high-risk'}[label.toLowerCase()] || 'unknown';
-          return '<span class="bhw-severity bhw-severity-' + tone + '">' + escapeText(label) + '</span>';
-      }
 
       let allPatients = [];
       let patientPageMeta=null,patientFilterKey='',patientFilterTimer;
-      function patientQuery(){const fields={q:'patient-search-input',purok:'patient-filter-purok',status:'patient-filter-status',severity:'patient-filter-severity',year:'patient-filter-year',month:'patient-filter-month'};return Object.fromEntries(Object.entries(fields).map(([key,id])=>[key,document.getElementById(id)?.value||'']));}
+      function patientQuery(){const fields={q:'patient-search-input',purok:'patient-filter-purok',status:'patient-filter-status',year:'patient-filter-year',month:'patient-filter-month'};return Object.fromEntries(Object.entries(fields).map(([key,id])=>[key,document.getElementById(id)?.value||'']));}
       let isViewingArchive = false;
       let currentPage = 1;
       const mobilePatientPaging = window.matchMedia?.('(max-width: 600px)').matches;
@@ -138,13 +133,13 @@
       }
       function patientFiltersChanged() { currentPage = 1; filterTable(); }
       function clearPatientFilters() {
-        for (const id of ['patient-search-input', 'patient-filter-status', 'patient-filter-severity', 'patient-filter-year', 'patient-filter-month', 'patient-filter-purok']) document.getElementById(id).value = '';
+        for (const id of ['patient-search-input', 'patient-filter-status', 'patient-filter-year', 'patient-filter-month', 'patient-filter-purok']) document.getElementById(id).value = '';
         patientFiltersChanged();
       }
-      async function openFilteredPatientRecords(status, severity, initialPage = 1) {
-        const title = severity ? 'Active high-risk cases' : status + ' cases';
+      async function openFilteredPatientRecords(status, initialPage = 1) {
+        const title = status + ' cases';
         try {
-          const params=new URLSearchParams({page:initialPage,page_size:10,status,...(severity?{severity}:{})});if(window.currentBrgyId)params.set('barangay_id',window.currentBrgyId);const query='?'+params;
+          const params=new URLSearchParams({page:initialPage,page_size:10,status});if(window.currentBrgyId)params.set('barangay_id',window.currentBrgyId);const query='?'+params;
           const response = await fetch('/api/patients' + query);
           const result = await response.json();
           if (!response.ok || !result.success || !Array.isArray(result.data)) throw new Error();
@@ -163,7 +158,7 @@
               const id = Number(record.id);
               if (!Number.isSafeInteger(id) || id < 1) return '';
               const hint = Number(record.resident_id) > 0 ? 'See profile' : 'See case details';
-              return '<tr class="bhw-popup-row" data-case-id="' + id + '" title="' + hint + '"><td><button type="button" class="bhw-popup-case" data-case-id="' + id + '">' + escapeText(record.patient_name || record.name || 'Not recorded') + '</button><small>#REC-' + id + '</small></td><td>' + escapeText(record.purok || 'Not recorded') + '</td><td>' + escapeText(HealthIntelEncoding.conditionLabel(record)) + '</td><td>' + bhwSeverityMarkup(record.severity) + '</td><td class="' + (record.status === 'Cleared' ? 'bhw-popup-cleared' : 'bhw-popup-active') + '">' + escapeText(record.status === 'Deceased' ? 'Historical outcome' : record.status || 'Not recorded') + '</td></tr>';
+              return '<tr class="bhw-popup-row" data-case-id="' + id + '" title="' + hint + '"><td><button type="button" class="bhw-popup-case" data-case-id="' + id + '">' + escapeText(record.patient_name || record.name || 'Not recorded') + '</button><small>#REC-' + id + '</small></td><td>' + escapeText(record.purok || 'Not recorded') + '</td><td>' + escapeText(HealthIntelEncoding.conditionLabel(record)) + '</td><td class="' + (record.status === 'Cleared' ? 'bhw-popup-cleared' : 'bhw-popup-active') + '">' + escapeText(record.status === 'Deceased' ? 'Historical outcome' : record.status || 'Not recorded') + '</td></tr>';
             }).join('');
             const pageNumbers = [...new Set([1, pages, ...Array.from({length: 5}, (_, i) => page + i - 2).filter(n => n >= 1 && n <= pages)])].sort((a, b) => a - b);
             let previous = 0;
@@ -173,7 +168,7 @@
               return gap + '<button type="button" data-page="' + number + '"' + (number === page ? ' aria-current="page"' : '') + '>' + number + '</button>';
             }).join('');
             container.innerHTML = rows
-              ? '<p class="bhw-case-transition-status" role="status"></p><div class="bhw-dashboard-case-list"><table><thead><tr><th>Name</th><th>Purok</th><th>Condition</th><th>Severity</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div><nav class="bhw-popup-pages" aria-label="Case list pages"><button type="button" data-page="' + (page - 1) + '"' + (page === 1 ? ' disabled' : '') + '>Previous</button>' + numbers + '<button type="button" data-page="' + (page + 1) + '"' + (page === pages ? ' disabled' : '') + '>Next</button></nav>'
+              ? '<p class="bhw-case-transition-status" role="status"></p><div class="bhw-dashboard-case-list"><table><thead><tr><th>Name</th><th>Purok</th><th>Condition</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div><nav class="bhw-popup-pages" aria-label="Case list pages"><button type="button" data-page="' + (page - 1) + '"' + (page === 1 ? ' disabled' : '') + '>Previous</button>' + numbers + '<button type="button" data-page="' + (page + 1) + '"' + (page === pages ? ' disabled' : '') + '>Next</button></nav>'
               : '<p>No matching cases.</p>';
           };
           await Swal.fire({
@@ -206,7 +201,7 @@
                 openingDetails = true;
                 const feedback = container.querySelector('.bhw-case-transition-status');
                 feedback.textContent = 'Opening patient details...';
-                const reopenList = () => openFilteredPatientRecords(status, severity, page);
+                const reopenList = () => openFilteredPatientRecords(status, page);
                 const closeList = async () => {
                   if (listClosed || Swal.getHtmlContainer() !== container) return false;
                   await new Promise(resolve => {
@@ -282,7 +277,6 @@
                     <td class="px-6 py-4"><button type="button" class="bhw-case-open">${escapeText(fullName)}</button><br><small>#REC-${caseId}</small></td>
                     <td class="px-6 py-4">${escapeText(record.purok || 'Not recorded')}</td>
                     <td class="px-6 py-4">${HealthIntelEncoding.conditionCell(record)}</td>
-                    <td class="px-6 py-4">${bhwSeverityMarkup(record.severity)}</td>
                     <td class="px-6 py-4 font-semibold ${statusColor}">${escapeText(record.status === "Deceased" ? "Historical outcome" : record.status || (isViewingArchive ? "Archived" : ""))}</td>
                   </tr>`;
             }).join('');
@@ -375,7 +369,7 @@
                   Swal.getActions().prepend(actions);
                   renderBhwCaseActions(actions, record, () => Swal.close());
               },
-              html:`<div class="hi-case-details"><div><strong>Name on case:</strong> ${escapeText(name)}</div><div><strong>Barangay:</strong> ${escapeText(window.currentBrgyName || 'Assigned barangay')}</div><div><strong>Purok / Zone:</strong> ${escapeText(record.purok || 'Not recorded')}</div><div><strong>Case date:</strong> ${escapeText(window.HealthIntelDate.formatCaseDate(record.date_recorded))}</div><div><strong>Disease / case:</strong> ${HealthIntelEncoding.conditionCell(record)}</div><div><strong>Case status:</strong> ${escapeText(record.status === 'Deceased' ? 'Historical outcome' : record.status || 'Not recorded')}</div><div><strong>Recorded severity:</strong> ${bhwSeverityMarkup(record.severity)}</div><div><strong>Remarks:</strong> ${escapeText(record.remarks || 'None recorded')}</div><p>This historical case has no verified resident-profile link. Review its source before linking it to a person.</p></div>`});
+              html:`<div class="hi-case-details"><div><strong>Name on case:</strong> ${escapeText(name)}</div><div><strong>Barangay:</strong> ${escapeText(window.currentBrgyName || 'Assigned barangay')}</div><div><strong>Purok / Zone:</strong> ${escapeText(record.purok || 'Not recorded')}</div><div><strong>Case date:</strong> ${escapeText(window.HealthIntelDate.formatCaseDate(record.date_recorded))}</div><div><strong>Disease / case:</strong> ${HealthIntelEncoding.conditionCell(record)}</div><div><strong>Case status:</strong> ${escapeText(record.status === 'Deceased' ? 'Historical outcome' : record.status || 'Not recorded')}</div><div><strong>Remarks:</strong> ${escapeText(record.remarks || 'None recorded')}</div><p>This historical case has no verified resident-profile link. Review its source before linking it to a person.</p></div>`});
       }
 
 

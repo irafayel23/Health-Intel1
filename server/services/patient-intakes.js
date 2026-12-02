@@ -6,34 +6,44 @@ const { invalid, plain } = require('./service-errors');
 
 async function migratePatientIntakes(db) {
     const [tables]=await db.query("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='patient_intakes'");
-    if(tables.length)return;
-    await db.query(`CREATE TABLE IF NOT EXISTS patient_intakes (
-        id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-        request_key CHAR(36) NOT NULL,
-        resident_id INT NOT NULL,
-        barangay_id INT NOT NULL,
-        visit_date DATE NOT NULL,
-        concern VARCHAR(1000) NOT NULL,
-        recorded_by VARCHAR(50) NOT NULL,
-        source_case_id INT NULL,
-        destination VARCHAR(120) NULL,
-        referral_reason VARCHAR(500) NULL,
-        state ENUM('saved','requested','sent','acknowledged','arrived','follow_up','closed') NOT NULL,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        sent_at DATETIME NULL,
-        acknowledged_at DATETIME NULL,
-        arrived_at DATETIME NULL,
-        assessed_at DATETIME NULL,
-        assessed_by VARCHAR(50) NULL,
-        case_id INT NULL,
-        outcome VARCHAR(500) NULL,
-        follow_up_due DATE NULL,
-        follow_up_result VARCHAR(500) NULL,
-        closed_at DATETIME NULL,
-        UNIQUE KEY intake_request (recorded_by,request_key),
-        INDEX intake_barangay (barangay_id,id),
-        INDEX intake_queue (state,id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+    if(!tables.length){
+        await db.query(`CREATE TABLE IF NOT EXISTS patient_intakes (
+            id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            request_key CHAR(36) NOT NULL,
+            resident_id INT NOT NULL,
+            barangay_id INT NOT NULL,
+            visit_date DATE NOT NULL,
+            concern VARCHAR(1000) NOT NULL,
+            recorded_by VARCHAR(50) NOT NULL,
+            source_case_id INT NULL,
+            destination VARCHAR(120) NULL,
+            referral_reason VARCHAR(500) NULL,
+            state ENUM('saved','requested','sent','acknowledged','arrived','follow_up','closed') NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            sent_at DATETIME NULL,
+            acknowledged_at DATETIME NULL,
+            arrived_at DATETIME NULL,
+            assessed_at DATETIME NULL,
+            assessed_by VARCHAR(50) NULL,
+            assigned_mho VARCHAR(50) NULL,
+            case_id INT NULL,
+            outcome VARCHAR(500) NULL,
+            follow_up_due DATE NULL,
+            follow_up_result VARCHAR(500) NULL,
+            closed_at DATETIME NULL,
+            UNIQUE KEY intake_request (recorded_by,request_key),
+            INDEX intake_barangay (barangay_id,id),
+            INDEX intake_queue (state,id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+    }
+    const [assignment] = await db.query("SHOW COLUMNS FROM patient_intakes LIKE 'assigned_mho'");
+    if (!assignment.length) {
+        try {
+            await db.query('ALTER TABLE patient_intakes ADD COLUMN assigned_mho VARCHAR(50) NULL');
+        } catch (error) {
+            if (error.code !== 'ER_DUP_FIELDNAME') throw error;
+        }
+    }
 }
 
 function demographics(body) {
@@ -52,9 +62,9 @@ function demographics(body) {
     } catch (error) { throw invalid(error.message); }
 }
 
-async function audit(connection, user, id, action) {
+async function audit(connection, user, id, action, details = {}) {
     await connection.execute('INSERT INTO system_audit_logs (user_id,role,action,details) VALUES (?,?,?,?)',
-        [user.system_id, user.role === 'bhw' ? 'BHW' : 'MHO', action, JSON.stringify({ intake_id:id })]);
+        [user.system_id, user.role === 'bhw' ? 'BHW' : 'MHO', action, JSON.stringify({ intake_id:id, ...details })]);
 }
 
 async function saveIntake(db, user, input) {
@@ -101,8 +111,8 @@ async function saveIntake(db, user, input) {
 }
 
 const referralViews = {
-    incoming: "i.state IN ('requested','sent','acknowledged','arrived')",
-    followups: "i.state='follow_up'",
+    incoming: "i.source_case_id IS NULL AND i.state IN ('requested','sent','acknowledged','arrived')",
+    followups: "(i.state='follow_up' OR (i.source_case_id IS NOT NULL AND i.state IN ('requested','sent','acknowledged','arrived')))",
     completed: "i.state='closed'"
 };
 
@@ -152,7 +162,7 @@ async function bhwVisitActivity(db,user) {
     });
 }
 
-async function listIntakes(db,user,page,{view,barangay,resident,status,q}={}) {
+async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSize}={}) {
     const bhw = user.role === 'bhw';
     const conditions = [bhw ? 'i.barangay_id=?' : "i.state<>'saved'"];
     const params = bhw ? [positiveId(user.barangay_id,'assigned barangay')] : [];
@@ -188,23 +198,40 @@ async function listIntakes(db,user,page,{view,barangay,resident,status,q}={}) {
         conditions.push('i.barangay_id=?');
         params.push(positiveId(barangay,'barangay'));
     }
-    const offset = (page-1)*20;
+    if (pageSize !== undefined && !['10','20','50'].includes(pageSize))
+        throw invalid('Choose 10, 20, or 50 referrals per page.');
+    const limit = pageSize === undefined ? 20 : Number(pageSize);
+    const offset = (page-1)*limit;
     const orderByView = {
         incoming: "(i.state='acknowledged'),i.id DESC",
-        followups: 'i.follow_up_due,i.id DESC',
+        followups: "(i.state='follow_up'),i.follow_up_due,i.id DESC",
         completed: 'i.closed_at DESC,i.id DESC'
     };
     const order = patientHistory ? "i.visit_date DESC,i.id DESC" :
         (bhw && ['follow_up','today','past'].includes(status) ? orderByView.followups : !bhw && view && orderByView[view]) ||
         "(i.state IN ('saved','closed')),i.visit_date DESC,i.id DESC";
+    // Older Azure user tables use a different collation from patient_intakes.
     const [rows] = await db.execute(`SELECT i.id,i.resident_id,i.barangay_id,i.source_case_id,i.state,
         DATE_FORMAT(i.visit_date,'%Y-%m-%d') AS visit_date,i.concern,i.destination,i.referral_reason,
         i.sent_at,i.acknowledged_at,i.arrived_at,i.assessed_at,i.case_id,i.outcome,i.closed_at,
         DATE_FORMAT(i.follow_up_due,'%Y-%m-%d') AS follow_up_due,i.follow_up_result,
         r.patient_name,b.name AS barangay_name
+        ${bhw ? '' : ", i.assigned_mho, i.recorded_by AS referring_bhw_id, NULLIF(TRIM(CONCAT_WS(' ', owner.first_name, owner.last_name)), '') AS assigned_mho_name, (i.assigned_mho <=> ?) AS assigned_to_me"}
         FROM patient_intakes i JOIN residents r ON r.id=i.resident_id JOIN barangays b ON b.id=i.barangay_id
-        WHERE ${conditions.join(' AND ')} ORDER BY ${order} LIMIT 21 OFFSET ${offset}`,params);
-    const result = { data:rows.slice(0,20), has_more:rows.length>20 };
+        ${bhw ? '' : 'LEFT JOIN users owner ON owner.system_id=CONVERT(i.assigned_mho USING utf8mb4) COLLATE utf8mb4_general_ci'}
+        WHERE ${conditions.join(' AND ')} ORDER BY ${order} LIMIT ${limit+1} OFFSET ${offset}`,bhw ? params : [user.system_id,...params]);
+    const result = { data:rows.slice(0,limit), has_more:rows.length>limit };
+    if (!bhw) {
+        const [[{total}]] = await db.execute(`SELECT COUNT(*) AS total
+            FROM patient_intakes i JOIN residents r ON r.id=i.resident_id JOIN barangays b ON b.id=i.barangay_id
+            WHERE ${conditions.join(' AND ')}`,params);
+        result.total_pages = Math.ceil(Number(total)/limit);
+    }
+    if (!bhw && result.data.some(row => row.state === 'arrived' && row.assigned_to_me)) {
+        const [staff] = await db.execute(`SELECT system_id, NULLIF(TRIM(CONCAT_WS(' ', first_name, last_name)), '') AS name
+            FROM users WHERE role='mho' AND status='approved' ORDER BY last_name,first_name,system_id`);
+        result.assignment_staff = staff;
+    }
     if (patientHistory && page === 1) {
         const [[referral]] = await db.execute(`SELECT i.state,i.assessed_at FROM patient_intakes i
             WHERE ${conditions.join(' AND ')} AND i.state<>'saved'
@@ -224,20 +251,50 @@ const actions = {
     follow_up_note: { from:'follow_up', to:'follow_up', audit:'Barangay Follow-up Updated' },
     request: { from:'saved', to:'requested', audit:'Referral Requested' }
 };
+function requireAssignedMho(record, systemId) {
+    if (!record.assigned_mho) throw invalid('Claim this referral before continuing.',409);
+    if (record.assigned_mho !== systemId) throw invalid('This referral is assigned to another MHO staff member. Refresh the referral list.',409);
+}
+
+async function changeAssignment(connection,user,record,input) {
+    if (record.state !== 'arrived') throw invalid('This referral is no longer awaiting MHO action. Refresh the list.',409);
+    const previous = record.assigned_mho;
+    if (input.action === 'claim') {
+        if (previous) throw invalid('This referral has already been claimed. Refresh the list.',409);
+        await connection.execute('UPDATE patient_intakes SET assigned_mho=? WHERE id=?',[user.system_id,record.id]);
+        await audit(connection,user,record.id,'Referral Claimed',{assigned_to:user.system_id});
+        return;
+    }
+    requireAssignedMho(record,user.system_id);
+    if (input.expected_assignee !== previous) throw invalid('The assignment changed. Refresh the list before handing it over.',409);
+    const target = plain(input.assignee,'MHO staff account',50);
+    const reason = plain(input.reason,'handover reason',500);
+    if (target === previous) throw invalid('Choose a different MHO staff member.');
+    const [[staff]] = await connection.execute("SELECT system_id FROM users WHERE system_id=? AND role='mho' AND status='approved' FOR UPDATE",[target]);
+    if (!staff || staff.system_id === previous) throw invalid('Choose a different active MHO staff member.');
+    await connection.execute('UPDATE patient_intakes SET assigned_mho=? WHERE id=?',[staff.system_id,record.id]);
+    await audit(connection,user,record.id,'Referral Handed Over',{assigned_from:previous,assigned_to:staff.system_id,reason});
+}
+
 async function changeIntake(db,user,id,input) {
     const name = input.action;
     const action = Object.hasOwn(actions,name) && actions[name];
     const barangayAction = ['request','follow_up_done','follow_up_note'].includes(name);
-    if (!action || (user.role === 'bhw') !== barangayAction) throw invalid('This action is unavailable for your role.',403);
+    const assignmentAction = name === 'claim' || name === 'handover';
+    if (assignmentAction ? user.role !== 'mho' : !action || user.role !== (barangayAction ? 'bhw' : 'mho')) {
+        throw invalid('This action is unavailable for your role.',403);
+    }
     return transaction(db,async connection => {
         const [[record]] = await connection.execute('SELECT * FROM patient_intakes WHERE id=? FOR UPDATE',[id]);
         if (!record || (barangayAction && Number(record.barangay_id)!==Number(user.barangay_id)))
             throw invalid('The intake is unavailable.',404);
+        if (assignmentAction) return changeAssignment(connection,user,record,input);
         if (record.state!==action.from) throw invalid('The referral changed. Refresh the list before continuing.',409);
         const fields = ['state=?'];
         const params = [action.to];
         if (action.time) fields.push(action.time+'=NOW()');
         if (name==='complete'||name==='follow_up') {
+            requireAssignedMho(record,user.system_id);
             fields.push('outcome=?');params.push(plain(input.note,'outcome or follow-up instructions',500));
             if (!record.assessed_at) {
                 fields.push('assessed_at=NOW()','assessed_by=?');
@@ -260,7 +317,7 @@ async function changeIntake(db,user,id,input) {
     });
 }
 
-async function lockReferralAssessment(connection,input,barangay,actorRole) {
+async function lockReferralAssessment(connection,input,barangay,actorRole,systemId) {
     if (input.intake_id == null) return null;
     if (actorRole !== 'MHO') throw invalid('Only MHO clinical entry can assess a referral.',403);
     const id = positiveId(input.intake_id,'referral');
@@ -268,7 +325,8 @@ async function lockReferralAssessment(connection,input,barangay,actorRole) {
     if (!record || Number(record.barangay_id)!==barangay || Number(record.resident_id)!==Number(input.resident_id))
         throw invalid('The patient and barangay must match the original referral.',409);
     if (record.state!=='arrived'||record.assessed_at) throw invalid('Only an arrived referral awaiting assessment can be assessed.',409);
-    return id;
+    requireAssignedMho(record,systemId);
+    return record;
 }
 
 async function linkReferralAssessment(connection,id,caseId,systemId) {

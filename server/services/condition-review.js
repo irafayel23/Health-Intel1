@@ -33,7 +33,7 @@ function createConditionReview(db) {
 
         async queue() {
             const [data] = await db.execute(`SELECT h.id,h.patient_name,h.barangay_id,b.name AS barangay_name,
-                            DATE_FORMAT(h.date_recorded,'%Y-%m-%d') AS date_recorded,h.severity,h.status,h.is_archived,
+                            DATE_FORMAT(h.date_recorded,'%Y-%m-%d') AS date_recorded,h.status,h.is_archived,
                             h.disease_reported,h.condition_source,h.disease_review_status,h.disease_review_note,h.encoded_by
                             FROM health_cases h LEFT JOIN barangays b ON b.id=h.barangay_id
                             WHERE h.disease_review_status IN ('Pending','Clarification') ORDER BY h.created_at,h.id`);
@@ -91,7 +91,7 @@ function createConditionReview(db) {
                                 'This name exists in the active or archived registry. Select it or ask Admin to restore it.',
                                 409
                             );
-                        // Category/classification are legacy metadata, not patient severity or an official mapping.
+                        // Category/classification are legacy metadata, separate from clinical assessment.
                         const [created] = await connection.execute(
                             connection.normalizedSchema
                                 ? "INSERT INTO disease_registry(name,category,classification,status) VALUES(?,'morbidity','Standard','Active')"

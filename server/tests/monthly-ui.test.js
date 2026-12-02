@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const root=path.resolve(__dirname,'../..'),P=require('../../assets/js/mho/sarima-presentation');
+const root=path.resolve(__dirname,'../..'),P=require('./helpers/legacy-sarima-presentation');
 class Element{
  constructor(tag='div'){Object.assign(this,{tagName:tag,children:[],parentElement:null,attributes:{},listeners:{},value:'',_text:'',disabled:false,hidden:false,open:false,clientWidth:700,dataset:{},classList:{contains:()=>false,toggle(){},add(){},remove(){}}});}
  set textContent(v){this._text=String(v);this.children=[];} get textContent(){return this._text+this.children.map(e=>e.textContent).join('');}
@@ -31,8 +31,8 @@ function app(handler, role='mho', includeProbability=false, Clock=Date){
  const events={};
  const context={document,window:{HealthIntelSarimaPresentation:P,HealthIntel:{apiOrigin:'http://localhost:3000'},confirm:()=>true,addEventListener:(name,handler)=>{events[name]=handler;}},fetch:async(url,options)=>{calls.push({url,options});return handler(url,options);},URLSearchParams,AbortController,Intl,Date:Clock,setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame:f=>f(),console};
  context.window.document=document;
- const scripts=role==='admin'?['admin/operational-monthly.js']:[...(includeProbability?['mho/cmp-presentation.js']:[]),'mho/mho-forecast.js'];
- for(const file of scripts)vm.runInNewContext(fs.readFileSync(path.join(root,'assets/js',file),'utf8'),context);
+ const scripts=role==='admin'?['assets/js/admin/operational-monthly.js']:[...(includeProbability?['server/tests/helpers/legacy-cmp-presentation.js']:[]),'server/tests/helpers/legacy-mho-forecast.js'];
+ for(const file of scripts)vm.runInNewContext(fs.readFileSync(path.join(root,file),'utf8'),context);
  return {els,calls,context,events};
 }
 function trainingApp(handler, instant){

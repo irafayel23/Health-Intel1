@@ -68,10 +68,9 @@ function renderWeeklyCases(doc, rows, heading) {
     const bottom = () => doc.page.height - doc.page.margins.bottom;
     const columns = [
         { label: 'Date Recorded', x: 60, width: 100, font: 'Helvetica', color: '#0f172a' },
-        { label: 'Recorded condition', x: 170, width: 135, font: 'Helvetica-Bold', color: '#163546' },
-        { label: 'Age group', x: 315, width: 65, font: 'Helvetica', color: '#0f172a' },
-        { label: 'Recorded Severity', x: 390, width: 80, font: 'Helvetica', color: '#425c6a' },
-        { label: 'Status', x: 480, width: 55, font: 'Helvetica-Bold', color: '#163546' }
+        { label: 'Recorded condition', x: 170, width: 215, font: 'Helvetica-Bold', color: '#163546' },
+        { label: 'Age group', x: 395, width: 65, font: 'Helvetica', color: '#0f172a' },
+        { label: 'Status', x: 470, width: 65, font: 'Helvetica-Bold', color: '#163546' }
     ];
     const header = () => {
         const y = doc.y;
@@ -87,8 +86,7 @@ function renderWeeklyCases(doc, rows, heading) {
     };
     header();
     for (const row of rows) {
-        const severity = row.severity || 'Not recorded';
-        const values = [new Date(row.date_recorded).toLocaleDateString(), row.disease, row.age_group || 'Not recorded', severity, row.status];
+        const values = [new Date(row.date_recorded).toLocaleDateString(), row.disease, row.age_group || 'Not recorded', row.status];
         const height = Math.max(...columns.map((column, index) => {
             doc.font(column.font).fontSize(10);
             return doc.heightOfString(values[index], { width: column.width });
@@ -98,7 +96,7 @@ function renderWeeklyCases(doc, rows, heading) {
         doc.moveTo(50, y - 5).lineTo(545, y - 5).lineWidth(0.5).strokeColor('#cadbd9').stroke();
         columns.forEach((column, index) => {
             doc.font(column.font).fontSize(10)
-                .fillColor(index === 3 && severity === 'High Risk' ? '#dc2626' : column.color)
+                .fillColor(column.color)
                 .text(values[index], column.x, y, { width: column.width });
         });
         doc.y = y + height;

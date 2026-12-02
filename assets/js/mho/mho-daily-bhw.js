@@ -1,6 +1,6 @@
 (() => {
     const cards = [...document.querySelectorAll('.mho-case-card[data-case-mode]')];
-    const titles = { daily: 'Today’s BHW case entries', active: 'Active cases', recovered: 'Cleared / recovered', highRisk: 'Active high risk' };
+    const titles = { daily: 'Today’s BHW case entries', active: 'Active cases', recovered: 'Cleared / recovered' };
     const template = document.getElementById('daily-bhw-template');
     const field = id => document.getElementById('daily-bhw-' + id);
     const safe = value => HealthIntelEncoding.escape(String(value ?? ''));
@@ -77,7 +77,7 @@
                         analytics.barangay === 'all' ? 'All barangays' : analytics.barangay,
                         analytics.age === 'all' ? 'All age groups' : analytics.age + ' years'
                     ].join(' · ');
-                    field('type-heading').textContent = 'Severity';
+                    field('type-heading').hidden = true;
                     field('time-heading').textContent = 'Status';
                 }
                 async function load(requestedPage = 1) {
@@ -116,7 +116,7 @@
                             const key = daily ? row.entry_type + '-' + row.entry_id : 'case-' + row.case_id;
                             const details = daily
                                 ? `<td>${safe(row.entry_type)}</td><td>${time.format(new Date(Number(row.entered_at) * 1000))}<br><small>Case / visit: ${safe(HealthIntelDate.formatCaseDate(row.clinical_date))}</small></td>`
-                                : `<td><span data-severity="${safe(row.severity)}">${safe(row.severity || 'Not recorded')}</span></td><td>${safe(row.status || 'Not recorded')}</td>`;
+                                : `<td>${safe(row.status || 'Not recorded')}</td>`;
                             return `<tr data-patient-id="${id}" data-patient-kind="${kind}" data-entry-key="${safe(key)}" data-entry-type="${safe(row.entry_type)}" data-mho-hint="Show patient history">
                                 <td><button type="button" class="mho-patient-open text-blue-700 dark:text-blue-300 underline">${safe(row.patient_name || 'Name not recorded')}</button><br><small>REC-${Number(row.case_id)}</small></td>
                                 <td>${safe(row.barangay)}<br><small>${safe(row.purok || 'Purok not recorded')}</small></td>

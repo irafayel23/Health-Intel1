@@ -60,7 +60,7 @@ test('directory return-visit target is rechecked even beyond the latest 50 cases
         const admitted=await request('/mho/walk-in-cases','mho',{...payload,visit:{...payload.visit,nature_of_visit:'New admission'}});assert.equal(admitted.status,201);assert.equal((await admitted.json()).new_case,false);
         const [[after]]=await fixture.db.execute('SELECT COUNT(*) AS total FROM health_cases');assert.equal(after.total,before.total);
         const profile=await (await request('/mho/patients/resident/'+fixture.residents[0])).json();assert.equal(profile.visits.length,14);assert.ok(profile.visits.some(v=>v.nature_of_visit==='Follow-up visit'&&v.blood_pressure==='125/85'));
-        const original=profile.history.find(h=>h.id===fixture.cases[0]);assert.equal(original.severity,'Mild');assert.equal(original.date_recorded,'2025-01-01');assert.equal(original.status,'Active');
+        const original=profile.history.find(h=>h.id===fixture.cases[0]);assert.ok(!Object.hasOwn(original,'severity'));assert.equal(original.date_recorded,'2025-01-01');assert.equal(original.status,'Active');
     }finally{if(extras.length)await fixture.db.execute('DELETE FROM health_cases WHERE id IN ('+extras.map(()=>'?').join(',')+')',extras);}
 });
 test('logout persists server revocation, cannot be replayed, and keeps other accounts active',async()=>{

@@ -7,7 +7,7 @@ const { loadDataset, aggregateDataset, registerDatasetAnalytics, LABEL, SOURCE_H
 const { DISEASES, BARANGAYS } = require('../services/seasonal6200-sarima-demo');
 const rows = loadDataset();
 // Independent raw CSV sums, separate from the aggregation implementation.
-const raw = fs.readFileSync(path.join(__dirname, '../../datasets/combined_historical_cases.csv'), 'utf8').trim().split(/\r?\n/).slice(1).map(line => { const [month, barangay, disease, count] = line.split(','); return { month, barangay, disease, count: Number(count) }; });
+const raw = fs.readFileSync(path.join(__dirname, '../../datasets/scenarios/seasonal6200-20261102/combined_monthly.csv'), 'utf8').trim().split(/\r?\n/).slice(1).map(line => { const [month, barangay, disease, count] = line.split(','); return { month, barangay, disease, count: Number(count) }; });
 test('preserved CSV contains 3150 unique monthly scopes, 6200 cases and all 70 combinations', () => {
     assert.equal(rows.length, 3150); assert.equal(raw.reduce((n, row) => n + row.count, 0), 6200);
     assert.equal(new Set(raw.map(row => row.barangay + '|' + row.disease)).size, 70);
@@ -51,6 +51,20 @@ test('HTTP dataset endpoints enforce own BHW scope and exact roles, keeping oper
         assert.equal((await get('/api/bhw/dataset-analytics', 'bhw', 0)).status, 403);
         assert.equal((await get('/api/mho/dataset-analytics', 'bhw')).status, 403);
         assert.equal((await get('/api/mho/dataset-analytics', 'mho')).data.total, 6200);
+        assert.equal((await get('/api/mho/descriptive-analytics', 'bhw')).status, 403);
+        const {status, data} = await get('/api/mho/descriptive-analytics', 'mho');
+        assert.equal(status, 200);
+        assert.equal(data.series.length, 70);
+        assert.equal(data.months.length, 47);
+        assert.deepEqual(data.months.slice(-2), ['2026-10', '2026-11']);
+        assert.deepEqual(data.synthetic_extension_months, ['2026-10', '2026-11']);
+        assert.deepEqual([-2, -1].map(i => data.series.reduce((total, group) => total + group.counts.at(i), 0)), [132, 118]);
+        assert.equal(data.series.flatMap(group => group.counts).reduce((n, x) => n + x, 0), 6450);
+        const may = data.months.indexOf('2023-05');
+        for (const group of data.series) {
+            assert.equal(group.counts.length, 47);
+            assert.equal(group.counts[may], raw.find(row => row.month === '2023-05' && row.barangay === group.barangay && row.disease === group.disease).count);
+        }
     } finally { await new Promise(resolve => server.close(resolve)); }
 });
 test('MHO barangay report matches the CSV and downloads a scoped PDF', async () => {
@@ -97,7 +111,7 @@ test('both dashboards retain their layouts without the standalone dataset select
             assert.match(html, /data-forecast-board="mho"/);
             assert.match(html, /forecast-board\.js\?v=/);
         } else {
-            assert.doesNotMatch(html, /view-predictive|data-forecast-board|forecast-board\.(?:js|css)/);
+            assert.match(html, /data-forecast-board="bhw" data-prediction-source="approved"/);
         }
         assert.doesNotMatch(html, /forecast-legacy|predictive-disease-select|run-forecast-button|mho-forecast\.js\?v=/);
     }
@@ -117,7 +131,8 @@ test('portal markup keeps existing operational widgets within their view and pre
    assert(parents.get('bhw-today-title').includes('view-reports'));
    for(const id of ['bhwActivityChart','bhwDashboardTrendChart','bhw-dashboard-total'])assert(parents.get(id).includes(dashboard));
   } else {
-   assert(parents.get('stat-total').includes(dashboard));
+   assert(parents.get('descriptive-summary').includes(dashboard));
+   assert(!parents.has('stat-total'));
    assert(!parents.get('view-predictive').includes(dashboard));
    assert(!parents.get('view-predictive').includes('view-analytics'));
   }

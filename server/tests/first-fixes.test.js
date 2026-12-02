@@ -209,22 +209,17 @@ test('BHW and MHO heatmaps show disease aggregates for each recorded severity', 
             assert.equal(response.status, 200);
             const { data } = await response.json();
             assert.equal(data.length, role === 'bhw' ? 1 : 7);
-            assert.ok(data.every(row => row.high_risk_diseases.reduce((sum, item) => sum + item.cases, 0) === row.severity_counts.high_risk));
-            for (const key of ['mild', 'monitored', 'high_risk']) {
-                assert.ok(data.every(row => row.diseases_by_severity[key].reduce((sum, item) => sum + item.cases, 0) === row.severity_counts[key]));
-                assert.ok(data.every(row => row.diseases_by_severity[key].every(item => Object.keys(item).sort().join(',') === 'cases,disease')));
-            }
+            assert.ok(data.every(row => row.diseases.reduce((sum, item) => sum + item.cases, 0) === row.cases));
+            assert.ok(data.every(row => row.diseases.every(item => Object.keys(item).sort().join(',') === 'cases,disease')));
             const own = data.find(row => row.id === ownBarangay);
-            assert.equal(own.high_risk_diseases.find(item => item.disease === firstDisease).cases, 2);
-            assert.equal(own.diseases_by_severity.mild.find(item => item.disease === firstDisease).cases, 1);
-            assert.equal(own.diseases_by_severity.monitored.find(item => item.disease === firstDisease).cases, 1);
-            assert.equal(own.high_risk_diseases.find(item => item.disease === secondDisease).cases, 1);
-            if (role === 'mho') assert.equal(data.find(row => row.id === otherBarangay).high_risk_diseases.find(item => item.disease === secondDisease).cases, 1);
+            assert.equal(own.diseases.find(item => item.disease === firstDisease).cases, 4);
+            assert.equal(own.diseases.find(item => item.disease === secondDisease).cases, 1);
+            if (role === 'mho') assert.equal(data.find(row => row.id === otherBarangay).diseases.find(item => item.disease === secondDisease).cases, 1);
             else assert.ok(data.every(row => row.id === ownBarangay));
             assert.ok(data.every(row => !('patient_name' in row) && !('resident_id' in row)));
             const filtered = await (await request('/api/heatmap-data?disease=' + encodeURIComponent(firstDisease), role)).json();
-            assert.deepEqual(filtered.data.find(row => row.id === ownBarangay).high_risk_diseases, [{ disease: firstDisease, cases: 2 }]);
-            if (role === 'mho') assert.deepEqual(filtered.data.find(row => row.id === otherBarangay).high_risk_diseases, []);
+            assert.deepEqual(filtered.data.find(row => row.id === ownBarangay).diseases, [{ disease: firstDisease, cases: 2 }]);
+            if (role === 'mho') assert.deepEqual(filtered.data.find(row => row.id === otherBarangay).diseases, []);
             else assert.ok(filtered.data.every(row => row.id === ownBarangay));
         }
     } finally {
