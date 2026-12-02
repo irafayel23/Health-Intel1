@@ -353,11 +353,12 @@
   font-size: .8rem;
   color: var(--case-map-text);
 }
-.case-map-count-scale :is(th, td) { padding: 2px 5px; text-align: center; }
-.case-map-count-scale th:first-child { text-align: left; }
+.case-map-count-scale :is(th, td) { padding: 2px 5px; }
+.case-map-count-scale th { text-align: left; }
+.case-map-count-scale thead th:last-child { text-align: right; }
 .case-map-count-scale tbody th { font-weight: 550; }
 .case-map-count-scale thead { border-bottom: 1px solid var(--case-map-line); }
-.case-map-count-scale .case-map-disease-swatch { display: block; width: 19px; height: 12px; margin: auto; border: 1px solid #64748b; border-radius: 3px; }
+.case-map-shade-ramp { display: block; height: 10px; border: 1px solid #64748b; border-radius: 5px; }
 .case-map-disease-name { display: flex; align-items: center; gap: 6px; }
 .case-map-disease-swatch { width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; }
 .case-map-popup :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip) {

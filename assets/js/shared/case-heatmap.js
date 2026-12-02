@@ -28,20 +28,16 @@
     const views = [...section.querySelectorAll('[data-map-view]')];
     const legend = section.querySelector('[data-map-disease-legend]');
     const barangayColors = new Map([
-        ['Alegria', '#6c438e'],
-        ['Blumentritt', '#173d8b'],
-        ['Caliban', '#187a9d'],
-        ['Cansilayan', '#aa582c'],
-        ['Minoyan', '#75634d'],
-        ['Sta. Rosa', '#a44061'],
+        ['Alegria', '#6B5970'],
+        ['Blumentritt', '#555973'],
+        ['Caliban', '#8097A5'],
+        ['Cansilayan', '#A4867D'],
+        ['Minoyan', '#7B6E6E'],
+        ['Sta. Rosa', '#B9959F'],
         ['Salvacion', '#555ca5']
     ]);
-    const countBands = [
-        {max:5, shade:.25, label:'1–5'},
-        {max:10, shade:.47, label:'6–10'},
-        {max:20, shade:.72, label:'11–20'},
-        {max:Infinity, shade:1, label:'21+'}
-    ];
+    const lightestShade = .18;
+    const shadeHalfPoint = 12;
     let options, map, layers, request, leafletRequest;
     let mode = 'summary';
     let summaryLayers, heatLayers, mapBounds;
@@ -68,14 +64,15 @@
         const outline = {className:'case-map-heat-boundary', color, weight:2, opacity:1};
         if (row.cases == null) return {...outline, color:'#64748b', fillColor:'#94a3b8', fillOpacity:.36, dashArray:'5 4'};
         if (row.cases === 0) return {...outline, fillColor:color, fillOpacity:0};
-        const {shade} = countBands.find(band => row.cases <= band.max);
+        // Use the same continuous scale across places and filters so a given count keeps its shade.
+        const shade = lightestShade + (1 - lightestShade) * row.cases / (row.cases + shadeHalfPoint);
         return {...outline, fillColor:tint(color, shade), fillOpacity:.9};
     }
 
     function renderLegend() {
         const table = legend.querySelector('table');
         const header = table.createTHead().insertRow();
-        for (const label of ['Barangay', ...countBands.map(band => band.label)]) {
+        for (const label of ['Barangay', 'Lighter', 'Darker']) {
             const cell = node('th', label);
             cell.scope = 'col';
             header.append(cell);
@@ -86,15 +83,16 @@
             const heading = node('th', name);
             heading.scope = 'row';
             row.append(heading);
-            for (const {shade, label} of countBands) {
-                const cell = row.insertCell();
-                const chip = swatch(tint(color, shade));
-                chip.title = name + ' · ' + label + ' cases';
-                cell.append(chip);
-            }
+            const cell = row.insertCell();
+            cell.colSpan = 2;
+            const ramp = node('span');
+            ramp.className = 'case-map-shade-ramp';
+            ramp.style.backgroundImage = 'linear-gradient(to right, ' + tint(color, lightestShade) + ', ' + color + ')';
+            ramp.setAttribute('aria-hidden', 'true');
+            cell.append(ramp);
         }
         legend.querySelector('[data-map-legend-note]').textContent =
-            'Match the fill to the barangay’s row. Darker shades mean more cases. Outline only means zero. Gray dashes mean no confirmed count.';
+            'Each color represents a barangay. Lighter shades show fewer cases, and darker shades show more cases for the selected month and disease. An outline means zero cases. Gray dashes mean no confirmed count.';
     }
 
     function updateView() {
