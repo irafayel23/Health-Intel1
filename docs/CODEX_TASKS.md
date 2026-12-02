@@ -8336,3 +8336,5 @@ Added server/services/operational-cmp.js, server/forecasting/conditional-cmp/fro
 - 2026-11-20 10:40:03 +08:00 | CODEX-1 | BACKUP-STATUS-COPY | **Completed** locally and on Azure. Writer released.
 
 - 2026-11-20 10:53:21 +08:00 | CODEX-1 | BACKUP-SCHEDULE-LABEL | **Completed** locally and on Azure. Writer released.
+
+- **GITHUB-SYSTEM-SYNC** — Completed in the isolated release checkout. Owner identity unconfirmed. User authorized publishing the runnable sources and 47-month CSVs to GitHub main. Evidence includes the exact local/Azure analytics dataset match, 20 passing dataset and map checks, both startup checks on a disposable MariaDB bootstrap and successful validation of 70 study forecast series. Writer released.

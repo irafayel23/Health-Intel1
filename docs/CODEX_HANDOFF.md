@@ -3552,3 +3552,5 @@ Next releases must preserve the two reconciled Azure account guards and compare 
 > 2026-11-20 10:40:03 +08:00 Superadmin backup availability wording is live locally and on Azure.
 
 > 2026-11-20 10:53:21 +08:00 The planned schedule label is live locally and on Azure. Automatic off-server backups are not enabled.
+
+- GitHub main has the 47-month aggregate CSVs and an installable local study package sourced from f16b81c. The repository root remains the Azure application source. The fresh-install schema is in server/setup/schema.sql.example. Production database configuration and records are installation-specific.

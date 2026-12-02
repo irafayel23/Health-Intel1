@@ -1,0 +1,408 @@
+-- Health-Intel normalized schema for an empty MariaDB development database.
+
+-- Reference data consists of the seven pilot barangays and the schema version.
+
+SET NAMES utf8mb4;
+
+SET @health_intel_previous_fk_checks = @@FOREIGN_KEY_CHECKS;
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+CREATE TABLE `account_active_sessions` (
+  `system_id` varchar(50) NOT NULL,
+  `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `session_epoch` bigint(20) unsigned NOT NULL,
+  `password_version` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `expires_at` bigint(20) unsigned NOT NULL,
+  PRIMARY KEY (`system_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `account_session_epochs` (
+  `system_id` varchar(50) NOT NULL,
+  `epoch` bigint(20) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`system_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `barangays` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL,
+  `total_population` int(11) DEFAULT 0,
+  `latitude` decimal(10,6) DEFAULT NULL,
+  `longitude` decimal(10,6) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `case_condition_reviews` (
+  `case_id` int(11) NOT NULL,
+  `reported_condition` varchar(255) DEFAULT NULL,
+  `condition_source` varchar(500) DEFAULT NULL,
+  `review_status` enum('Recorded','Pending','Clarification','Reviewed') NOT NULL DEFAULT 'Recorded',
+  `review_note` varchar(1000) DEFAULT NULL,
+  `reviewed_by` varchar(50) DEFAULT NULL,
+  `reviewed_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`case_id`),
+  KEY `idx_condition_review_queue` (`review_status`,`case_id`),
+  CONSTRAINT `fk_normalized_review_case` FOREIGN KEY (`case_id`) REFERENCES `health_cases` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `case_locations` (
+  `case_id` int(11) NOT NULL,
+  `barangay_id` int(11) DEFAULT NULL,
+  `purok` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`case_id`),
+  KEY `idx_case_location_barangay` (`barangay_id`),
+  CONSTRAINT `fk_normalized_location_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`),
+  CONSTRAINT `fk_normalized_location_case` FOREIGN KEY (`case_id`) REFERENCES `health_cases` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `case_source_records` (
+  `case_id` int(11) NOT NULL,
+  `has_identity_snapshot` tinyint(1) NOT NULL DEFAULT 0,
+  `first_name` varchar(255) DEFAULT NULL,
+  `last_name` varchar(255) DEFAULT NULL,
+  `suffix` varchar(20) DEFAULT NULL,
+  `birthdate` date DEFAULT NULL,
+  `reported_age` int(11) DEFAULT NULL,
+  `source_name` varchar(255) DEFAULT NULL,
+  `condition_label` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`case_id`),
+  CONSTRAINT `fk_normalized_source_case` FOREIGN KEY (`case_id`) REFERENCES `health_cases` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `case_visits` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `case_id` int(11) NOT NULL,
+  `consultation_date` date NOT NULL,
+  `consultation_time` time DEFAULT NULL,
+  `transaction_mode` enum('Walk-in','Visited','Referral') NOT NULL,
+  `nature_of_visit` enum('New consultation/case','New admission','Follow-up visit') NOT NULL,
+  `referred_by` varchar(500) DEFAULT NULL,
+  `referral_reason` varchar(1000) DEFAULT NULL,
+  `blood_pressure` varchar(7) DEFAULT NULL,
+  `temperature_c` decimal(5,2) DEFAULT NULL,
+  `height_cm` decimal(6,2) DEFAULT NULL,
+  `weight_kg` decimal(7,2) DEFAULT NULL,
+  `severity` enum('Mild','Monitored','High Risk') DEFAULT NULL,
+  `remarks` text DEFAULT NULL,
+  `encoded_by` varchar(50) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `next_followup_date` date DEFAULT NULL,
+  `followup_instructions` varchar(2000) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_case_visits_case_date` (`case_id`,`consultation_date`,`id`),
+  CONSTRAINT `fk_case_visits_case` FOREIGN KEY (`case_id`) REFERENCES `health_cases` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `daily_report_submissions` (
+  `report_date` date NOT NULL,
+  `barangay_id` int(11) NOT NULL,
+  `case_count` int(10) unsigned NOT NULL,
+  `consultation_count` int(10) unsigned NOT NULL,
+  `first_submitted_at` datetime NOT NULL,
+  `submitted_at` datetime NOT NULL,
+  `submitted_by` varchar(50) NOT NULL,
+  `report_snapshot` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`report_snapshot`)),
+  `withdrawn_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`report_date`,`barangay_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `disease_registry` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL,
+  `category` enum('morbidity','mortality') DEFAULT 'morbidity',
+  `classification` varchar(50) DEFAULT 'Low Risk',
+  `status` enum('Active','Archived') DEFAULT 'Active',
+  `deleted_at` datetime DEFAULT NULL,
+  `qa_name_key` varchar(255) GENERATED ALWAYS AS (nullif(lcase(trim(`name`)),'')) STORED,
+  `is_archived` tinyint(1) GENERATED ALWAYS AS (if(`status` = 'Archived',1,0)) VIRTUAL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_registry_name_key` (`qa_name_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `forecast_population_approvals` (
+  `barangay` varchar(100) NOT NULL,
+  `as_of` date NOT NULL,
+  `residents` int(10) unsigned NOT NULL,
+  `source` varchar(255) NOT NULL,
+  `approved_by` varchar(50) NOT NULL,
+  `approved_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`barangay`,`as_of`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `forecast_preparedness_revisions` (
+  `plan_id` char(36) NOT NULL,
+  `revision` int(11) NOT NULL,
+  `target_month` char(7) NOT NULL,
+  `disease` varchar(100) NOT NULL,
+  `scope` varchar(100) NOT NULL,
+  `payload` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`payload`)),
+  `updated_by` varchar(50) NOT NULL,
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`plan_id`,`revision`),
+  KEY `forecast_plan_scope` (`target_month`,`disease`,`scope`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `health_cases` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `resident_id` int(11) DEFAULT NULL,
+  `remarks` text DEFAULT NULL,
+  `encoded_by` varchar(50) DEFAULT NULL,
+  `status` enum('Active','Cleared','Deceased') DEFAULT 'Active',
+  `severity` enum('Mild','Monitored','High Risk') DEFAULT 'Monitored',
+  `date_recorded` date DEFAULT NULL,
+  `created_at` datetime DEFAULT current_timestamp(),
+  `updated_at` datetime DEFAULT NULL ON UPDATE current_timestamp(),
+  `deleted_at` datetime DEFAULT NULL,
+  `is_archived` tinyint(1) DEFAULT 0,
+  `disease_id` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `recorded_by` (`encoded_by`),
+  KEY `fk_resident` (`resident_id`),
+  KEY `idx_disease_review_queue` (`is_archived`,`id`),
+  KEY `fk_case_disease_registry` (`disease_id`),
+  CONSTRAINT `fk_case_disease_registry` FOREIGN KEY (`disease_id`) REFERENCES `disease_registry` (`id`),
+  CONSTRAINT `fk_resident` FOREIGN KEY (`resident_id`) REFERENCES `residents` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `health_cases_ibfk_3` FOREIGN KEY (`encoded_by`) REFERENCES `users` (`system_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `login_attempt_limits` (
+  `account_key` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `failure_count` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `lock_level` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `blocked_until` bigint(20) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`account_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `normalization_migrations` (
+  `version` varchar(100) NOT NULL,
+  `applied_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `password_resets` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `email` varchar(255) NOT NULL,
+  `token` varchar(255) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `patient_intakes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `request_key` char(36) NOT NULL,
+  `resident_id` int(11) NOT NULL,
+  `barangay_id` int(11) NOT NULL,
+  `visit_date` date NOT NULL,
+  `concern` varchar(1000) NOT NULL,
+  `recorded_by` varchar(50) NOT NULL,
+  `source_case_id` int(11) DEFAULT NULL,
+  `destination` varchar(120) DEFAULT NULL,
+  `referral_reason` varchar(500) DEFAULT NULL,
+  `state` enum('saved','requested','sent','acknowledged','arrived','follow_up','closed') NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `sent_at` datetime DEFAULT NULL,
+  `acknowledged_at` datetime DEFAULT NULL,
+  `arrived_at` datetime DEFAULT NULL,
+  `assessed_at` datetime DEFAULT NULL,
+  `assessed_by` varchar(50) DEFAULT NULL,
+  `case_id` int(11) DEFAULT NULL,
+  `outcome` varchar(500) DEFAULT NULL,
+  `follow_up_due` date DEFAULT NULL,
+  `follow_up_result` varchar(500) DEFAULT NULL,
+  `closed_at` datetime DEFAULT NULL,
+  `assigned_mho` varchar(50) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `intake_request` (`recorded_by`,`request_key`),
+  KEY `intake_barangay` (`barangay_id`,`id`),
+  KEY `intake_queue` (`state`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `predictions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `barangay_id` int(11) DEFAULT NULL,
+  `disease_id` int(11) DEFAULT NULL,
+  `predicted_date` date DEFAULT NULL,
+  `predicted_cases` float DEFAULT NULL,
+  `confidence_lower_bound` float DEFAULT NULL,
+  `confidence_upper_bound` float DEFAULT NULL,
+  `generated_at` datetime DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `barangay_id` (`barangay_id`),
+  KEY `disease_id` (`disease_id`),
+  CONSTRAINT `predictions_ibfk_1` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`),
+  CONSTRAINT `predictions_ibfk_2` FOREIGN KEY (`disease_id`) REFERENCES `disease_registry` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `prediction_month_reports` (
+  `month` char(7) NOT NULL,
+  `barangay` varchar(100) NOT NULL,
+  `digest` char(64) NOT NULL,
+  `confirmed_by` varchar(50) NOT NULL,
+  `confirmed_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`month`,`barangay`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `prediction_publications` (
+  `id` int(11) NOT NULL,
+  `run_id` char(36) DEFAULT NULL,
+  `published_by` varchar(50) DEFAULT NULL,
+  `published_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `prediction_runs` (
+  `id` char(36) NOT NULL,
+  `start_month` char(7) NOT NULL,
+  `cutoff` char(7) NOT NULL,
+  `status` varchar(20) NOT NULL,
+  `input_hash` char(64) NOT NULL,
+  `output_hash` char(64) DEFAULT NULL,
+  `created_by` varchar(50) NOT NULL,
+  `worker_pid` int(11) DEFAULT NULL,
+  `first_published_epoch` bigint(20) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `error` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `residents` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `first_name` varchar(100) DEFAULT NULL,
+  `last_name` varchar(100) DEFAULT NULL,
+  `birthdate` date DEFAULT NULL,
+  `purok` varchar(100) DEFAULT NULL,
+  `barangay_id` int(11) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `suffix` varchar(20) NOT NULL DEFAULT '',
+  `reported_age` int(11) DEFAULT NULL,
+  `source_name` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `barangay_id` (`barangay_id`),
+  CONSTRAINT `residents_ibfk_1` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `resident_death_reports` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `resident_id` int(11) NOT NULL,
+  `reported_death_date` date DEFAULT NULL,
+  `source` varchar(500) NOT NULL,
+  `note` varchar(1000) DEFAULT NULL,
+  `reported_by` varchar(50) NOT NULL,
+  `reported_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `status` enum('Pending','Confirmed','Rejected','Corrected') NOT NULL DEFAULT 'Pending',
+  `reviewed_by` varchar(50) DEFAULT NULL,
+  `reviewed_at` timestamp NULL DEFAULT NULL,
+  `review_reason` varchar(1000) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_death_report_resident_state` (`resident_id`,`status`,`id`),
+  KEY `idx_death_report_state` (`status`,`id`),
+  CONSTRAINT `fk_death_report_resident` FOREIGN KEY (`resident_id`) REFERENCES `residents` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `resident_vital_status` (
+  `resident_id` int(11) NOT NULL,
+  `is_deceased` tinyint(1) NOT NULL DEFAULT 0,
+  `death_date` date DEFAULT NULL,
+  `report_id` int(11) DEFAULT NULL,
+  `confirmed_by` varchar(50) DEFAULT NULL,
+  `confirmed_at` timestamp NULL DEFAULT NULL,
+  `version` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`resident_id`),
+  KEY `fk_vital_report` (`report_id`),
+  CONSTRAINT `fk_vital_report` FOREIGN KEY (`report_id`) REFERENCES `resident_death_reports` (`id`),
+  CONSTRAINT `fk_vital_resident` FOREIGN KEY (`resident_id`) REFERENCES `residents` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `revoked_api_sessions` (
+  `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `expires_at` bigint(20) unsigned NOT NULL,
+  PRIMARY KEY (`token_hash`),
+  KEY `idx_revoked_expiry` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `staff_access_resets` (
+  `system_id` varchar(50) NOT NULL,
+  `code_hash` char(64) NOT NULL,
+  `expires_at` bigint(20) unsigned NOT NULL,
+  `session_epoch` bigint(20) unsigned NOT NULL,
+  PRIMARY KEY (`system_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `staff_activations` (
+  `system_id` varchar(50) NOT NULL,
+  `first_name` varchar(100) NOT NULL,
+  `last_name` varchar(100) NOT NULL,
+  `employee_id` varchar(50) NOT NULL,
+  `role` varchar(12) NOT NULL,
+  `barangay_id` int(11) DEFAULT NULL,
+  `activation_hash` char(64) NOT NULL,
+  `expires_at` bigint(20) unsigned NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`system_id`),
+  UNIQUE KEY `employee_id` (`employee_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `staff_activation_emails` (
+  `system_id` varchar(50) NOT NULL,
+  `email` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `last_delivery` varchar(20) NOT NULL,
+  PRIMARY KEY (`system_id`),
+  UNIQUE KEY `email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `staff_admin_reviews` (
+  `employee_id` varchar(50) NOT NULL,
+  `requester` varchar(50) NOT NULL,
+  `reviewer` varchar(50) DEFAULT NULL,
+  `system_id` varchar(50) DEFAULT NULL,
+  PRIMARY KEY (`employee_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `staff_roster` (
+  `employee_id` varchar(50) NOT NULL,
+  `first_name` varchar(100) NOT NULL,
+  `last_name` varchar(100) NOT NULL,
+  `role` varchar(12) NOT NULL,
+  `barangay_id` int(11) DEFAULT NULL,
+  `email` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`employee_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `system_audit_logs` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` varchar(50) DEFAULT NULL,
+  `action` varchar(255) DEFAULT NULL,
+  `timestamp` datetime DEFAULT current_timestamp(),
+  `role` varchar(50) DEFAULT NULL,
+  `details` text DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `system_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `users` (
+  `system_id` varchar(50) NOT NULL,
+  `first_name` varchar(255) DEFAULT NULL,
+  `last_name` varchar(255) DEFAULT NULL,
+  `role` enum('bhw','mho','admin','superadmin') NOT NULL,
+  `barangay_id` int(11) DEFAULT NULL,
+  `password_hash` varchar(255) NOT NULL,
+  `status` enum('pending','approved','denied','suspended') DEFAULT 'pending',
+  `email` varchar(255) DEFAULT NULL,
+  `employee_id` varchar(50) DEFAULT NULL,
+  `created_at` datetime DEFAULT current_timestamp(),
+  `qa_email_key` varchar(255) GENERATED ALWAYS AS (nullif(lcase(trim(`email`)),'')) STORED,
+  PRIMARY KEY (`system_id`),
+  UNIQUE KEY `uq_users_email_key` (`qa_email_key`),
+  KEY `barangay_id` (`barangay_id`),
+  CONSTRAINT `users_ibfk_1` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+SET FOREIGN_KEY_CHECKS = @health_intel_previous_fk_checks;
+
+CREATE ALGORITHM=UNDEFINED SQL SECURITY INVOKER VIEW `case_records` AS select `h`.`id` AS `id`,`h`.`resident_id` AS `resident_id`,if(coalesce(`s`.`has_identity_snapshot`,0) = 1,`s`.`first_name`,`r`.`first_name`) AS `first_name`,if(coalesce(`s`.`has_identity_snapshot`,0) = 1,`s`.`last_name`,`r`.`last_name`) AS `last_name`,if(coalesce(`s`.`has_identity_snapshot`,0) = 1,`s`.`birthdate`,`r`.`birthdate`) AS `birthdate`,case when if(coalesce(`s`.`has_identity_snapshot`,0) = 1,`s`.`birthdate`,`r`.`birthdate`) is null then `s`.`reported_age` when `h`.`date_recorded` >= if(coalesce(`s`.`has_identity_snapshot`,0) = 1,`s`.`birthdate`,`r`.`birthdate`) then timestampdiff(YEAR,if(coalesce(`s`.`has_identity_snapshot`,0) = 1,`s`.`birthdate`,`r`.`birthdate`),`h`.`date_recorded`) else NULL end AS `age`,`l`.`purok` AS `purok`,`h`.`remarks` AS `remarks`,coalesce(`s`.`condition_label`,`d`.`name`,if(`cr`.`review_status` in ('Pending','Clarification'),'Pending classification',NULL)) AS `disease`,`l`.`barangay_id` AS `barangay_id`,`h`.`encoded_by` AS `encoded_by`,`h`.`status` AS `status`,`h`.`severity` AS `severity`,`h`.`date_recorded` AS `date_recorded`,`h`.`created_at` AS `created_at`,`h`.`updated_at` AS `updated_at`,`h`.`deleted_at` AS `deleted_at`,coalesce(`s`.`source_name`,trim(concat_ws(' ',if(coalesce(`s`.`has_identity_snapshot`,0) = 1,`s`.`first_name`,`r`.`first_name`),if(coalesce(`s`.`has_identity_snapshot`,0) = 1,`s`.`last_name`,`r`.`last_name`),nullif(if(coalesce(`s`.`has_identity_snapshot`,0) = 1,`s`.`suffix`,`r`.`suffix`),'')))) AS `patient_name`,`h`.`is_archived` AS `is_archived`,`h`.`disease_id` AS `disease_id`,coalesce(`cr`.`review_status`,'Recorded') AS `disease_review_status`,`cr`.`reported_condition` AS `disease_reported`,`cr`.`condition_source` AS `condition_source`,`cr`.`review_note` AS `disease_review_note`,`cr`.`reviewed_by` AS `disease_reviewed_by`,`cr`.`reviewed_at` AS `disease_reviewed_at`,if(coalesce(`s`.`has_identity_snapshot`,0) = 1,`s`.`suffix`,`r`.`suffix`) AS `suffix` from (((((`health_cases` `h` left join `residents` `r` on(`r`.`id` = `h`.`resident_id`)) left join `case_locations` `l` on(`l`.`case_id` = `h`.`id`)) left join `case_condition_reviews` `cr` on(`cr`.`case_id` = `h`.`id`)) left join `case_source_records` `s` on(`s`.`case_id` = `h`.`id`)) left join `disease_registry` `d` on(`d`.`id` = `h`.`disease_id`));
+
+CREATE ALGORITHM=UNDEFINED SQL SECURITY INVOKER VIEW `resident_records` AS select `r`.`id` AS `id`,`r`.`first_name` AS `first_name`,`r`.`last_name` AS `last_name`,coalesce(`r`.`source_name`,trim(concat_ws(' ',`r`.`first_name`,`r`.`last_name`,nullif(`r`.`suffix`,'')))) AS `patient_name`,`r`.`birthdate` AS `birthdate`,if(`r`.`birthdate` is null,`r`.`reported_age`,timestampdiff(YEAR,`r`.`birthdate`,cast(utc_timestamp() + interval 8 hour as date))) AS `age`,`r`.`purok` AS `purok`,`r`.`barangay_id` AS `barangay_id`,`r`.`created_at` AS `created_at`,`r`.`suffix` AS `suffix` from `residents` `r`;
+
+INSERT INTO barangays (id, name, latitude, longitude) VALUES (1, 'Blumentritt', '10.609090', '123.026559'), (2, 'Salvacion', '10.608659', '123.052159'), (3, 'Minoyan', '10.520368', '123.100288'), (4, 'Caliban', '10.581544', '123.070366'), (5, 'Cansilayan', '10.561107', '123.019461'), (6, 'Alegria', '10.642779', '123.088300'), (7, 'Sta. Rosa', '10.575881', '123.101480');
+
+INSERT INTO normalization_migrations (version) VALUES ('20261019_core_normalization_v1');

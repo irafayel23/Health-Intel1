@@ -35,3 +35,6 @@ credentials*.json
 
 # Private encrypted employee ID and selfie review evidence
 /server/private/
+
+# Reproducible localhost study package
+!/local-study/health-intel-local.zip
