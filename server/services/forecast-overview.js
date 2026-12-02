@@ -11,7 +11,9 @@ const { createConditionalCmp } = require('./conditional-pooled-cmp');
 const DEMO_HASH = 'b939526a39eea1d888c74f7794f0b93b9972ab91d2bbf03e5c832ef26db8eddb';
 
 function probabilityOf(row) {
-    return row && !row.reason ? { count: row.count, exact: row.exact, nearby: row.nearby, range80: row.range80, range95: row.range95 } : null;
+    if (!row || row.reason) return null;
+    return { count: row.count, exact: row.exact, nearby: row.nearby, range80: row.range80, range95: row.range95,
+        ...(Array.isArray(row.probabilities) ? { distribution: row.probabilities } : {}) };
 }
 
 function detail(fit) {
