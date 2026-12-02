@@ -241,6 +241,16 @@
         output.dataset.error = String(error);
     }
 
+    function historicalStatus(result) {
+        const [year, month] = result.period.split('-').map(Number);
+        const period = monthFormat.format(Date.UTC(year, month - 1, 1));
+        const confirmed = result.rows.length && result.rows.every(row => Number.isSafeInteger(row.cases) && row.cases >= 0);
+        if (!confirmed) return 'Historical data · ' + period + ' · Count unavailable';
+        const total = result.rows.reduce((sum, row) => sum + row.cases, 0);
+        const suffix = result.period >= options.periods.operational.first ? ' (generated)' : '';
+        return 'Historical data · ' + period + ' · ' + counts.format(total) + (total === 1 ? ' case' : ' cases') + suffix;
+    }
+
     function setOptions(control, entries, selected = control.value) {
         control.replaceChildren(...entries.map(([value, label]) => new Option(label, value)));
         control.value = entries.some(([value]) => value === selected) ? selected : entries[0][0];
@@ -399,7 +409,7 @@
             if (signal.aborted) return;
             try {
                 await draw(result, params.get('disease'), signal);
-                if (!signal.aborted) status('');
+                if (!signal.aborted) status(source === 'study' ? historicalStatus(result) : '');
             } catch (error) {
                 if (controller.signal.aborted) return;
                 container.hidden = true;
