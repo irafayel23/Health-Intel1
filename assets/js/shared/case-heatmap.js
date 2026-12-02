@@ -27,9 +27,24 @@
     ]);
     const views = [...section.querySelectorAll('[data-map-view]')];
     const legend = section.querySelector('[data-map-disease-legend]');
+    const barangayColors = new Map([
+        ['Alegria', '#6c438e'],
+        ['Blumentritt', '#173d8b'],
+        ['Caliban', '#187a9d'],
+        ['Cansilayan', '#aa582c'],
+        ['Minoyan', '#75634d'],
+        ['Sta. Rosa', '#a44061'],
+        ['Salvacion', '#555ca5']
+    ]);
+    const countBands = [
+        {max:5, shade:.25, label:'1–5'},
+        {max:10, shade:.47, label:'6–10'},
+        {max:20, shade:.72, label:'11–20'},
+        {max:Infinity, shade:1, label:'21+'}
+    ];
     let options, map, layers, request, leafletRequest;
     let mode = 'summary';
-    let mappedRows = [];
+    let summaryLayers, heatLayers, mapBounds;
     let hoverMarker;
     let hoverDismissed = false;
 
@@ -39,25 +54,41 @@
             .sort((first, second) => first.cases - second.cases);
     }
 
-    function haloIcon(bands, scale) {
-        const total = bands.reduce((sum, band) => sum + band.cases, 0);
-        const size = Math.round(scale * (36 + 96 * Math.sqrt(total / (total + 26))));
-        let edge = 0;
-        const stops = bands.flatMap(({color, cases}, index) => {
-            const bandStart = edge;
-            edge += cases * 100 / total;
-            const blend = Math.min((edge - bandStart) * .28, 3);
-            const last = index === bands.length - 1;
-            return [`${color}dd ${bandStart.toFixed(3)}% ${(edge - (last ? Math.max(blend, 8) : blend)).toFixed(3)}%`,
-                ...(last ? [`${color}00 100%`] : [])];
+    function tint(hex, strength) {
+        const base = Number.parseInt(hex.slice(1), 16);
+        const channels = [16, 8, 0].map(shift => {
+            const channel = (base >> shift) & 255;
+            return Math.round(255 + (channel - 255) * strength);
         });
-        const halo = node('span');
-        halo.className = 'case-map-disease-halo';
-        halo.style.backgroundImage = `radial-gradient(circle closest-side, ${stops.join(', ')})`;
-        halo.setAttribute('aria-hidden', 'true');
-        return window.L.divIcon({
-            className:'case-map-halo-marker', html:halo, iconSize:[size, size], iconAnchor:[size/2, size/2]
+        return 'rgb(' + channels.join(', ') + ')';
+    }
+
+    function heatStyle(row) {
+        const color = barangayColors.get(row.barangay);
+        const outline = {className:'case-map-heat-boundary', color, weight:2, opacity:1};
+        if (row.cases == null) return {...outline, color:'#64748b', fillColor:'#94a3b8', fillOpacity:.36, dashArray:'5 4'};
+        if (row.cases === 0) return {...outline, fillColor:color, fillOpacity:0};
+        const {shade} = countBands.find(band => row.cases <= band.max);
+        return {...outline, fillColor:tint(color, shade), fillOpacity:.9};
+    }
+
+    function renderLegend() {
+        const palette = [...barangayColors].map(([name, color]) => {
+            const item = node('li');
+            item.append(swatch(color), node('span', name));
+            return item;
         });
+        legend.querySelector('ul').replaceChildren(...palette);
+        const scale = node('p');
+        scale.className = 'case-map-count-scale';
+        scale.append(node('strong', 'Cases'), ...countBands.map(({shade, label}) => {
+            const chip = node('span');
+            chip.append(swatch(tint(barangayColors.get('Blumentritt'), shade)), node('span', label));
+            return chip;
+        }));
+        legend.append(scale);
+        legend.querySelector('[data-map-legend-note]').textContent =
+            'Darker fill means more cases for the selected month and disease. Outline only means zero. Gray dashes mean no confirmed count.';
     }
 
     function updateView() {
@@ -65,9 +96,12 @@
         container.classList.toggle('case-map-heat-mode', heat);
         for (const button of views) button.setAttribute('aria-pressed', String(button.dataset.mapView === mode));
         legend.hidden = !heat || container.hidden;
-        for (const {marker, summaryIcon, heatIcon} of mappedRows) {
-            marker.setIcon(heat && heatIcon ? heatIcon : summaryIcon);
-        }
+        if (!layers) return;
+        layers.removeLayer(heat ? summaryLayers : heatLayers);
+        layers.addLayer(heat ? heatLayers : summaryLayers);
+        map.options.zoomSnap = heat ? .25 : 1;
+        if (mapBounds.isValid()) map.fitBounds(mapBounds, {padding:heat ? [20,24] : [32,40], maxZoom:14, animate:false});
+        else map.setView([10.612, 123.0483], 12);
     }
 
     function node(tag, text) {
@@ -275,7 +309,6 @@
         const period = monthFormat.format(Date.UTC(year, month - 1, 1));
         const byPlace = new Map(result.rows.map(row => [row.barangay, row]));
         const markers = L.layerGroup();
-        mappedRows = [];
         const size = container.clientWidth < 600 ? 48 : 64;
         const boundaries = L.geoJSON(geo, {
             filter: feature => byPlace.has(feature.properties.name),
@@ -287,34 +320,45 @@
                 const icon = window.HealthIntelMapDetails.marker({activity:{observed_cases:row.cases}}, false);
                 const summaryIcon = L.divIcon({className:'heatmap-summary-marker', html:icon, iconSize:[size,size], iconAnchor:[size/2,size/2]});
                 const bands = diseaseBands(row);
-                const heatIcon = bands.length ? haloIcon(bands, size / 64) : null;
                 const marker = L.marker(layer.getBounds().getCenter(), {
-                    icon:mode === 'heat' && heatIcon ? heatIcon : summaryIcon,
+                    icon:summaryIcon,
                     title:row.barangay + ': ' + count
                 }).addTo(markers);
-                mappedRows.push({marker, summaryIcon, heatIcon});
                 marker.bindTooltip(node('span', row.barangay), {
                     permanent:true, direction:'bottom', offset:[0,size/2 - 3], className:'case-heatmap-place'
                 });
                 showDetails(marker, row, count, period, disease, bands);
             }
         });
-        layers = L.layerGroup([boundaries, markers]).addTo(map);
-        const legendItems = [...colors].filter(([name]) => disease === 'all' || disease === name).map(([name, color]) => {
-            const item = node('li');
-            item.append(swatch(color), node('span', name));
-            return item;
+        heatLayers = L.geoJSON(geo, {
+            filter: feature => byPlace.has(feature.properties.name),
+            style: feature => heatStyle(byPlace.get(feature.properties.name)),
+            onEachFeature: (feature, layer) => {
+                const row = byPlace.get(feature.properties.name);
+                const count = row.cases == null ? 'No confirmed count' : counts.format(row.cases) + (row.cases === 1 ? ' case' : ' cases');
+                layer.bindTooltip(node('span', row.barangay), {
+                    permanent:true, direction:'center', className:'case-heatmap-place case-map-heat-label'
+                });
+                showDetails(layer, row, count, period, disease, diseaseBands(row));
+                layer.on('add', () => {
+                    const path = layer.getElement();
+                    path.setAttribute('tabindex', '0');
+                    path.setAttribute('role', 'button');
+                    path.setAttribute('aria-label', row.barangay + ': ' + count);
+                    path.onkeydown = event => {
+                        if (event.key !== 'Enter' && event.key !== ' ') return;
+                        event.preventDefault();
+                        layer.openPopup();
+                    };
+                });
+            }
         });
-        legend.querySelector('ul').replaceChildren(...legendItems);
-        legend.querySelector('[data-map-legend-note]').textContent = mappedRows.some(row => row.heatIcon)
-            ? 'Wider bands mean more cases. Hover or select a barangay for counts.'
-            : 'No cases are available to color for this selection. Choose a month with case counts.';
-        legend.hidden = mode !== 'heat';
+        mapBounds = boundaries.getBounds();
+        summaryLayers = L.layerGroup([boundaries, markers]);
+        layers = L.layerGroup().addTo(map);
         for (const button of views) button.disabled = false;
         map.invalidateSize({pan:false});
-        const bounds = boundaries.getBounds();
-        if (bounds.isValid()) map.fitBounds(bounds, {padding:[32,40], maxZoom:14, animate:false});
-        else map.setView([10.612, 123.0483], 12);
+        updateView();
     }
 
     async function load() {
@@ -325,7 +369,6 @@
         status('Loading recorded case counts…');
         for (const button of views) button.disabled = true;
         legend.hidden = true;
-        mappedRows = [];
         if (layers) {
             map.closePopup();
             map.stop();
@@ -384,5 +427,6 @@
         else request?.abort();
     }
     new MutationObserver(syncVisibility).observe(section, {attributes:true, attributeFilter:['class']});
+    renderLegend();
     syncVisibility();
 })();
