@@ -365,17 +365,27 @@
             Swal.fire({icon:'error',titleText:'Could not open referral',text:error.message,customClass:{popup:'hi-dialog'}});
         }
     }
+    function routeFollowup(arrivalMethod) {
+        if (arrivalMethod === 'Referral') {
+            if (field('view-referrals').classList.contains('hidden') ||
+                document.querySelector('[data-referral-view="followups"]')?.getAttribute('aria-pressed') !== 'true') {
+                window.HealthIntelReferrals.open('mho', 'followups');
+            }
+        } else if (arrivalMethod === 'Walk-in' && field('view-history').classList.contains('hidden')) {
+            document.querySelector('[data-target="view-history"]')?.click();
+        }
+    }
+
     async function openReturnVisit(detail){
         const current=++openVersion,person=detail?.person,caseId=detail?.caseId;
         if(isSaving||!person||person.is_deceased||!Number.isSafeInteger(caseId)||caseId<1)return;
         if(!activeReferral&&returnCase===caseId){
-            window.HealthIntelReferrals.open('mho','followups');
+            routeFollowup(value('walkin-transaction'));
             window.HealthIntelModal.open(field('walkin-record-panel'));
             showStep(step,true);
             return;
         }
         if(!await canReplaceDraft('Open follow-up')||current!==openVersion||isSaving)return;
-        window.HealthIntelReferrals.open('mho','followups');
         if(!optionsReady){try{await loadOptions();}catch(error){optionsFailed(error);return;}}
         if(current!==openVersion||isSaving)return;
         clearTimeout(matchTimer);matchRequest?.abort();++matchVersion;clearFieldErrors();
@@ -391,8 +401,10 @@
             await patientPicker?.useExisting(Number(person.id));
             if(current!==openVersion||Number(patientPicker?.selected?.id)!==Number(person.id))return;
             returnCase=caseId;
+            field('walkin-transaction').value='Walk-in';
             field('walkin-nature').value='Follow-up visit';
             updateAge();visitFields();scheduleMatches();draftEdited=false;
+            routeFollowup('Walk-in');
             window.HealthIntelModal.open(field('walkin-record-panel'));
             showStep(1,true);
         }catch(error){optionsFailed(error);}
@@ -422,7 +434,10 @@
         form.addEventListener('reset',purokSuggestions.close);
         HealthIntelEncoding.bindCondition('walkin');HealthIntelEncoding.enhanceSelect(barangay,{searchable:true});
         for(const id of ['walkin-transaction','walkin-time-period','walkin-existing-case','walkin-suffix'])HealthIntelEncoding.enhanceSelect(field(id),{allowEmpty:id==='walkin-suffix',searchable:id==='walkin-existing-case',searchPlaceholder:'Search case ID, disease or date…'});
-        field('walkin-transaction').addEventListener('change',visitFields);
+        field('walkin-transaction').addEventListener('change',()=>{
+            visitFields();
+            if (!isSaving && !activeReferral && returnCase !== null) routeFollowup(value('walkin-transaction'));
+        });
         const identityChanged=()=>{
             if(!field('walkin-record-panel').getClientRects().length)return;
             returnCase=null;++openVersion;visitFields();scheduleMatches();
@@ -471,7 +486,7 @@
                 showStatus(result.new_case===false?`Assessment saved under #REC-${result.id}. Disease case totals are unchanged.`:`Case #REC-${result.id} and its assessment saved.${result.review_status==='Pending'?' The condition needs catalog classification.':' Assigned to the selected barangay.'}`,'success');
                 window.HealthIntelModal.close(field('walkin-record-panel'));
                 draftEdited=false;
-                if(wasFollowup)window.HealthIntelReferrals.open('mho','followups');
+                if(wasFollowup)routeFollowup(payload.visit.transaction_mode);
                 Swal.fire({
                     icon:'success',
                     titleText:result.new_case===false?'Assessment saved':'Patient case saved',
