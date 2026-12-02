@@ -3553,6 +3553,6 @@ Next releases must preserve the two reconciled Azure account guards and compare 
 
 > 2026-11-20 10:53:21 +08:00 The planned schedule label is live locally and on Azure. Automatic off-server backups are not enabled.
 
-- GitHub main has the 47-month aggregate CSVs and an installable local study package sourced from f16b81c. The repository root remains the Azure application source. The fresh-install schema is in server/setup/schema.sql.example. Production database configuration and records are installation-specific.
+- GitHub main has the 47-month aggregate CSVs and an installable local study package sourced from f16b81c. The repository root remains the Azure application source. The fresh-install schema is in local-study/schema.sql.example. Production database configuration and records are installation-specific.
 
 > 2026-12-02T19:40:57+08:00 — Use the original root combined and Group B CSVs for the 47-month study, and the frozen server CSV for historical PDFs.
