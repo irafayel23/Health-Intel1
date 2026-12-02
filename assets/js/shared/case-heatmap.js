@@ -247,8 +247,7 @@
         const confirmed = result.rows.length && result.rows.every(row => Number.isSafeInteger(row.cases) && row.cases >= 0);
         if (!confirmed) return 'Historical data · ' + period + ' · Count unavailable';
         const total = result.rows.reduce((sum, row) => sum + row.cases, 0);
-        const suffix = result.period >= options.periods.operational.first ? ' (generated)' : '';
-        return 'Historical data · ' + period + ' · ' + counts.format(total) + (total === 1 ? ' case' : ' cases') + suffix;
+        return 'Historical data · ' + period + ' · ' + counts.format(total) + (total === 1 ? ' case' : ' cases');
     }
 
     function setOptions(control, entries, selected = control.value) {
