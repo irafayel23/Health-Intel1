@@ -238,6 +238,7 @@
     });
 
     function status(text, error = false) {
+        output.hidden = !text;
         output.textContent = text;
         output.dataset.error = String(error);
     }
@@ -398,18 +399,13 @@
             });
             const result = await getData('?' + params, signal);
             if (signal.aborted) return;
-            const known = result.rows.filter(row => row.cases != null);
-            const summary = !known.length ? 'No confirmed counts' :
-                counts.format(known.reduce((sum, row) => sum + row.cases, 0)) +
-                    (params.get('source') === 'study' ? ' study cases' : ' recorded cases');
-            const label = result.source + ' · ' + result.period + ' · ' + summary;
-            status(label);
             try {
                 await draw(result, params.get('disease'), signal);
+                if (!signal.aborted) status('');
             } catch (error) {
                 if (controller.signal.aborted) return;
                 container.hidden = true;
-                status(label + ' · ' + error.message, true);
+                status(error.message, true);
             }
         } catch (error) {
             if (!controller.signal.aborted) status(error.message, true);

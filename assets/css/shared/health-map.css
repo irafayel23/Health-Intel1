@@ -271,6 +271,8 @@
 .case-heatmap-filters select:focus-visible { outline: 2px solid var(--case-map-accent); outline-offset: 2px; }
 .case-heatmap-status { margin: 10px 0; color: var(--case-map-help); font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
 .case-heatmap-status[data-error="true"] { color: var(--case-map-error); }
+.case-heatmap-status[hidden] + .case-map-disease-legend,
+.case-heatmap-status[hidden] + .case-map-disease-legend[hidden] + .case-heatmap-canvas { margin-top: 10px; }
 .case-heatmap-canvas {
   container-type: size;
   min-height: 360px;
@@ -383,6 +385,8 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--case-map-help, #64748b) transparent;
 }
 .case-map-popup-list:focus-visible { outline: 2px solid var(--case-map-accent); outline-offset: -3px; }
 .case-map-popup-heading {
