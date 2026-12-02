@@ -25,7 +25,7 @@
     <title>Portal | HEALTH-INTEL</title>
     <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261201-history-cards" />
     <link rel="stylesheet" href="assets/css/mho/descriptive-analytics.css?v=20261202-barangay-highlights">
-    <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-boundary-heat" />
+    <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-dark-heat" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
@@ -318,7 +318,7 @@
               <p id="heatmap-status" class="case-heatmap-status" role="status" data-map-status>Loading recorded case counts…</p>
               <div class="case-map-disease-legend" data-map-disease-legend hidden>
                 <p data-map-legend-note></p>
-                <ul aria-label="Barangay colors"></ul>
+                <table class="case-map-count-scale" aria-label="Case count shades by barangay"></table>
               </div>
               <div id="murciaMap" class="case-heatmap-canvas" role="region" aria-label="Map of recorded cases by barangay" hidden></div>
             </div>
@@ -556,7 +556,7 @@
     <script src="assets/js/shared/app.js"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
-    <script src="assets/js/shared/case-heatmap.js?v=20261202-boundary-heat"></script>
+    <script src="assets/js/shared/case-heatmap.js?v=20261202-dark-heat"></script>
     <script src="assets/js/mho/mho-insights.js?v=20261118-month-any-year"></script>
     <script src="assets/js/shared/patient-referrals.js?v=20261201-summary-widget"></script>
     <script src="assets/js/mho/mho-walkins.js?v=20261201-assessment-labels"></script>

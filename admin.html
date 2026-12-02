@@ -20,7 +20,7 @@
     <link rel="stylesheet" href="assets/css/shared/mho.css" />
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261115-comparison" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-boundary-heat" />
+    <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-dark-heat" />
     <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261130-shared-heatmap" />
     <link rel="stylesheet" href="assets/css/admin/admin-overview.css?v=1" />
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -338,7 +338,7 @@
                 <p id="aa-map-status" class="case-heatmap-status" role="status" data-map-status>Loading recorded case counts…</p>
                 <div class="case-map-disease-legend" data-map-disease-legend hidden>
                   <p data-map-legend-note></p>
-                  <ul aria-label="Barangay colors"></ul>
+                  <table class="case-map-count-scale" aria-label="Case count shades by barangay"></table>
                 </div>
                 <div id="aa-map" class="case-heatmap-canvas" role="region" aria-label="Map of recorded cases by barangay" hidden></div>
               </div>
@@ -639,7 +639,7 @@
     <script src="assets/js/admin/operational-monthly.js?v=20261128-cmp-label"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
-    <script src="assets/js/shared/case-heatmap.js?v=20261202-boundary-heat"></script>
+    <script src="assets/js/shared/case-heatmap.js?v=20261202-dark-heat"></script>
     <script src="assets/js/admin/admin-analytics.js?v=20261130-shared-heatmap"></script>
     <script src="assets/js/shared/staff-access.js?v=4"></script>
     <script src="assets/js/admin/admin-records.js?v=20261111-page-start"></script>

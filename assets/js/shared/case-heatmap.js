@@ -73,22 +73,28 @@
     }
 
     function renderLegend() {
-        const palette = [...barangayColors].map(([name, color]) => {
-            const item = node('li');
-            item.append(swatch(color), node('span', name));
-            return item;
-        });
-        legend.querySelector('ul').replaceChildren(...palette);
-        const scale = node('p');
-        scale.className = 'case-map-count-scale';
-        scale.append(node('strong', 'Cases'), ...countBands.map(({shade, label}) => {
-            const chip = node('span');
-            chip.append(swatch(tint(barangayColors.get('Blumentritt'), shade)), node('span', label));
-            return chip;
-        }));
-        legend.append(scale);
+        const table = legend.querySelector('table');
+        const header = table.createTHead().insertRow();
+        for (const label of ['Barangay', ...countBands.map(band => band.label)]) {
+            const cell = node('th', label);
+            cell.scope = 'col';
+            header.append(cell);
+        }
+        const body = table.createTBody();
+        for (const [name, color] of barangayColors) {
+            const row = body.insertRow();
+            const heading = node('th', name);
+            heading.scope = 'row';
+            row.append(heading);
+            for (const {shade, label} of countBands) {
+                const cell = row.insertCell();
+                const chip = swatch(tint(color, shade));
+                chip.title = name + ' · ' + label + ' cases';
+                cell.append(chip);
+            }
+        }
         legend.querySelector('[data-map-legend-note]').textContent =
-            'Darker fill means more cases for the selected month and disease. Outline only means zero. Gray dashes mean no confirmed count.';
+            'Match the fill to the barangay’s row. Darker shades mean more cases. Outline only means zero. Gray dashes mean no confirmed count.';
     }
 
     function updateView() {

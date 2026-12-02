@@ -281,13 +281,27 @@
   background: var(--case-map-tint, #edf7f5);
 }
 .case-heatmap-canvas[hidden] { display: none; }
-.case-map-heat-mode { --case-map-popup-width: 282px; background: #edf1f4; }
-.case-map-heat-mode .leaflet-tile-pane { filter: grayscale(1) contrast(.72) brightness(1.2); }
-.dark .case-map-heat-mode { background: #172436; }
-.dark .case-map-heat-mode .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(.75) contrast(.9); }
+.case-map-heat-mode {
+  --case-map-popup-width: 282px;
+  --case-map-surface: #0f172a;
+  --case-map-muted: #1e293b;
+  --case-map-text: #f1f5f9;
+  --case-map-help: #b9c7d4;
+  --case-map-line: #334155;
+  --case-map-accent: #90e4d5;
+  background: #172436;
+}
+.case-map-heat-mode .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(.75) contrast(.9); }
+.case-map-heat-mode :is(.leaflet-control-zoom a, .heatmap-expand-button, .leaflet-control-attribution) {
+  background: var(--case-map-surface);
+  border-color: var(--case-map-line);
+  color: var(--case-map-text);
+}
+.case-map-heat-mode .leaflet-control-attribution a { color: #7dd3fc; }
 .case-map-heat-boundary:hover, .case-map-heat-boundary:focus-visible { stroke-width: 3px; }
 .case-map-heat-boundary:focus-visible { outline: 2px solid var(--case-map-accent); outline-offset: 2px; }
 .case-heatmap-canvas .case-map-heat-label { padding: 2px 5px; border-radius: 5px; font-size: 11px; }
+.case-heatmap-canvas.case-map-heat-mode .case-map-heat-label { background: #172436; border-color: #475569; color: #f1f5f9; }
 .case-heatmap-canvas .case-heatmap-place { padding: 3px 6px; border-radius: 6px; font-weight: 650; }
 .dark .case-heatmap-canvas .case-heatmap-place { background: #172436; border-color: #475569; color: #f1f5f9; }
 .dark .case-heatmap-canvas .heatmap-summary-marker .heatmap-donut-surface { fill: #ccfbf1; stroke: #134e4a; stroke-width: 2; }
@@ -330,20 +344,19 @@
 }
 .case-map-disease-legend[hidden] { display: none; }
 .case-map-disease-legend p { margin: 0; color: var(--case-map-help); font-size: .8rem; }
-.case-map-disease-legend ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 12px;
-  margin: 5px 0 0;
-  padding: 0;
-  list-style: none;
+.case-map-count-scale {
+  width: min(100%, 510px);
+  margin-top: 5px;
+  border-collapse: collapse;
   font-size: .8rem;
   color: var(--case-map-text);
 }
-.case-map-disease-legend li, .case-map-disease-name { display: flex; align-items: center; gap: 6px; }
-.case-map-disease-legend .case-map-count-scale { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 11px; margin-top: 6px; }
-.case-map-count-scale > span { display: inline-flex; align-items: center; gap: 4px; }
-.case-map-count-scale .case-map-disease-swatch { border: 1px solid #64748b; border-radius: 3px; }
+.case-map-count-scale :is(th, td) { padding: 2px 5px; text-align: center; }
+.case-map-count-scale th:first-child { text-align: left; }
+.case-map-count-scale tbody th { font-weight: 550; }
+.case-map-count-scale thead { border-bottom: 1px solid var(--case-map-line); }
+.case-map-count-scale .case-map-disease-swatch { display: block; width: 19px; height: 12px; margin: auto; border: 1px solid #64748b; border-radius: 3px; }
+.case-map-disease-name { display: flex; align-items: center; gap: 6px; }
 .case-map-disease-swatch { width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; }
 .case-map-popup :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip) {
   background: var(--case-map-surface, #fff);
