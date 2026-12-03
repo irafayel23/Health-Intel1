@@ -39,8 +39,20 @@
   overflow: clip;
 }
 
+#portal-main > .mho-topbar {
+  height: auto;
+  min-height: 2.75rem;
+  padding-inline: 1.5rem;
+}
+
 #portal-main > .mho-page-scroll {
   min-height: 0;
+  padding: .25rem 1.5rem 1.5rem;
+}
+
+@media (max-width: 900px) {
+  #portal-main > .mho-topbar { padding-inline: .75rem; }
+  #portal-main > .mho-page-scroll { padding-inline: 1rem; }
 }
 
 /* Page-specific element styles */

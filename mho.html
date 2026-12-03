@@ -32,7 +32,7 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="assets/js/shared/chart-theme.js?v=20261101-summary-cards"></script>
-    <link rel="stylesheet" href="assets/css/mho/mho-page.css?v=20261201-assessment-labels" />
+    <link rel="stylesheet" href="assets/css/mho/mho-page.css?v=20261203-page-spacing" />
   
     <!-- Built with npm --prefix tools/styles run build:mho. -->
     <link rel="stylesheet" href="assets/css/mho/mho-utilities.css?v=20261113-dataset" />
@@ -104,7 +104,7 @@
     <main id="portal-main" tabindex="-1" class="flex-1 flex flex-col h-full bg-[hsl(var(--card))] overflow-hidden relative z-20 border-l border-slate-300 dark:border-neutral-800">
       
       <!-- Top Header Bar -->
-      <header class="h-12 shrink-0 flex items-center justify-between px-6 z-20 bg-transparent">
+      <header class="mho-topbar flex items-center justify-between z-20 bg-transparent">
         <div class="flex items-center gap-4">
           <!-- Sidebar Toggle -->
           <button id="mho-mobile-menu" type="button" data-portal-menu aria-label="Open navigation" onclick="toggleSidebar()" class="hi-mobile-menu p-2 rounded-lg hover:bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] hover:text-emerald-500 transition-colors">
@@ -124,7 +124,7 @@
       </header>
 
       <!-- Scrollable Content Area -->
-      <div class="mho-page-scroll flex-1 overflow-y-auto overflow-x-hidden px-6 pb-6 pt-3 md:px-8 md:pb-8 md:pt-4">
+      <div class="mho-page-scroll flex-1 overflow-y-auto overflow-x-hidden">
         <section id="view-analytics" class="view-section mho-descriptive" aria-labelledby="mho-descriptive-title">
           <header class="mho-descriptive-header">
             <h1 id="mho-descriptive-title">Mun. Analytics</h1>
