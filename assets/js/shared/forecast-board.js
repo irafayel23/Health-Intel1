@@ -90,7 +90,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
     history.wrapper.hidden = true;
     if (role === 'admin' && !isStudyPreview) toolbar.append(source.wrapper, history.wrapper);
     toolbar.append(meta);
-    host.append(toolbar, forecastBody);
+    const pageHeading = isMho ? host.querySelector?.('.mho-prediction-heading') : null;
+    (pageHeading || host).append(toolbar);
+    host.append(forecastBody);
 
     function fitExplanation(model) {
         const box = element('div');
@@ -397,12 +399,19 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         container.replaceChildren(svg, tip, readout);
     }
 
-    function render(data) {
+    function render(data, modelInfo) {
         const workspace = element('div', undefined, 'prediction-workspace');
         for (const [tag, key] of [['nav','nav'],['div','root'],['dialog','drawer'],['dialog','calc'],['dialog','quickInfo']]) {
             const node = element(tag);
             node.dataset.region = key;
             workspace.append(node);
+        }
+        if (isMho) {
+            const filters = element('div', undefined, 'prediction-filter-bar prediction-top-filters');
+            filters.dataset.region = 'filters';
+            filters.setAttribute('role', 'group');
+            filters.setAttribute('aria-label', 'Prediction filters');
+            workspace.prepend(filters);
         }
         const $ = id => workspace.querySelector('[data-region="' + id + '"]') || workspace.querySelector('#' + id);
         $('nav').setAttribute('aria-label', 'Predictive Analytics views');
@@ -542,6 +551,16 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
          }
          dialog.addEventListener('close',()=>{dialog.style.left='';dialog.style.top='';button.focus({preventScroll:true})},{once:true});
         }
+        if (modelInfo) modelInfo.onclick = () => {
+            const explanation = element('div', undefined, 'prediction-model-explanation');
+            explanation.append(
+                element('p', 'SARIMA estimates monthly case counts from the patterns in the selected disease’s history.'),
+                element('p', 'COM-Poisson estimates the probability of different case counts and the 80% and 95% prediction intervals for the selected barangay.')
+            );
+            if (studyHistory) explanation.append(element('p',
+                'These results use study data, including simulated counts. Use them as a planning reference alongside confirmed case reports.'));
+            openInfo(modelInfo, 'SARIMA + COM-Poisson', explanation);
+        };
         function modelSteps(d,p,i,quick=false){
          const group=scopes(d,p),row=group[0],estimate=row.estimates[i],value=mean(d,p,i);
          const body=element('div',undefined,'mathSteps');
@@ -806,7 +825,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const magnitude = 10 ** Math.floor(Math.log10(interval));
             const step = [1, 2, 5, 10].map(tick => tick * magnitude).find(tick => tick >= interval);
             const peak = Math.max(-Infinity, ...values.filter(Number.isFinite));
-            return '<article>' + sectionHeading('Three-month prediction') + '<p class="prediction-section-context">' +
+            return '<article>' + sectionHeading('Three-month prediction',
+                '<button type="button" class="prediction-action" data-month-details aria-haspopup="dialog">Selected month details</button>') + '<p class="prediction-section-context">' +
                 esc(disease) + ' · ' + esc(place) + ' · SARIMA estimates. Select a month to update the Overview.</p>' +
                 '<div class="prediction-month-chart"><div class="prediction-month-axis" aria-hidden="true">' +
                 [4,3,2,1,0].map(tick=>'<span>'+tick * step+'</span>').join('') + '</div><div class="prediction-month-columns">' +
@@ -848,10 +868,6 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
 
         function mhoOverview() {
             const active = periods[month];
-            const monthCards = periods.map((target, index) =>
-                '<button type="button" class="card prediction-month-card" aria-haspopup="dialog" aria-pressed="'+(month===index)+'" data-month="'+index+'">'+
-                '<span class="prediction-month-copy"><small>'+monthLabel(target.target)+' · '+(target.previous ? 'Previous prediction' : 'Predicted cases')+'</small><b>'+esc(disease)+'</b></span>'+
-                '<strong>'+fmt(mean(disease,place,index))+'</strong></button>').join('');
             const ranked = ranking(place,month);
             const captions = periods.map(item => monthLabel(item.target));
             const estimate = mean(disease, place, month);
@@ -863,8 +879,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 const value = mean(name,place,index);
                 return value==null?'Unavailable':cell(name,place,index,fmt(value));
             })]);
-            return mhoSummary()+'<div class="prediction-filter-bar prediction-overview-filters">'+ps()+ds()+months()+'</div>'+
-                '<div class="cards prediction-compact-months">'+monthCards+'</div>'+mhoMonthChart()+
+            return mhoSummary()+overviewPerformance()+mhoMonthChart()+
                 '<article class="prediction-outlook"><h2>Predicted cases by disease</h2><p class="prediction-section-context">'+
                 monthLabel(active.target,'long')+' · '+esc(place)+' · Select a disease for prediction details.</p>'+
                 bars(ranked,name=>mean(name,place,month),name=>'aria-haspopup="dialog" data-d="'+esc(name)+'" data-p="'+esc(place)+'" data-i="'+month+'"',true)+
@@ -875,7 +890,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 '<div id="plot" class="prediction-plot" aria-label="Historical and predicted monthly case counts"></div>'+
                 '<p class="prediction-chart-selection">'+selectedMonthSummary+'</p>'+
                 '<p class="note">The shaded area shows the prediction period.'+(place===all?' Select a barangay in Geographic scope to see its COM-Poisson ranges.':' Purple bars show the 95% COM-Poisson ranges when available.')+'</p></article>'+
-                '<article id="detailsBox"></article>'+overviewPerformance()+
+                '<article id="detailsBox"></article>'+
                 '<article>'+sectionHeading('SARIMA case counts by month','<button id="sort" class="prediction-action">Sort by '+(sort?'name':'estimate')+'</button>')+
                 htmlTable(['Disease',...captions],breakdown,{region:'Monthly prediction breakdown'})+'</article><article id="actionBox"></article>';
         }
@@ -958,12 +973,12 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const comparisonScale = isMho ? `<div class="prediction-comparison-axis" aria-hidden="true">
                 <span></span><span class="prediction-scale-marks"><span>0</span><span>${number(maximum)} cases</span></span></div>` : '';
             const panelClass = isMho ? ' class="prediction-barangay-panel"' : '';
-            return `<article${panelClass}>${sectionHeading('Predicted cases by barangay',months())}
+            return `<article${panelClass}>${sectionHeading('Predicted cases by barangay',isMho ? '' : months())}
                 <p class="note">${isMho ? 'Select a count for prediction details. The month also applies to the comparison below.' : 'Select a count to view its prediction details. Shading uses unrounded estimates.'}</p>
                 <div class="matrixLegend"><small>0 cases</small>${max > 0 || !isMho ? '<span class="matrixRamp" aria-hidden="true"></span><small>' + (isMho ? number(max) + ' predicted cases' : fixed(max) + ' expected cases') + '</small>' : ''}</div>
                 ${htmlTable(['Disease',...places.map(esc)],matrix,{ region: 'Predicted cases by barangay' })}
                 </article>
-                <article${panelClass}>${sectionHeading('Barangay comparison',ds())}
+                <article${panelClass}>${sectionHeading('Barangay comparison',isMho ? '' : ds())}
                 ${isMho ? '<p class="prediction-section-context">' + esc(disease) + ' · ' + monthLabel(periods[month].target, 'long') + '</p>' : ''}
                 ${comparisonScale}
                 ${bars(sorted,count,barangay=>'aria-haspopup="dialog" data-d="'+esc(disease)+'" data-p="'+esc(barangay)+'" data-i="'+month+'"',false,isMho ? maximum : undefined)}
@@ -998,7 +1013,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const row = scopes(disease,barangay)[0];
             const performance = row.performance.find(item=>item.horizon===periods[month].horizon);
             const context = '<p class="prediction-section-context">' +esc(disease)+' · '+esc(barangay)+' · '+monthLabel(periods[month].target,'long')+'</p>';
-            const filters = ds()+ls()+months();
+            const filters = isMho ? '' : ds()+ls()+months();
             if (view === 'Recommended Actions') return '<article>'+sectionHeading('Recommended surveillance actions',filters)+context+
                 '<div id="analysisBody" class="prediction-action-list"></div></article>';
             const labels = [['Months ahead','horizon'],['Prediction availability','available'],['Within tolerance','tolerance'],['MAE','mae'],['RMSE','rmse'],['MAPE¹','mape']];
@@ -1025,7 +1040,11 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         };
         function renderView(){
             clearSelects();
-         $('nav').innerHTML=tabNames.map(t=>'<button data-tab="'+t+'" aria-current="'+(view===t)+'">'+t+'</button>').join('');
+            if (isMho) {
+                const scope = view === 'Overview' ? ps() : view === geography ? '' : ls();
+                $('filters').innerHTML = scope + ds() + months();
+            }
+            $('nav').innerHTML=tabNames.map(t=>'<button data-tab="'+t+'" aria-current="'+(view===t)+'">'+t+'</button>').join('');
             const content = view === 'Overview' ? (isMho ? mhoOverview() : overview()) : view === geography ? barangayAnalysis() : scopedAnalysis();
             $('root').innerHTML = content;
             if (view === 'Overview') {
@@ -1148,6 +1167,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 return openInfo(button, title, element('p', message));
             }
             if (button.hasAttribute('data-close')) return button.closest('dialog').close();
+            if (button.hasAttribute('data-month-details')) return openMonthSummary();
             if (tab) {
                 view = tab;
                 renderView();
@@ -1306,17 +1326,26 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 data.status === 'draft' ? 'Draft · ' + data.source : 'Published operational predictions';
             const status = element('div', undefined, 'forecast-meta-status');
             status.dataset.predictionStatus = data.status;
-            if (!isMho) status.append(element('strong', sourceLabel, 'forecast-source-badge'));
-            status.append(element('strong', 'SARIMA + COM-Poisson', 'forecast-model-label'));
-            const historicalDataset = isMho ? 'Historical study dataset' : 'Historical study dataset (includes simulated counts)';
             const items = [
-                status,
                 entry('Prediction period', formatMonth(data.targets[0].target) + ' – ' + formatMonth(data.targets.at(-1).target)),
-                entry('Historical coverage', formatMonth(coverageStart) + ' – ' + formatMonth(coverageEnd)),
-                entry('Data source', isDemo ? historicalDataset :
-                    data.source === 'dataset-backed preview' ? historicalDataset + ' and confirmed monthly reports' :
-                    data.source === 'uploaded preview' ? 'Uploaded dataset' : 'MHO case records from confirmed monthly reports')
+                entry('Historical coverage', formatMonth(coverageStart) + ' – ' + formatMonth(coverageEnd))
             ];
+            let modelInfo;
+            if (isMho) {
+                modelInfo = element('button', 'i', 'prediction-model-info');
+                modelInfo.type = 'button';
+                modelInfo.setAttribute('aria-label', 'About SARIMA and COM-Poisson');
+                modelInfo.setAttribute('aria-haspopup', 'dialog');
+                items.push(modelInfo);
+            } else {
+                status.append(element('strong', sourceLabel, 'forecast-source-badge'),
+                    element('strong', 'SARIMA + COM-Poisson', 'forecast-model-label'));
+                const historicalDataset = 'Historical study dataset (includes simulated counts)';
+                items.unshift(status);
+                items.push(entry('Data source', isDemo ? historicalDataset :
+                    data.source === 'dataset-backed preview' ? historicalDataset + ' and confirmed monthly reports' :
+                    data.source === 'uploaded preview' ? 'Uploaded dataset' : 'MHO case records from confirmed monthly reports'));
+            }
             if (data.cutoff !== coverageEnd) items.push(entry('Last observed', formatMonth(data.cutoff)));
             if (data.missing && !isMho) items.push(element('p', formatMonth(data.missing) + ' actual report unavailable in this predictive preview. Predictions use available historical patterns.', 'forecast-report-note'));
             if (data.next_update) {
@@ -1331,7 +1360,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             meta.replaceChildren(...items);
 
             if (keepView) disposeDrawer();
-            render(data);
+            render(data, modelInfo);
             lastMhoResponse = response;
         } catch (error) {
             if (token !== sequence) return;

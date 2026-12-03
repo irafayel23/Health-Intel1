@@ -1,4 +1,4 @@
-const {createForecastDemo}=require('../services/forecast-overview');
+const {createForecastDemo,mhoStudyOverview}=require('../services/forecast-overview');
 const D=require('../services/monthly-data');
 const {createMonthlyPredictions}=require('../services/monthly-predictions');
 const {registerAdminAnalyticsRoutes}=require('./admin-analytics-routes');
@@ -23,7 +23,7 @@ function registerMonthlyPredictionRoutes(app,db,service){
    try{return await s.overview(b);}
    catch(error){
     if(error.code!=='OPERATIONAL_PREDICTIONS_UNPUBLISHED'||(!localReplay&&process.env.ENABLE_SARIMA_DEMO!=='true'))throw error;
-    return demo('demo',b);
+    return r.user.role === 'mho' ? mhoStudyOverview() : demo('demo',b);
    }
   }
   return source==='published'?s.overview(b,version):demo(source,b,reference===undefined?undefined:D.month(reference));

@@ -141,7 +141,14 @@ test('automatic viewer selection replays the demo only with an opt-in and no pub
         process.env.NODE_ENV = 'production';
         process.env.ENABLE_SARIMA_DEMO = 'true';
         registerMonthlyPredictionRoutes(app, db, service);
-        assert.equal((await load('mho')).data.status, 'demonstration');
+        const mho = (await load('mho')).data;
+        assert.equal(mho.status, 'demonstration');
+        assert.equal(mho.cutoff, '2026-11');
+        assert.equal(mho.issued, null);
+        assert.deepEqual(mho.targets.map(row => row.target), ['2027-01','2027-02','2027-03']);
+        assert.equal(mho.rows.length, 70);
+        assert.equal(mho.rows.flatMap(row => row.estimates).filter(estimate =>
+            Number.isFinite(estimate.mean) && Array.isArray(estimate.probability?.distribution)).length, 210);
         const bhw = (await load('bhw')).data;
         assert.equal(bhw.status, 'demonstration');
         assert.equal(bhw.barangay, 'Alegria');
@@ -158,8 +165,9 @@ test('automatic viewer selection replays the demo only with an opt-in and no pub
         process.env.NODE_ENV = 'development';
         process.env.HOST = '127.0.0.1';
         process.env.ENABLE_LOCAL_FORECAST_REPLAY = 'true';
-        const original = await load('mho');
-        assert.deepEqual(original.data.targets.map(row => row.target), ['2026-10','2026-11','2026-12']);
+        const local = await load('mho');
+        assert.deepEqual(local.data.targets, mho.targets);
+        assert.deepEqual(local.data.rows, mho.rows);
 
         result = published;
         for (const role of ['mho','bhw']) {

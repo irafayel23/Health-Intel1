@@ -837,10 +837,6 @@
     & .prediction-highlight > small { display:block; font-size:.74rem; font-weight:700; }
     & .prediction-highlight > strong { display:block; margin:.2rem 0; font-size:clamp(1.05rem,1.7vw,1.43rem); line-height:1.22; overflow-wrap:anywhere; }
     & .prediction-highlight p { margin:.2rem 0 0; font-size:.75rem; }
-    & .prediction-overview-filters { margin-block:.65rem; }
-    & .prediction-compact-months { grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:.85rem; }
-    & .prediction-compact-months .prediction-month-card { grid-template-columns:minmax(0,1fr) auto; padding:.45rem .65rem; min-height:3.3rem; }
-    & .prediction-compact-months strong { font-size:1.05rem; overflow-wrap:anywhere; }
     & .prediction-month-chart { display:grid; grid-template-columns:2rem minmax(0,1fr); padding:1rem .2rem 0 0; }
     & .prediction-month-axis { height:9.9rem; display:flex; flex-direction:column; justify-content:space-between; text-align:end; padding-inline-end:.5rem; margin-top:-.45rem; color:var(--muted); font-size:.72rem; }
     & .prediction-month-columns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
@@ -901,13 +897,47 @@
 .dark .forecast-board[data-forecast-board="mho"] .prediction-workspace { --prediction-purple:#c5a9ff; }
 @media(max-width:950px) { .forecast-board[data-forecast-board="mho"] .prediction-highlights { grid-template-columns:repeat(auto-fit,minmax(min(100%,9.25rem),1fr)); } }
 @media(max-width:520px) {
-    .forecast-board[data-forecast-board="mho"] .prediction-compact-months { grid-template-columns:repeat(3,minmax(0,1fr)); }
-    .forecast-board[data-forecast-board="mho"] .prediction-compact-months .prediction-month-card { grid-template-columns:minmax(0,1fr); }
-    .forecast-board[data-forecast-board="mho"] .prediction-compact-months small { overflow-wrap:anywhere; }
     .forecast-board[data-forecast-board="mho"] .prediction-error-cards .metricBlock { padding:.4rem; }
     .forecast-board[data-forecast-board="mho"] .prediction-barangay-panel {
         --comparison-columns:minmax(5.5rem, 7rem) minmax(0, 1fr) 2.25rem;
     }
     .forecast-board[data-forecast-board="mho"] .prediction-action-evidence { grid-template-columns:minmax(0,1fr); }
     .forecast-board[data-forecast-board="mho"] .prediction-action-evidence > button { justify-self:start; }
+}
+
+/* MHO title, coverage, and shared prediction controls. */
+.mho-prediction-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem 1.5rem;
+    margin: 0;
+}
+.mho-prediction-heading .mho-prediction-intro { margin-top: .3rem; color: var(--fb-secondary); font-size: .875rem; }
+.mho-prediction-heading > .forecast-toolbar { padding: 0; border: 0; background: transparent; margin-inline-start: auto; }
+.mho-prediction-heading .forecast-meta.forecast-metadata {
+    grid-template-columns: repeat(2, minmax(0, max-content)) auto;
+    gap: .35rem 1rem;
+    align-items: center;
+}
+.mho-prediction-heading .forecast-meta .forecast-meta-entry:nth-of-type(3) { grid-column: 1 / -1; }
+.mho-prediction-heading .prediction-model-info {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    border: 1px solid var(--fb-border);
+    background: var(--fb-surface);
+    color: var(--fb-link);
+    font-size: 1rem;
+    font-weight: 750;
+    cursor: pointer;
+}
+.mho-prediction-heading .prediction-model-info:hover { background: var(--fb-tint); }
+.prediction-workspace .prediction-model-explanation { display: grid; gap: .55rem; }
+.prediction-workspace .prediction-top-filters { margin-block: .25rem .65rem; }
+@media (max-width: 650px) {
+    .mho-prediction-heading > .forecast-toolbar { width: 100%; margin-inline-start: 0; }
+    .mho-prediction-heading .forecast-meta.forecast-metadata { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: .3rem .55rem; }
+    .mho-prediction-heading .forecast-meta-entry strong { font-size: .78rem; }
 }

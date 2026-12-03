@@ -46,7 +46,7 @@
     <link rel="stylesheet" href="assets/css/shared/resident-vital.css">
     <link rel="stylesheet" href="assets/css/shared/portal-responsive.css?v=20261120-loading">
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
-    <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261202-mho-barangay-actions" />
+    <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261203-mho-predictions" />
   </head>
   <body class="hi-portal hi-role-readable hi-clinical-readable h-screen flex overflow-hidden antialiased selection:bg-emerald-500/30 bg-slate-100 dark:bg-neutral-950">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
@@ -104,15 +104,12 @@
     <main id="portal-main" tabindex="-1" class="flex-1 flex flex-col h-full bg-[hsl(var(--card))] overflow-hidden relative z-20 border-l border-slate-300 dark:border-neutral-800">
       
       <!-- Top Header Bar -->
-      <header class="h-16 flex items-center justify-between px-6 z-20 bg-transparent">
+      <header class="h-12 shrink-0 flex items-center justify-between px-6 z-20 bg-transparent">
         <div class="flex items-center gap-4">
           <!-- Sidebar Toggle -->
           <button id="mho-mobile-menu" type="button" data-portal-menu aria-label="Open navigation" onclick="toggleSidebar()" class="hi-mobile-menu p-2 rounded-lg hover:bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] hover:text-emerald-500 transition-colors">
             <i data-lucide="menu" class="w-5 h-5"></i>
           </button>
-          <div id="dynamic-portal-title" class="text-sm font-semibold text-slate-900 dark:text-slate-300">
-            Municipal Health Office Portal
-          </div>
         </div>
 
         <div class="mho-header-controls">
@@ -127,7 +124,7 @@
       </header>
 
       <!-- Scrollable Content Area -->
-      <div class="mho-page-scroll flex-1 overflow-y-auto overflow-x-hidden p-6 md:p-8">
+      <div class="mho-page-scroll flex-1 overflow-y-auto overflow-x-hidden px-6 pb-6 pt-3 md:px-8 md:pb-8 md:pt-4">
         <section id="view-analytics" class="view-section mho-descriptive" aria-labelledby="mho-descriptive-title">
           <header class="mho-descriptive-header">
             <h1 id="mho-descriptive-title">Mun. Analytics</h1>
@@ -326,10 +323,14 @@
         </section>
 
         <div id="view-predictive" class="view-section hidden mx-auto w-full max-w-[1440px] min-w-0 [&_[hidden]]:!hidden">
-          <header class="forecast-page-heading">
-            <div><h1 class="text-3xl font-bold tracking-tight text-foreground">Predictive Analytics</h1><p class="mt-2 text-sm leading-relaxed text-muted-foreground">Explore estimated monthly disease cases and the history behind them.</p></div>
-          </header>
-          <section class="forecast-board" data-forecast-board="mho" aria-label="Monthly disease predictions"></section>
+          <section class="forecast-board" data-forecast-board="mho" aria-label="Monthly disease predictions">
+            <header class="forecast-page-heading mho-prediction-heading">
+              <div>
+                <h1 class="text-3xl font-bold tracking-tight text-foreground">Predictive Analytics</h1>
+                <p class="mho-prediction-intro">Explore estimated monthly disease cases and the history behind them.</p>
+              </div>
+            </header>
+          </section>
         </div>
 
         <div id="view-reports" class="view-section hidden">
@@ -580,7 +581,7 @@
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/shared/dataset-analytics.js?v=20261113-dataset"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261125-details"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261202-mho-barangay-actions"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261203-mho-predictions"></script>
   </body>
 </html>
 

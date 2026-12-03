@@ -100,4 +100,17 @@ function createForecastDemo() {
     };
 }
 
-module.exports = { createForecastDemo, displayRows, probabilityOf };
+// Aggregate projection of the verified November 2026 study run.
+const MHO_STUDY_HASH = '13ef407e57eb507a4f6f5b5927eaa8714fb4b9e6dcf081b83e60a3b7f1a7ac8a';
+let mhoStudy;
+function mhoStudyOverview() {
+    if (!mhoStudy) {
+        const bytes = fs.readFileSync(path.join(__dirname, '../data/mho-study-predictions-2027-q1.json'));
+        if (crypto.createHash('sha256').update(bytes).digest('hex') !== MHO_STUDY_HASH)
+            throw D.fail('The saved MHO study predictions failed verification.', 503);
+        mhoStudy = JSON.parse(bytes);
+    }
+    return { ...mhoStudy, expired: D.currentMonth(new Date()) > mhoStudy.targets.at(-1).target };
+}
+
+module.exports = { createForecastDemo, displayRows, probabilityOf, mhoStudyOverview };
