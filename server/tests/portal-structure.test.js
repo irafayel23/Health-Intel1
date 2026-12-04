@@ -802,6 +802,69 @@ test('MHO directory reveals new results after a successful page request and keep
 });
 
 
+test('MHO directory and Walk-in assessments apply 5, 10 and 15 rows per page', async () => {
+    const p=page('mho.html'),base=p.s.response;
+    const records=Array.from({length:23},(_,i)=>({id:i+1,kind:'resident',patient_name:'Fixture '+(i+1),disease:'Cough'}));
+    const directoryRequests=[];
+    let fail=false;
+    p.s.response=url=>{
+        if(url.includes('/walk-in-options'))return {success:true,data:{barangays:[],diseases:[]}};
+        if(url.includes('/walk-in-cases'))return {success:true,data:records,visits:[]};
+        if(url.includes('/api/mho/patients?')){
+            const params=new URL(url).searchParams;
+            const size=Number(params.get('page_size')),number=Number(params.get('page'));
+            directoryRequests.push([number,size]);
+            if(fail)return {success:false,error:'Fixture failure'};
+            return {success:true,page:number,page_count:Math.ceil(records.length/size),page_size:size,total:records.length,
+                data:records.slice((number-1)*size,number*size)};
+        }
+        return base(url);
+    };
+    p.load();await p.start();
+    const walkins=p.elements['walkin-recent-body'];
+    const walkinPager=p.elements['walkin-recent-pager'];
+    const directory=p.elements['mho-patient-body'];
+    const directoryPager=p.elements['mho-patient-pager'];
+    const rows=()=>[...directory.innerHTML.matchAll(/data-patient-id="(\d+)"/g)].map(match=>Number(match[1]));
+    const selected=(pager,size)=>assert.match(pager.innerHTML,new RegExp('<option value="'+size+'" selected>'+size+'</option>'));
+    const sizeControl={value:'10'};
+    directoryPager.querySelector=selector=>selector==='[data-mho-page-size]' ? sizeControl : null;
+    for(const pager of [walkinPager,directoryPager])pager.setAttribute('data-mho-page-size','');
+
+    await p.navigation.find(item=>item.getAttribute('data-target')==='view-patient-directory').emit('click');await settle();
+    assert.deepEqual(directoryRequests.at(-1),[1,10]);
+    assert.equal(rows().length,10);
+    assert.equal(walkins.children.length,10);
+    selected(directoryPager,10);
+    selected(walkinPager,10);
+    assert.match(walkinPager.innerHTML,/class="sr-only" role="status">Page 1 of 3/);
+
+    for(const size of [5,15]){
+        walkinPager.value=directoryPager.value=String(size);
+        await walkinPager.emit('change');await directoryPager.emit('change');await settle();
+        assert.deepEqual(directoryRequests.at(-1),[1,size]);
+        assert.equal(rows().length,size);
+        assert.equal(walkins.children.length,size);
+        selected(directoryPager,size);
+        selected(walkinPager,size);
+    }
+
+    const next={dataset:{mhoPage:'2'},getAttribute:()=>null};
+    directoryPager.closest=walkinPager.closest=()=>next;
+    await directoryPager.emit('click');await walkinPager.emit('click');await settle();
+    assert.deepEqual(rows(),[16,17,18,19,20,21,22,23]);
+    assert.equal(walkins.children.length,8);
+    assert.equal(walkins.children[0].children[1].textContent,'Fixture 16');
+
+    fail=true;
+    directoryPager.value=sizeControl.value='5';
+    await directoryPager.emit('change');await settle();
+    assert.deepEqual(directoryRequests.at(-1),[1,5]);
+    assert.equal(sizeControl.value,'15');
+    assert.equal(rows()[0],16);
+    assert.match(p.elements['mho-patient-count'].textContent,/Rows per page could not be changed/);
+});
+
 test('BHW surveillance puroks combine configured choices and assigned recorded locations',async()=>{
     const p=page('bhw.html');
     p.s.HealthIntelEncoding.purokOptions=()=>[{value:'Purok Sunrise',label:'Purok Sunrise'}];

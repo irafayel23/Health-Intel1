@@ -37,14 +37,22 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('health-intel:map-fullscreen-change', hide);
 });
 
-function renderMhoPages(host, page, total, label) {
+const mhoPageSizes = [5, 10, 15];
+const mhoDefaultPageSize = 10;
+
+function renderMhoPages(host, page, total, label, pageSize) {
     const first = Math.max(1, Math.min(page - 2, total - 4));
     const last = Math.min(total, first + 4);
     const controls = [];
     for (let number = first; number <= last; number++) {
         controls.push(`<button type="button" data-mho-page="${number}" aria-label="Page ${number}" ${number === page ? 'aria-current="page"' : ''}>${number}</button>`);
     }
-    host.innerHTML = `<span role="status">Page ${page} of ${total}</span><nav aria-label="${label}">
+    const status = `<span${pageSize === undefined ? '' : ' class="sr-only"'} role="status">Page ${page} of ${total}</span>`;
+    const sizeOptions = pageSize === undefined ? '' : `<label class="mho-page-size">
+        Rows per page
+        <select data-mho-page-size>${mhoPageSizes.map(size => `<option value="${size}"${size === pageSize ? ' selected' : ''}>${size}</option>`).join('')}</select>
+    </label>`;
+    host.innerHTML = `${sizeOptions}${status}<nav aria-label="${label}">
         <button type="button" data-mho-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>Previous</button>
         ${controls.join('')}
         <button type="button" data-mho-page="${page + 1}" ${page === total ? 'disabled' : ''}>Next</button>

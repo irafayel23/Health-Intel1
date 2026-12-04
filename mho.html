@@ -23,7 +23,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Health-Intel Epidemiological Profiling System" />
     <title>Portal | HEALTH-INTEL</title>
-    <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261201-history-cards" />
+    <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261204-rows-per-page" />
     <link rel="stylesheet" href="assets/css/mho/descriptive-analytics.css?v=20261202-barangay-highlights">
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-map-shades" />
     <link
@@ -441,7 +441,7 @@
           <div id="walkin-recent-panel" class="walkin-panel walkin-card walkin-recent" aria-label="Your recent assessments" tabindex="0">
             <div class="walkin-recent-heading"><div><h2 id="walkin-list-heading">Your recent assessments</h2><p id="walkin-list-help">Recent visits saved by your account and older case entries. Select a patient name to open the case.</p></div></div>
             <div class="mho-directory-table" role="region" aria-label="Recent assessment records" tabindex="0"><table class="walkin-table"><thead><tr><th>Date / time</th><th>Patient</th><th>Barangay</th><th>Visit type</th><th>Disease / condition</th><th>Case status</th></tr></thead><tbody id="walkin-recent-body"></tbody></table></div>
-            <div id="walkin-recent-pager" class="mho-numbered-pages"></div>
+            <div id="walkin-recent-pager" class="mho-numbered-pages mho-numbered-pages--compact"></div>
           </div>
         </div>
         <section id="view-patient-directory" class="view-section hidden">
@@ -455,7 +455,7 @@
           <p class="hi-vital-note">Each linked resident appears once. Older cases without a resident link are listed separately as unlinked records; matching names are not merged automatically. Archived cases remain in the history.</p>
           <p id="mho-patient-count" class="hi-vital-count" role="status" aria-live="polite"></p>
           <div class="walkin-card mho-directory-card"><div class="mho-directory-table" role="region" aria-label="Patient directory records" tabindex="0"><table class="walkin-table"><thead><tr><th>Patient / record</th><th>Barangay / purok</th><th>Cases</th><th>Last assessment</th><th>Profile Type</th><th>Visit Type</th></tr></thead><tbody id="mho-patient-body"><tr><td colspan="6">Open the directory to load records.</td></tr></tbody></table></div></div>
-          <div id="mho-patient-pager" class="mho-numbered-pages"></div>
+          <div id="mho-patient-pager" class="mho-numbered-pages mho-numbered-pages--compact"></div>
           </div>
         </section>
         <section id="view-referrals" class="view-section hidden" aria-labelledby="mho-referrals-title">
@@ -560,16 +560,16 @@
     <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>
     <script src="assets/js/mho/mho-insights.js?v=20261118-month-any-year"></script>
     <script src="assets/js/shared/patient-referrals.js?v=20261201-summary-widget"></script>
-    <script src="assets/js/mho/mho-walkins.js?v=20261202-followup-routing"></script>
+    <script src="assets/js/mho/mho-walkins.js?v=20261204-rows-per-page"></script>
     <div id="mho-cursor-tooltip" aria-hidden="true"></div>
     <script src="assets/js/mho/mho-disease-review.js?v=20261115-review-refresh"></script>
     <script src="assets/js/shared/patient-case-download.js?v=20261120-placeholder"></script>
-    <script src="assets/js/mho/mho-patients.js?v=20261201-history-cards"></script>
+    <script src="assets/js/mho/mho-patients.js?v=20261204-rows-per-page"></script>
     <script src="assets/js/shared/followup-tracking.js?v=20261126-referral-workspace"></script>
     <script>
       lucide.createIcons();
     </script>
-    <script src="assets/js/mho/mho-shell.js?v=20261111-pager"></script>
+    <script src="assets/js/mho/mho-shell.js?v=20261204-rows-per-page"></script>
     <script src="assets/js/mho/municipal-dataset.js?v=20261118-chart-month"></script>
     <script src="assets/js/mho/mho-analytics.js?v=20261202-barangay-highlights"></script>
     <script src="assets/js/mho/mho-daily-bhw.js?v=20261126-referral-workspace"></script>

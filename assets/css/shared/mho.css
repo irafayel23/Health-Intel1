@@ -661,6 +661,22 @@ html:not(.dark) #sidebar.mho-sidebar .nav-menu .nav-item.active { background-col
 .mho-numbered-pages button:disabled { opacity: .5; cursor: default; }
 .mho-numbered-pages button[aria-current="page"] { background: #1e40af; border-color: #1e40af; color: #fff; }
 .mho-numbered-pages button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.mho-numbered-pages--compact { padding: 8px 12px; gap: 6px 10px; font-size: .8125rem; }
+.mho-numbered-pages--compact nav { gap: 4px; }
+.mho-numbered-pages--compact button { min-width: 32px; min-height: 32px; padding: 3px 8px; border-radius: 6px; }
+.mho-page-size { display: inline-flex; align-items: center; gap: 6px; }
+.mho-page-size select {
+    min-height: 32px;
+    padding: 2px 6px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 6px;
+    color: inherit;
+    background: hsl(var(--background));
+    font: inherit;
+}
+.dark .mho-page-size select { color-scheme: dark; }
+.mho-page-size select:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+
 
 #view-review-center [role="tablist"][hidden], #view-predictive [role="tablist"][hidden] { display: none !important; }
 

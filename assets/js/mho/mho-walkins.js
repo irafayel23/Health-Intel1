@@ -2,7 +2,7 @@
     const api='http://localhost:3000',field=id=>document.getElementById(id),value=id=>field(id).value.trim();
     const todayInManila=()=>HealthIntelDate.todayInManila();
     let categories=[],matches=[],optionsReady=false,isSaving=false,matchTimer,matchRequest,matchVersion=0,recentVersion=0,returnCase=null,openVersion=0;
-    let recentRows=[],viewingArchive=false;
+    let recentRows=[],viewingArchive=false,recentPageSize;
     const returning=()=>returnCase!==null||['New admission','Follow-up visit'].includes(value('walkin-nature'));
     let step=0,patientPicker,activeReferral=null,draftEdited=false;
     const stepLabels=['Patient','Assessment','Measurements','Condition & remarks'];
@@ -189,7 +189,8 @@
             condition};
     }
     function renderRecent(page=1) {
-        const body=field('walkin-recent-body'),pager=field('walkin-recent-pager'),pageSize=8;
+        const body=field('walkin-recent-body'),pager=field('walkin-recent-pager');
+        const pageSize=recentPageSize??mhoDefaultPageSize;
         body.replaceChildren();
         if(!recentRows.length){
             const cell=body.insertRow().insertCell();
@@ -239,7 +240,7 @@
             badge.textContent = status;
             row.insertCell().append(badge);
         }
-        renderMhoPages(pager,page,Math.ceil(recentRows.length/pageSize),'Recent assessment pages');
+        renderMhoPages(pager,page,Math.ceil(recentRows.length/pageSize),'Recent assessment pages',pageSize);
     }
 
     async function loadRecent() {
@@ -290,6 +291,14 @@
         field('walkin-recent-body').addEventListener('click',event=>{
             const row=event.target.closest('[data-history-id]');
             if(row)window.HealthIntelMhoPatients.open(row.dataset.historyKind, Number(row.dataset.historyId), { walkInCaseId: Number(row.dataset.caseId) });
+        });
+        field('walkin-recent-pager').addEventListener('change',event=>{
+            if(!event.target.hasAttribute('data-mho-page-size'))return;
+            const selected=Number(event.target.value);
+            if(!mhoPageSizes.includes(selected))return;
+            recentPageSize=selected;
+            renderRecent();
+            field('walkin-recent-pager').querySelector('[data-mho-page-size]')?.focus({preventScroll:true});
         });
         field('walkin-recent-pager').addEventListener('click',event=>{
             const button=event.target.closest('[data-mho-page]');

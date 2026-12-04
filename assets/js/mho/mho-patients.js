@@ -1,6 +1,7 @@
 (() => {
     const field=id=>document.getElementById(id),safe=value=>HealthIntelEncoding.escape(value);
     let page=1,pages=1,rows=[],version=0,controller,choicesLoaded=false,searchTimer;
+    let pageSize;
     const name=row=>row.last_name&&row.first_name?`${row.last_name}, ${row.first_name}${row.suffix?' '+row.suffix:''}`:row.patient_name||'Name not recorded';
     const date=value=>value?HealthIntelDate.formatCaseDate(String(value).slice(0,10)):'Not recorded';
     const visitType = nature => ({
@@ -14,9 +15,10 @@
         if(!response.ok||!result.success)throw Error(result.error||'Patient records could not be loaded.');
         return result;
     }
-    async function refresh(reset=false, targetPage=null){
+    async function refresh(reset=false, targetPage=null, targetSize=null){
         clearTimeout(searchTimer);
         const requestedPage=reset?1:targetPage??page;
+        const requestedSize=targetSize??pageSize??mhoDefaultPageSize;
         controller?.abort();controller=new AbortController();const active=controller,current=++version;
         const timeout=setTimeout(()=>active.abort(),15000);
         field('mho-patient-body').setAttribute('aria-busy','true');
@@ -32,9 +34,9 @@
                 for(const row of result.data.barangays)field('mho-patient-barangay').add(new Option(row.name,String(row.id)));
                 choicesLoaded=true;
             }
-            const result=await request('/mho/patients?'+new URLSearchParams({q:field('mho-patient-search').value.trim(),barangay_id:field('mho-patient-barangay').value,page:requestedPage}),active.signal);
-            if(current!==version)return;rows=result.data;page=result.page;pages=result.page_count;
-            field('mho-patient-count').textContent=`${result.total} directory ${result.total===1?'entry':'entries'} · ${result.page_size} per page. Open a history to see recorded details.`;
+            const result=await request('/mho/patients?'+new URLSearchParams({q:field('mho-patient-search').value.trim(),barangay_id:field('mho-patient-barangay').value,page:requestedPage,page_size:requestedSize}),active.signal);
+            if(current!==version)return;rows=result.data;page=result.page;pages=result.page_count;pageSize=requestedSize;
+            field('mho-patient-count').textContent=`${result.total} directory ${result.total===1?'entry':'entries'}. Open a history to see recorded details.`;
             field('mho-patient-body').innerHTML=rows.length?rows.map(row=>{
                 const kind=row.kind==='resident'?'resident':'legacy',id=Number(row.id),patient=safe(name(row));
                 return `<tr data-mho-hint="Show history" data-patient-kind="${kind}" data-patient-id="${id}">
@@ -44,10 +46,20 @@
                     <td>${safe(date(row.last_consultation))}</td><td>${badge(row)}</td><td>${visitType(row.last_visit_type)}</td>
                 </tr>`;
             }).join(''):'<tr><td colspan="6">No matching records. Change the search or reset the filters.</td></tr>';
-            renderMhoPages(pager,page,pages,'Patient directory pages');
-            if(targetPage!==null)globalThis.HealthIntelPagination?.showStart('mho-patient-body');
+            const sizeSelector='[data-mho-page-size]';
+            const previousSizeControl=pager.querySelector(sizeSelector);
+            const restoreFocus=targetSize!==null && previousSizeControl && previousSizeControl===document.activeElement;
+            renderMhoPages(pager,page,pages,'Patient directory pages',pageSize);
+            if(restoreFocus)pager.querySelector(sizeSelector)?.focus({preventScroll:true});
+            if(targetPage!==null && targetSize===null)globalThis.HealthIntelPagination?.showStart('mho-patient-body');
         }catch(error){
             if(current!==version)return;
+            if(targetSize!==null){
+                const control=pager.querySelector('[data-mho-page-size]');
+                if(control)control.value=String(pageSize??mhoDefaultPageSize);
+                field('mho-patient-count').textContent='Rows per page could not be changed. Select a size to try again.';
+                return;
+            }
             if(targetPage!==null){
                 field('mho-patient-count').textContent=`Page ${requestedPage} could not be loaded. Still showing page ${page}. Select the page to retry.`;
                 return;
@@ -218,6 +230,11 @@
         });
         field('mho-patient-barangay').addEventListener('change',()=>refresh(true));
         field('mho-patient-reset').addEventListener('click',()=>{field('mho-patient-filters').reset();refresh(true);});
+        field('mho-patient-pager').addEventListener('change',event=>{
+            if(!event.target.hasAttribute('data-mho-page-size'))return;
+            const selected=Number(event.target.value);
+            if(mhoPageSizes.includes(selected))refresh(false,1,selected);
+        });
         field('mho-patient-pager').addEventListener('click',event=>{
             const button=event.target.closest('[data-mho-page]');
             if(!button)return;
