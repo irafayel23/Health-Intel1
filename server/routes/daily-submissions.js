@@ -1,6 +1,24 @@
 const {createHash}=require('node:crypto');
 const {dailyPeriod}=require('../services/report-periods');
-const {dailyReportData,dailyReportPdf}=require('../services/daily-report');
+const {dailyReportData,dailyReportPdf,displayedCaseGroups}=require('../services/daily-report');
+
+function reportFingerprint(data) {
+    const cases = displayedCaseGroups(data.cases).map(row =>
+        JSON.stringify([row.barangay,row.condition_label,row.status,row.age_group,Number(row.count)])).sort();
+    const visits = data.visits.map(row =>
+        JSON.stringify([row.barangay,row.condition_label,row.nature_of_visit,row.transaction_mode,row.age_group,Number(row.count)])).sort();
+    return createHash('sha256').update(JSON.stringify([
+        data.scopeLabel,data.caseCount,data.visitCount,data.barangayVisitCount,cases,visits
+    ])).digest('hex');
+}
+
+function fingerprintForReview(data, saved) {
+    const current = reportFingerprint(data);
+    if (!saved?.snapshot || !saved.fingerprint || saved.withdrawn_at || saved.fingerprint === current) return current;
+    const snapshot = typeof saved.snapshot === 'string' ? JSON.parse(saved.snapshot) : saved.snapshot;
+    // Honor a previous receipt when the submitted totals and displayed groups are identical.
+    return reportFingerprint(snapshot) === current ? saved.fingerprint : current;
+}
 
 function registerDailySubmissions(app,db) {
     let schema;
@@ -23,7 +41,6 @@ function registerDailySubmissions(app,db) {
         }
     })().catch(error=>{schema=undefined;throw error;});
     const fingerprint=`JSON_UNQUOTE(JSON_EXTRACT(s.report_snapshot,'$.fingerprint'))`;
-    const reportFingerprint=data=>createHash('sha256').update(JSON.stringify(data)).digest('hex');
     const change=`(withdrawn_at IS NOT NULL OR NOT (JSON_UNQUOTE(JSON_EXTRACT(report_snapshot,'$.fingerprint')) <=> JSON_UNQUOTE(JSON_EXTRACT(VALUES(report_snapshot),'$.fingerprint'))))`;
     const readColumns=`s.case_count,s.consultation_count,
         CAST(JSON_UNQUOTE(JSON_EXTRACT(s.report_snapshot,'$.barangayVisitCount')) AS UNSIGNED) AS bhw_visit_count,
@@ -39,8 +56,9 @@ function registerDailySubmissions(app,db) {
             res.status(status).json({success:false,error:status===503?'Daily report tracking is temporarily unavailable.':error.message});
         }
     };
-    async function readSaved(date,barangay) {
-        const [rows]=await db.execute(`SELECT ${readColumns} FROM daily_report_submissions s
+    async function readSaved(date,barangay,includeSnapshot=false) {
+        const snapshotColumn = includeSnapshot ? ',s.report_snapshot AS snapshot' : '';
+        const [rows]=await db.execute(`SELECT ${readColumns}${snapshotColumn} FROM daily_report_submissions s
             WHERE s.report_date=? AND s.barangay_id=?`,[date,barangay]);
         return rows[0]??null;
     }
@@ -48,19 +66,22 @@ function registerDailySubmissions(app,db) {
         const period=dailyPeriod(req.query.date);
         const data=await dailyReportData(db,req.user,period);
         await ready();
+        const saved=await readSaved(period.start,req.user.barangay_id,true);
+        const {snapshot,...receipt}=saved || {};
         res.json({date:period.start,case_count:data.caseCount,consultation_count:data.visitCount,
-            bhw_visit_count:data.barangayVisitCount,fingerprint:reportFingerprint(data),
-            submission:await readSaved(period.start,req.user.barangay_id)});
+            bhw_visit_count:data.barangayVisitCount,fingerprint:fingerprintForReview(data,saved),
+            submission:saved ? receipt : null});
     }));
     app.post(bhw,route(async(req,res)=>{
         const {date,fingerprint:reviewed}=req.body??{};
         if(typeof date!=='string')return res.status(400).json({error:'Choose a report date.'});
         const period=dailyPeriod(date);
         const data=await dailyReportData(db,req.user,period);
-        const current=reportFingerprint(data);
+        await ready();
+        const saved=await readSaved(period.start,req.user.barangay_id,true);
+        const current=fingerprintForReview(data,saved);
         if(reviewed!==current)
             return res.status(409).json({error:'The report preview changed. Review the refreshed report before submitting again.'});
-        await ready();
         // Preserve the initial receipt and avoid moving its timestamp on identical retries.
         await db.execute(`INSERT INTO daily_report_submissions
             (report_date,barangay_id,case_count,consultation_count,first_submitted_at,submitted_at,submitted_by,report_snapshot)

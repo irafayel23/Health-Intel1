@@ -49,7 +49,7 @@ test('daily PDFs paginate both sections, retain every row and label zero activit
             const visits=Array.from({length:count},(_,i)=>({barangay:'Synthetic Barangay',condition_label:`Visit fixture ${i+1}`,nature_of_visit:'Follow-up visit',transaction_mode:'Referral',count:2}));
             const pdf=await dailyReportPdf({cases,visits,scopeLabel:'All barangays',caseCount:count,visitCount:count*2},todayPeriod(new Date('2026-10-13T00:00:00Z')),'mho');
             assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
-            for(const [label,total] of [['Recorded disease cases',count],['Consultations',count*2]]){
+            for(const [label,total] of [['Recorded disease cases',count],['Clinical assessments',count*2]]){
                 const index=events.findIndex(event=>event.text===label);
                 assert.ok(index>=0);
                 assert.equal(events[index+1].text,String(total));
@@ -57,12 +57,15 @@ test('daily PDFs paginate both sections, retain every row and label zero activit
             assert.match(pdf.toString('latin1'),/\/Subtype \/Image/);
             assert.equal(events.filter(e=>e.text.startsWith('Case fixture ')).length,count);
             assert.equal(events.filter(e=>e.text.startsWith('Visit fixture ')).length,count);
+            assert.ok(!events.some(e=>e.text==='Severity'||e.text==='High Risk'));
+            assert.ok(events.some(e=>e.text==='Arrival method'));
+            assert.ok(events.some(e=>e.text.includes('The original case stays on its recorded date.')));
             for(const e of events.filter(e=>/^(Case|Visit) fixture /.test(e.text))){
                 assert.ok(e.y+e.height<=e.bottom,'Wrapped rows must remain inside the page margin');
                 assert.ok(events.some(header=>header.page===e.page&&header.text==='Recorded condition'));
             }
             for(const page of new Set(events.map(e=>e.page)))assert.ok(events.some(e=>e.page===page&&e.text==='ACADEMIC SAMPLE - NOT FOR OFFICIAL SUBMISSION'));
-            if(!count){assert.ok(events.some(e=>e.text.startsWith('No disease cases')));assert.ok(events.some(e=>e.text.startsWith('No structured consultations')));}
+            if(!count){assert.ok(events.some(e=>e.text.startsWith('No disease cases')));assert.ok(events.some(e=>e.text.startsWith('No clinical assessments')));}
             else assert.ok(new Set(events.map(e=>e.page)).size>2);
         }
         events.length=0;
@@ -70,6 +73,17 @@ test('daily PDFs paginate both sections, retain every row and label zero activit
         assert.equal(bhw.subarray(0,5).toString(),'%PDF-');
         assert.equal(events[events.findIndex(event=>event.text==='BHW visits')+1].text,'3');
         assert.ok(events.some(event=>event.text.startsWith('BHW visits are counted separately')));
+
+        events.length=0;
+        const legacyCases = ['Mild','Monitored'].map(severity => ({
+            barangay:'Synthetic barangay',condition_label:'Legacy fixture condition',status:'Active',age_group:'18-59',severity,count:1
+        }));
+        await dailyReportPdf({cases:legacyCases,visits:[],scopeLabel:'Synthetic barangay',caseCount:2,visitCount:0,barangayVisitCount:3},
+            todayPeriod(new Date('2026-10-13T00:00:00Z')),'bhw',{daily:true});
+        assert.equal(events.filter(event=>event.text==='Legacy fixture condition').length,1);
+        const conditionIndex=events.findIndex(event=>event.text==='Legacy fixture condition');
+        assert.equal(events[conditionIndex+3].text,'2');
+        assert.ok(!events.some(event=>['Severity','Mild','Monitored'].includes(event.text)));
     }finally{PDFDocument.prototype.text=original;}
 });
 
