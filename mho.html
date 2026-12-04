@@ -32,7 +32,7 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="assets/js/shared/chart-theme.js?v=20261101-summary-cards"></script>
-    <link rel="stylesheet" href="assets/css/mho/mho-page.css?v=20261203-page-spacing" />
+    <link rel="stylesheet" href="assets/css/mho/mho-page.css?v=20261204-heading-size" />
   
     <!-- Built with npm --prefix tools/styles run build:mho. -->
     <link rel="stylesheet" href="assets/css/mho/mho-utilities.css?v=20261113-dataset" />
@@ -296,11 +296,11 @@
         </section>
 
         <section id="view-heatmap" class="view-section hidden" aria-labelledby="mho-map-title" data-case-heatmap="mho">
+          <header class="mho-heatmap-heading">
+            <h1 id="mho-map-title">Heatmap Cases</h1>
+            <p>Recorded case totals across the seven pilot barangays.</p>
+          </header>
           <div class="case-heatmap-card">
-            <header class="case-heatmap-header">
-              <h1 id="mho-map-title">Heatmap Cases</h1>
-              <p>Recorded case totals across the seven pilot barangays.</p>
-            </header>
             <div class="case-heatmap-body">
               <div id="mho-map-filters" class="case-heatmap-filters" role="group" aria-label="Filter case map">
                 <label>Year<select id="mho-map-year" data-map-filter="year" disabled></select></label>

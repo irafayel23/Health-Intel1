@@ -55,6 +55,24 @@
   #portal-main > .mho-page-scroll { padding-inline: 1rem; }
 }
 
+.mho-page-scroll > .view-section h1 {
+  font-size: clamp(1.5rem, 1.375rem + .5vw, 1.75rem);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+
+.mho-heatmap-heading {
+  margin-block-end: 1rem;
+}
+
+.mho-heatmap-heading p {
+  margin-block-start: .35rem;
+  color: hsl(var(--muted-foreground));
+  font-size: .875rem;
+  line-height: 1.55;
+}
+
 /* Page-specific element styles */
 .mho-analytics-heading { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; }
 .mho-analytics-filter { padding: 12px 16px; border-radius: 8px; font-weight: bold; outline: none; cursor: pointer; min-width: 220px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); font-size: 1rem; }
