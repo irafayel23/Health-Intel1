@@ -40,6 +40,8 @@
         const retry = document.getElementById('barangay-report-retry');
         const endpoint = HealthIntel.apiOrigin + '/api/mho/reports/historical-counts';
         const formatter = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
+        const monthValues = Array.from({length:12}, (_, index) => String(index + 1).padStart(2, '0'));
+        const monthLabel = value => formatter.format(new Date(Date.UTC(2020, Number(value) - 1, 1)));
         let periodsByPlace;
 
         function setOptions(select, values, label = value => value) {
@@ -49,13 +51,20 @@
           select.disabled = values.length === 0;
         }
 
+        function updateReportAvailability() {
+          const available = periodsByPlace[place.value].includes(year.value + '-' + month.value);
+          download.disabled = previewButton.disabled = !available;
+          status.textContent = available ? '' : 'No historical report data for ' + monthLabel(month.value) + ' ' + year.value + '.';
+        }
+
         function updateMonths() {
-          const months = periodsByPlace[place.value]
+          const covered = periodsByPlace[place.value]
             .filter(period => period.startsWith(year.value + '-'))
             .map(period => period.slice(5));
-          setOptions(month, months, number => formatter.format(new Date(Date.UTC(2020, Number(number) - 1, 1))));
-          download.disabled = previewButton.disabled = months.length === 0;
-          status.textContent = '';
+          const previous = month.value;
+          setOptions(month, monthValues, value => monthLabel(value) + (covered.includes(value) ? '' : ' (no data)'));
+          month.value = covered.includes(previous) ? previous : (covered[0] ?? monthValues[0]);
+          updateReportAvailability();
         }
 
         function updateYears() {
@@ -80,15 +89,19 @@
           }
         }
 
+        for (const select of [place, month, year]) {
+          window.HealthIntelEncoding?.enhanceSelect(select);
+        }
         place.addEventListener('change', updateYears);
         year.addEventListener('change', updateMonths);
+        month.addEventListener('change', updateReportAvailability);
         retry.addEventListener('click', loadPeriods);
         form.addEventListener('submit', async event => {
           event.preventDefault();
           if (download.disabled || !place.value || !month.value || !year.value) return;
           const query = new URLSearchParams({ barangay: place.value, month: month.value, year: year.value, format: 'pdf' });
           const preview = event.submitter === previewButton;
-          const title = `Barangay case report · ${place.value} · ${formatter.format(new Date(Date.UTC(2020, Number(month.value) - 1, 1)))} ${year.value}`;
+          const title = `Barangay case report · ${place.value} · ${monthLabel(month.value)} ${year.value}`;
           place.disabled = year.disabled = month.disabled = download.disabled = true;
           if (!preview) Swal.fire({ title: 'Generating report...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
           try {
