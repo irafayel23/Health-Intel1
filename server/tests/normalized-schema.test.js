@@ -56,8 +56,8 @@ test('unlisted review, clarification and classification operate on separated rev
  const [[record]]=await f.db.execute('SELECT disease,disease_review_status,disease_reported FROM health_cases WHERE id=?',[pendingId]);assert.equal(record.disease,patient.disease);assert.equal(record.disease_review_status,'Reviewed');assert.equal(record.disease_reported,'Synthetic clarified wording');
 });
 test('correction, archive, restore, analytics and follow-up reads retain the API contract',async()=>{
- const form=await api('bhw','/patients/'+caseId+'/correction');assert.equal(form.status,200);
- const corrected=await api('bhw','/patients/'+caseId+'/correction',{date_recorded:today,disease:patient.disease,severity:'Monitored',reason:'Synthetic normalization correction.',version:form.data.version},'PUT');assert.equal(corrected.status,200,JSON.stringify(corrected));
+ const form=await api('admin','/patients/'+caseId+'/correction');assert.equal(form.status,200);
+ const corrected=await api('admin','/patients/'+caseId+'/correction',{date_recorded:'2025-11-12',disease:patient.disease,reason:'Synthetic normalization correction.',version:form.data.version},'PUT');assert.equal(corrected.status,200,JSON.stringify(corrected));
  for(const action of ['archive','restore'])assert.equal((await api('bhw','/patients/'+caseId+'/'+action,{},'PUT')).status,200);
  for(const route of ['/mho/stats','/mho/trend','/mho/year-comparison','/mho/breakdown','/heatmap-data','/mho/followups','/bhw/followups']){
   const role=route.startsWith('/bhw')?'bhw':'mho';const result=await api(role,route);assert.equal(result.status,200,route+' '+JSON.stringify(result));
@@ -143,7 +143,7 @@ test('MHO can update, correct and archive its own walk-in case only', async () =
  assert.equal(other.history.find(row => row.id === f.cases[0]).can_manage_walkin, false);
  const form = await api('mho', route + '/correction');
  assert.equal(form.status, 200);
- const correction = { date_recorded: today, disease, severity: 'Monitored', reason: 'Synthetic correction only.', version: form.data.version };
+ const correction = { date_recorded: '2025-11-12', disease, reason: 'Synthetic correction only.', version: form.data.version };
  assert.equal((await api('mho', '/patients/' + f.cases[0] + '/correction')).status, 404);
  assert.equal((await api('mho', '/patients/' + f.cases[0] + '/correction', correction, 'PUT')).status, 404);
  assert.equal((await api('mho', '/patients/' + f.cases[0] + '/archive', {}, 'PUT')).status, 404);

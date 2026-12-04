@@ -12,7 +12,7 @@
     <script src="assets/js/shared/api-session.js?v=20261117-tab-accounts"></script>
     <script src="assets/js/shared/safe-text.js"></script>
     <script src="assets/js/shared/pagination.js?v=20261111-page-start"></script>
-    <script src="assets/js/shared/case-corrections.js?v=20261116-placeholder"></script>
+    <script src="assets/js/shared/case-corrections.js?v=20261204-date-disease-correction"></script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="assets/img/Health-Intel-Symbol.png?v=20261003" />
     <title>HEALTH-INTEL | Admin Portal</title>
@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
       <script src="assets/js/shared/date-format.js"></script>
     <script defer src="assets/js/shared/daily-submissions.js?v=20261201-report-preview"></script>
-    <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261204-three-month-bars" />
+    <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261204-prediction-filters" />
   </head>
   <body class="hi-portal hi-role-readable">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
@@ -632,7 +632,7 @@
           <div>
             <label for="new_disease_name" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-2">Disease Name *</label>
             <input type="text" id="new_disease_name" required maxlength="255" aria-describedby="disease-name-help disease-form-error" data-modal-initial-focus class="w-full px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 focus:outline-none focus:ring-2 focus:ring-brandBlue/50 focus:border-brandBlue transition-all text-slate-700 dark:text-slate-100 bg-white dark:bg-slate-800" placeholder="Enter an approved disease name" />
-            <p id="disease-name-help" class="mt-2 text-sm text-slate-600 dark:text-slate-300">Use a clear, consistent disease name. It will be available in BHW and MHO consultation forms. Severity is recorded separately for each case or visit.</p>
+            <p id="disease-name-help" class="mt-2 text-sm text-slate-600 dark:text-slate-300">Use a clear, consistent disease name. It will be available in BHW and MHO consultation forms.</p>
             <p id="disease-form-error" role="alert" class="mt-2 text-sm text-red-700 dark:text-red-300" hidden></p>
           </div>
           <input id="new_disease_cat" type="hidden" value="morbidity">
@@ -664,7 +664,7 @@
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261125-details"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261204-admin-prediction-sources"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261204-prediction-filters"></script>
   </body>
 </html>
 

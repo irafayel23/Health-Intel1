@@ -176,8 +176,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         box.append(table(['Barangay', 'Unrounded SARIMA estimate'], rows.map(place =>
             [place.barangay, raw(place.estimates[month].mean)])).wrap);
         box.append(element('p', 'Unrounded total · ' + raw(aggregate.mean), 'forecast-info'),
-            element('p', 'Rounded municipal prediction · ' + number(aggregate.mean == null ? null : Math.round(aggregate.mean)), 'forecast-info'));
-        if (aggregate.mean == null) box.append(element('p', 'A municipal total requires all seven estimates.', 'forecast-info'));
+            element('p', 'Rounded prediction across 7 barangays · ' + number(aggregate.mean == null ? null : Math.round(aggregate.mean)), 'forecast-info'));
+        if (aggregate.mean == null) box.append(element('p', 'A total across 7 barangays requires all seven estimates.', 'forecast-info'));
         return box;
     }
 
@@ -434,7 +434,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         const rows = previous ? data.rows.map(row => ({ ...row, estimates: [row.previous_estimate, ...row.estimates] })) : data.rows;
         const places = [...new Set(rows.map(row => row.barangay))];
         const diseases = [...new Set(rows.map(row => row.disease))];
-        const all = 'Municipality';
+        const all = '7 barangays';
         const allDiseases = 'All study diseases';
         const geography = data.barangay ? 'My Barangay' : 'Barangay Analysis';
         const selection = usesMhoLayout ? readPredictionSelection() : {};
@@ -461,7 +461,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         }
         const ranking=(p,i)=>diseases.slice().sort((a,b)=>(mean(b,p,i) ?? -Infinity) - (mean(a,p,i) ?? -Infinity)||a.localeCompare(b));
         let disease = diseases.includes(selection.disease) ? selection.disease : ranking(place, month)[0];
-        let overviewAll = usesMhoLayout && selection.overviewAll === true;
+        let overviewAll = usesMhoLayout && selection.overviewAll !== false;
         const overviewDisease = () => overviewAll ? allDiseases : disease;
         let local = places.includes(selection.local) ? selection.local : places[0];
         const analysisPlace = () => place === all ? local : place;
@@ -593,11 +593,11 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
          const step=(title,content)=>{const section=element('section');section.append(element('h4',title),content);body.append(section)};
          const params=model?Object.entries(model.params).filter(([key])=>key!=='sigma2'):null;
          const parameterName=key=>({'intercept':'Model constant','ar.S.L12':'Seasonal AR coefficient','ar.L1':'AR coefficient (lag 1)'})[key]||key;
-         body.append(element('p',d+' · '+(municipal?'Municipal total':p)+' · '+monthLabel(estimate.target,'long')));
+         body.append(element('p',d+' · '+p+' · '+monthLabel(estimate.target,'long')));
          if(!quick&&estimate.target===data.missing)body.append(element('small','Previous prediction · actual report unavailable'));
          if(municipal){
-          step(quick?'Municipal total':'1 · Inputs',element('p','The municipal prediction combines all seven barangays for this disease and month.'));
-          if(!quick)step('2 · Method',element('p','Each barangay has its own fitted SARIMA model. The municipal total uses the sum of unrounded estimates.'));
+          step(quick?all:'1 · Inputs',element('p','This prediction combines the estimates across 7 barangays for this disease and month.'));
+          if(!quick)step('2 · Method',element('p','Each barangay has its own fitted SARIMA model. The total uses the sum of unrounded estimates.'));
           const aggregation=table(['Barangay','Expected cases'],group.map(r=>[r.barangay,fixed(r.estimates[i].mean)])).wrap;
           step(quick?'Calculation':'3 · Numerical calculation',quick?element('p','Sum of the seven unrounded barangay estimates ≈ '+fixed(value)):aggregation);
          }else{
@@ -706,14 +706,13 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const target = monthLabel(estimate.target, 'long');
             const value = mean(disease, place, month);
             const metric = (label, value) => '<div class="metricBlock"><small>' + label + '</small><b>' + value + '</b></div>';
-            const scope = municipal ? 'Municipal total' : place;
             $('detailsBox').innerHTML = `
                 <h2>Prediction details</h2>
                 <p class="prediction-section-context">${esc(disease)} · ${target}</p>
                 <div class="models">
                     <section>
                         <div class="row"><h3>Expected cases <small class="prediction-model-label">SARIMA</small></h3>${infoButton('sarima', 'About this SARIMA prediction')}</div>
-                        <p class="cardScope">${esc(scope)}</p>
+                        <p class="cardScope">${esc(place)}</p>
                         <div class="prediction-hero"><strong class="caseNumber">${fmt(value)}</strong>${value == null ? '' : '<span>predicted cases</span>'}</div>
                         <p>Unrounded expected count · ${fixed(value)}</p>
                         <p class="note">SARIMA fits each disease’s monthly history in each barangay through ${monthLabel(data.cutoff, 'long')}. It carries the fitted pattern forward to the selected month, including seasonal effects when supported.</p>
@@ -842,12 +841,12 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const delta = total != null && previous > 0 ? 100 * (total - previous) / previous : null;
             const summary = [
                 ['Expected cases', total == null ? 'Unavailable' : fmt(total) + ' cases', monthLabel(period, 'long') + ' · All study diseases'],
-                ['Highest predicted disease', top.map(esc).join(' / ') || 'Unavailable', highest == null ? '' : fmt(highest) + ' municipal cases' + (top.length > 1 ? ' each' : '')],
+                ['Highest predicted disease', top.map(esc).join(' / ') || 'Unavailable', highest == null ? '' : fmt(highest) + ' cases' + (top.length > 1 ? ' each' : '') + ' across 7 barangays'],
                 ['Top barangay for that disease', topPlaces.map(esc).join(' / ') || 'Unavailable', Number.isFinite(mostLocal) ? fmt(mostLocal) + ' cases of ' + esc(top[0]) + (topPlaces.length > 1 ? ' each' : '') : top.length > 1 ? 'Multiple diseases tied for highest estimate.' : ''],
-                ['Month with the most predicted cases', peakMonths.join(' / ') || 'Unavailable', peakMonths.length ? fmt(peak) + ' estimated municipal cases' : ''],
+                ['Month with the most predicted cases', peakMonths.join(' / ') || 'Unavailable', peakMonths.length ? fmt(peak) + ' estimated cases across 7 barangays' : ''],
                 ['Change vs. same month last year', delta == null ? 'Unavailable' : (delta > 0 ? '+' : '') + number(delta, 1) + '%', previous == null ? '' : monthLabel(previousYear, 'long') + ' · ' + number(previous) + (studyHistory ? ' study cases' : ' recorded cases')]
             ];
-            return '<section class="prediction-highlights" aria-label="Municipal prediction highlights">' + summary.map(([label,value,detail]) =>
+            return '<section class="prediction-highlights" aria-label="Prediction highlights across 7 barangays">' + summary.map(([label,value,detail]) =>
                 '<div class="prediction-highlight"><small>'+label+'</small><strong>'+value+'</strong>'+(detail ? '<p>'+detail+'</p>' : '')+'</div>').join('') + '</section>';
         }
 
@@ -1145,10 +1144,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const estimate = row.estimates[i];
             const value = mean(d, p, i);
             const probability = p === all ? null : estimate.probability;
-            const scope = p === all ? 'Municipal total' : p;
             const body = element('div');
             const monthsAhead = estimate.horizon === 1 ? '1 month ahead' : estimate.horizon + ' months ahead';
-            body.append(element('p', d + ' · ' + scope + ' · ' + monthLabel(estimate.target, 'long') + ' · ' + monthsAhead));
+            body.append(element('p', d + ' · ' + p + ' · ' + monthLabel(estimate.target, 'long') + ' · ' + monthsAhead));
             if (estimate.target === data.missing) body.append(element('p', 'Actual report unavailable', 'note'));
             const summary = element('div', undefined, 'prediction-dialog-estimate');
             summary.append(element('strong', fmt(value), 'prediction-month-value'));

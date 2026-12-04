@@ -22,8 +22,8 @@ before(async()=>{
 });
 after(async()=>{if(server)await new Promise(r=>server.close(r));if(appDb)await appDb.end();if(db)await db.end();if(dump)await dump.cleanup();if(root){try{if(created){assert.match(name,/^health_intel_workflow_verify_\d+$/);assert.notEqual(name,source.database);await root.query('DROP DATABASE `'+name+'`');}assert.equal(await fingerprint(),baseline,'Source data must remain unchanged');}finally{await root.end();}}restoreFetch?.();});
 async function request(route,role,body,method){return fetch(base+route,{method:method||(body?'POST':'GET'),headers:{...(role?{Authorization:'Bearer '+tokens[role]}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}
-async function form(role='bhw',id=caseId){const response=await request('/api/patients/'+id+'/correction',role);assert.equal(response.status,200);return (await response.json()).data;}
-const payload=data=>({date_recorded:data.date_recorded,disease:data.disease,severity:data.severity,version:data.version,reason:'Confirmed against the original source record'});
+async function form(role='admin',id=caseId){const response=await request('/api/patients/'+id+'/correction',role);assert.equal(response.status,200);return (await response.json()).data;}
+const payload=data=>({date_recorded:data.date_recorded,disease:data.disease,version:data.version,reason:'Confirmed against the original source record'});
 test('Google proof checks signatures, project, dates, provider, email verification and exact email ownership',async()=>{
     const verify=createFirebaseVerifier({getCertificates:async()=>({certificates:{'qa-trusted-key':fixture.publicKey},maxAge:3600})});const email='verified-fixture@example.invalid';assert.deepEqual(await verify(fixture.token(email),email),{uid:'disposable-firebase-fixture',email});
     const nearFuture=Math.floor(Date.now()/1000)+10;
@@ -46,8 +46,8 @@ test('public registration, ID previews and email lookup are retired',async()=>{
     }
     assert.equal((await request('/api/superadmin/admin-invitations','superadmin',{})).status,403);
 });
-test('BHW corrections are barangay-limited, while MHO and Superadmin cannot edit clinical records',async()=>{
-    const [row]=await db.execute("INSERT INTO health_cases(patient_name,barangay_id,disease,date_recorded,severity) VALUES('Other Disposable',?,'Workflow Disease A','2025-06-14','Mild')",[other.id]);for(const method of ['GET','PUT']){assert.equal((await request('/api/patients/'+row.insertId+'/correction','bhw',method==='PUT'?{}:undefined,method)).status,404);for(const role of ['mho','superadmin'])assert.equal((await request('/api/patients/'+caseId+'/correction',role,method==='PUT'?{}:undefined,method)).status,403);}
+test('Correction access follows role and case ownership',async()=>{
+    const [row]=await db.execute("INSERT INTO health_cases(patient_name,barangay_id,disease,date_recorded,severity) VALUES('Other Disposable',?,'Workflow Disease A','2025-06-14','Mild')",[other.id]);for(const method of ['GET','PUT']){for(const role of ['bhw','superadmin'])assert.equal((await request('/api/patients/'+row.insertId+'/correction',role,method==='PUT'?{}:undefined,method)).status,403);assert.equal((await request('/api/patients/'+caseId+'/correction','mho',method==='PUT'?{...payload(await form()),date_recorded:'2025-06-16'}:undefined,method)).status,404);}
 });
 test('MHO can encode a walk-in into the resident barangay without gaining BHW editing access',async()=>{
     const options=await request('/api/mho/walk-in-options','mho');assert.equal(options.status,200);
@@ -71,15 +71,15 @@ test('MHO can encode a walk-in into the resident barangay without gaining BHW ed
     for(const change of [{barangay_id:999999},{barangay_id:''},{date_recorded:'2099-01-01'},{disease:'Workflow Archived Disease'}])assert.equal((await request('/api/mho/walk-in-cases','mho',{...walkin,...change})).status,400);
 });
 test('reviewed corrections recalculate case age, retain identity and notes, and log before/after/reason/actor',async()=>{
-    const data=await form();const response=await request('/api/patients/'+caseId+'/correction','bhw',{...payload(data),date_recorded:'2025-06-16',disease:'Workflow Disease B',severity:'High Risk'},'PUT');assert.equal(response.status,200);
-    const [[row]]=await db.query('SELECT age,disease,severity,remarks,resident_id FROM health_cases WHERE id=?',[caseId]);assert.equal(row.age,25);assert.equal(row.disease,'Workflow Disease B');assert.equal(row.severity,'High Risk');assert.equal(row.remarks,'Keep original notes');assert.equal(row.resident_id,residentId);
-    const [[log]]=await db.query("SELECT user_id,role,details FROM system_audit_logs WHERE action='Case Corrected' ORDER BY id DESC LIMIT 1");assert.equal(log.user_id,'WORKFLOW-BHW');assert.equal(log.role,'BHW');const details=JSON.parse(log.details);assert.equal(details.before.date_recorded,'2025-06-14');assert.equal(details.after.date_recorded,'2025-06-16');assert.equal(details.before.age,24);assert.equal(details.after.age,25);assert.match(details.reason,/original source/);
+    const data=await form();const response=await request('/api/patients/'+caseId+'/correction','admin',{...payload(data),date_recorded:'2025-06-16',disease:'Workflow Disease B',severity:'High Risk'},'PUT');assert.equal(response.status,200);
+    const [[row]]=await db.query('SELECT age,disease,severity,remarks,resident_id FROM health_cases WHERE id=?',[caseId]);assert.equal(row.age,25);assert.equal(row.disease,'Workflow Disease B');assert.equal(row.severity,'Mild');assert.equal(row.remarks,'Keep original notes');assert.equal(row.resident_id,residentId);
+    const [[log]]=await db.query("SELECT user_id,role,details FROM system_audit_logs WHERE action='Case Corrected' ORDER BY id DESC LIMIT 1");assert.equal(log.user_id,'WORKFLOW-ADMIN');assert.equal(log.role,'Admin');const details=JSON.parse(log.details);assert.equal(details.before.date_recorded,'2025-06-14');assert.equal(details.after.date_recorded,'2025-06-16');assert.equal(details.before.age,24);assert.equal(details.after.age,25);assert.match(details.reason,/original source/);
 });
 test('correction refuses future/impossible/pre-birth dates, unknown/archived categories, missing reason and no-op',async()=>{
-    const data=await form();for(const changed of [{date_recorded:'2099-01-01'},{date_recorded:'2025-02-30'},{date_recorded:'1999-01-01'},{date_recorded:null},{disease:'Unregistered Workflow Category'},{disease:'Workflow Archived Disease'},{severity:'Critical'},{severity:'Mild',reason:''},{}])assert.equal((await request('/api/patients/'+caseId+'/correction','bhw',{...payload(data),...changed},'PUT')).status,400);
+    const data=await form();for(const changed of [{date_recorded:'2099-01-01'},{date_recorded:'2025-02-30'},{date_recorded:'1999-01-01'},{date_recorded:null},{disease:'Unregistered Workflow Category'},{disease:'Workflow Archived Disease'},{severity:'Critical'},{severity:'Mild',reason:''},{}])assert.equal((await request('/api/patients/'+caseId+'/correction','admin',{...payload(data),...changed},'PUT')).status,400);
 });
 test('two simultaneous editors have one winner and the second cannot overwrite the first',async()=>{
-    const data=await form();const results=await Promise.all([request('/api/patients/'+caseId+'/correction','admin',{...payload(data),severity:'Mild'},'PUT'),request('/api/patients/'+caseId+'/correction','bhw',{...payload(data),severity:'Monitored'},'PUT')]);assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+    const data=await form();const results=await Promise.all([request('/api/patients/'+caseId+'/correction','admin',{...payload(data),date_recorded:'2025-06-17'},'PUT'),request('/api/patients/'+caseId+'/correction','admin',{...payload(data),date_recorded:'2025-06-20'},'PUT')]);assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
 });
 test('correction cannot create a duplicate resident/disease/date case or bypass archive review',async()=>{
     await db.execute("INSERT INTO health_cases(resident_id,patient_name,barangay_id,disease,date_recorded,severity) VALUES(?,'Disposable Workflow',?,'Workflow Disease A','2025-06-18','Mild')",[residentId,own.id]);const data=await form();assert.equal((await request('/api/patients/'+caseId+'/correction','admin',{...payload(data),disease:'Workflow Disease A',date_recorded:'2025-06-18'},'PUT')).status,409);
@@ -88,10 +88,10 @@ test('correction cannot create a duplicate resident/disease/date case or bypass 
     assert.equal((await request('/api/patients/'+caseId+'/archive','admin',{},'PUT')).status,200);assert.equal((await request('/api/patients/'+caseId+'/correction','admin')).status,409);assert.equal((await request('/api/patients/'+caseId+'/correction','admin',{...payload(data),severity:'High Risk'},'PUT')).status,409);assert.equal((await request('/api/patients/'+caseId+'/restore','admin',{},'PUT')).status,200);
 });
 test('failed correction audit rolls back all changed fields',async()=>{
-    const data=await form();const [[beforeRow]]=await db.query('SELECT * FROM health_cases WHERE id=?',[caseId]);await db.query('RENAME TABLE system_audit_logs TO workflow_audit_hold');try{assert.equal((await request('/api/patients/'+caseId+'/correction','admin',{...payload(data),severity:data.severity==='Mild'?'Monitored':'Mild'},'PUT')).status,503);const [[afterRow]]=await db.query('SELECT * FROM health_cases WHERE id=?',[caseId]);assert.deepEqual(afterRow,beforeRow);}finally{await db.query('RENAME TABLE workflow_audit_hold TO system_audit_logs');}
+    const data=await form();const [[beforeRow]]=await db.query('SELECT * FROM health_cases WHERE id=?',[caseId]);await db.query('RENAME TABLE system_audit_logs TO workflow_audit_hold');try{assert.equal((await request('/api/patients/'+caseId+'/correction','admin',{...payload(data),date_recorded:'2025-06-21'},'PUT')).status,503);const [[afterRow]]=await db.query('SELECT * FROM health_cases WHERE id=?',[caseId]);assert.deepEqual(afterRow,beforeRow);}finally{await db.query('RENAME TABLE workflow_audit_hold TO system_audit_logs');}
 });
-test('legacy severity correction preserves missing dates/ages and cannot invent a person link',async()=>{
-    const [row]=await db.execute("INSERT INTO health_cases(patient_name,barangay_id,disease,date_recorded,age,severity) VALUES('Legacy Disposable',?,'Workflow Disease A',NULL,40,'Mild')",[own.id]);const data=await form('admin',row.insertId);assert.equal(data.identity_ready,false);assert.equal((await request('/api/patients/'+row.insertId+'/correction','admin',{...payload(data),severity:'Monitored'},'PUT')).status,200);
+test('legacy correction preserves missing dates and requires verified identity',async()=>{
+    const [row]=await db.execute("INSERT INTO health_cases(patient_name,barangay_id,disease,date_recorded,age,severity) VALUES('Legacy Disposable',?,'Workflow Disease A',NULL,40,'Mild')",[own.id]);const data=await form('admin',row.insertId);assert.equal(data.identity_ready,false);assert.equal((await request('/api/patients/'+row.insertId+'/correction','admin',{...payload(data),severity:'Monitored'},'PUT')).status,400);
     const [[saved]]=await db.query('SELECT resident_id,date_recorded,age FROM health_cases WHERE id=?',[row.insertId]);assert.equal(saved.resident_id,null);assert.equal(saved.date_recorded,null);assert.equal(saved.age,40);
     const fresh=await form('admin',row.insertId);assert.equal((await request('/api/patients/'+row.insertId+'/correction','admin',{...payload(fresh),date_recorded:'2025-06-14'},'PUT')).status,409);
 });
@@ -121,11 +121,11 @@ test('new BHW cases appear in resident directory and Admin sees their saved acti
     assert.equal((await request(`/api/patients/${id}/status`,'bhw',{new_status:'Cleared',remarks:'Reviewed fixture'},'PUT')).status,200);
     assert.equal((await request(`/api/patients/${id}/archive`,'bhw',{},'PUT')).status,200);
     assert.equal((await request(`/api/patients/${id}/restore`,'bhw',{},'PUT')).status,200);
-    const corrected = await form('bhw',id);
-    assert.equal((await request(`/api/patients/${id}/correction`,'bhw',{...payload(corrected),severity:'Monitored'},'PUT')).status,200);
+    const corrected = await form('admin',id);
+    assert.equal((await request(`/api/patients/${id}/correction`,'admin',{...payload(corrected),date_recorded:'2025-09-29'},'PUT')).status,200);
     const audit = await request('/api/admin/audit-logs','admin');
     assert.equal(audit.status,200);
-    const logs = (await audit.json()).data.filter(row => row.user_id === 'WORKFLOW-BHW');
+    const logs = (await audit.json()).data.filter(row => ['WORKFLOW-BHW','WORKFLOW-ADMIN'].includes(row.user_id));
     assert.ok(logs.some(row => row.action === 'Patient Encoded' && row.case_id === id && row.details.includes(own.name)));
     for (const action of ['Status Updated','Record Archived','Record Restored','Case Corrected']) {
         assert.ok(logs.some(row => row.action === action && row.details.includes(String(id))), action);

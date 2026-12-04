@@ -37,9 +37,10 @@ test('unlisted encoding requires a source, saves a stable ID/resident/audit, and
     await save({...patient(),reported_condition:'Different unlisted condition'});
     assert.equal((await request('/predict?disease=Pending%20classification&barangay=Review%20Fixture%20A')).status,410);
     const walkin=await save(patient('Unlisted Walkin'),'mho');assert.equal((await queue(walkin)).disease_review_status,'Pending');
-    const edit=(await request('/patients/'+id+'/correction','bhw')).result.data;
-    assert.equal((await request('/patients/'+id+'/correction','bhw',{version:edit.version,date_recorded:edit.date_recorded,disease:PENDING_DISEASE,severity:'Monitored',reason:'Synthetic severity source checked'})).status,200);
-    const [[corrected]]=await db.query('SELECT severity,disease_review_status FROM health_cases WHERE id=?',[id]);assert.equal(corrected.severity,'Monitored');assert.equal(corrected.disease_review_status,'Pending');
+    const edit=(await request('/patients/'+id+'/correction','admin')).result.data;
+    assert.equal((await request('/patients/'+id+'/correction','admin',{version:edit.version,date_recorded:'2025-09-02',disease:PENDING_DISEASE,reason:'Synthetic case date checked'})).status,200);
+    const [[corrected]]=await db.query("SELECT DATE_FORMAT(date_recorded,'%Y-%m-%d') AS date_recorded,severity,disease_review_status FROM health_cases WHERE id=?",[id]);
+    assert.equal(corrected.date_recorded,'2025-09-02');assert.equal(corrected.severity,row.severity);assert.equal(corrected.disease_review_status,'Pending');
 });
 test('approved selection uses a stable registry ID; historical-only or archived choices cannot seed new cases',async()=>{
     const id=await save({...patient('Known'),condition_not_listed:false,disease:'Review Known Disease'});const [[row]]=await db.query('SELECT disease_id,disease_review_status FROM health_cases WHERE id=?',[id]);assert.equal(row.disease_id,diseaseId);assert.equal(row.disease_review_status,'Recorded');

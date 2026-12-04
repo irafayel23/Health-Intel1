@@ -593,9 +593,22 @@
         box-shadow: none; color: var(--blue); background: color-mix(in srgb,var(--blue) 10%,var(--panel));
     }
     & .filters label > span { color: var(--ink); }
-    & .prediction-field { display: grid; gap: .3rem; min-width: 0; font-size: .8125rem; font-weight: 600; }
-    & .prediction-field .hi-select-trigger { min-height: 2.55rem; padding: .35rem .55rem .35rem .7rem !important; }
-    & .prediction-field .hi-select-arrow { width: 1.5rem; height: 1.5rem; }
+    & .prediction-field { display: grid; gap: .35rem; min-width: 0; font-size: .8125rem; font-weight: 600; }
+    & .prediction-field .hi-select-trigger {
+        justify-content: space-between;
+        min-height: 2.75rem;
+        gap: .5rem;
+        padding: .45rem .7rem !important;
+        border-radius: .5rem !important;
+        text-align: start;
+    }
+    & .prediction-field .hi-select-arrow {
+        width: 1rem;
+        height: 1rem;
+        color: var(--muted);
+        background: transparent;
+    }
+    & .prediction-field .hi-select-arrow svg { width: 1rem; height: 1rem; }
     & .prediction-field .hi-select-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     & .prediction-field .hi-select, & .prediction-field select { width: 100%; max-width: 100%; }
     & .filters .prediction-field { min-width: min(8rem,100%); }
@@ -973,7 +986,23 @@
 }
 .forecast-prediction-layout .prediction-model-info:hover { background: var(--fb-tint); }
 .prediction-workspace .prediction-model-explanation { display: grid; gap: .55rem; }
-.prediction-workspace .prediction-top-filters { margin-block: .25rem .65rem; }
+.prediction-workspace .prediction-top-filters {
+    margin-block: .25rem .65rem;
+    padding: .65rem .75rem;
+}
+.prediction-workspace .prediction-top-filters > .prediction-field { flex: 1 1 9.5rem; max-width: 12rem; }
+.prediction-workspace .prediction-top-filters > .prediction-field:has(#prediction-field-disease) {
+    flex-basis: 13.5rem;
+    max-width: 18rem;
+}
+@media (max-width: 650px) {
+    .prediction-workspace .prediction-top-filters {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    }
+    .prediction-workspace .prediction-top-filters > .prediction-field,
+    .prediction-workspace .prediction-top-filters > .prediction-field:has(#prediction-field-disease) { max-width: none; }
+}
 @media (max-width: 650px) {
     .mho-prediction-heading > .forecast-toolbar { width: 100%; margin-inline-start: 0; }
     .mho-prediction-heading .forecast-meta.forecast-metadata { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: .3rem .55rem; }
