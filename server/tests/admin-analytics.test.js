@@ -36,7 +36,11 @@ test('Admin preview and export keep historical, confirmed, incomplete and missin
     const db = { execute: async () => [[]] };
     const api = createAdminAnalytics(db, operational, {directory,now:() => new Date('2026-12-15T12:00:00Z')});
     try {
-        const history = (await api.datasets()).bundled;
+        const result = await api.datasets();
+        const history = result.bundled;
+        assert.equal(result.historicalCoverage.last, '2026-11');
+        assert.equal(result.historicalCoverage.cases, 6450);
+        assert.deepEqual(result.studyPreview.trainingRange, {start:'2023-01',cutoff:'2026-11',months:47});
         assert.equal(history.first, '2023-01');
         assert.equal(history.last, '2026-10');
         assert.equal(history.latestConfirmed, '2026-10');
@@ -46,9 +50,11 @@ test('Admin preview and export keep historical, confirmed, incomplete and missin
         assert.deepEqual(history.partial, ['2026-10']);
         const exportCsv = await api.exportCsv();
         assert.equal(exportCsv.split(/\r?\n/)[0],'Date,Barangay,Disease,Cases');
-        assert.match(exportCsv,/2026-10,Alegria,Cough,0(?:\r?\n|$)/);
-        assert.doesNotMatch(exportCsv,/Synthetic demonstration|Confirmed operational reports/);
-        assert.doesNotMatch(exportCsv,/2026-10,Blumentritt/);
+        const cases = readUpload(exportCsv, current);
+        assert.equal(cases.length, 47*70);
+        for (const [period, total] of [['2026-10',132], ['2026-11',118]]) {
+            assert.equal(cases.filter(row=>row.Date===period).reduce((sum,row)=>sum+row.Cases,0),total);
+        }
         const map = await api.map({period:'2026-10',disease:'Cough'});
         assert.deepEqual(map.rows.map(row=>row.cases),[0,null]);
 
@@ -199,7 +205,7 @@ test('saved CSV versions train previews using only the verified upload and canno
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'hi-upload-training-'));
     assert.equal(path.dirname(directory), os.tmpdir());
     t.after(() => fs.rm(directory, { recursive: true, force: true }));
-    const now = () => new Date('2026-11-15T12:00:00Z');
+    const now = () => new Date('2026-12-04T12:00:00Z');
     const user = {system_id:'ADM-TEST',role:'admin'};
     const runs = new Map();
     const db = {
@@ -235,6 +241,7 @@ test('saved CSV versions train previews using only the verified upload and canno
         async beginTransaction() {}, async commit() {}, async rollback() {}, release() {}
     };
     const analytics = createAdminAnalytics(db, {reports:async () => []}, {directory:path.join(directory,'admin-analytics'),now});
+    const { STUDY_DATASET_HASH } = require('../services/dataset-analytics');
     let frozen, launches = 0;
     const service = createMonthlyPredictions(db, {
         directory, now, probe:async () => ({ready:true}),
@@ -242,6 +249,9 @@ test('saved CSV versions train previews using only the verified upload and canno
             launches++;
             const io = require('node:fs');
             frozen = JSON.parse(io.readFileSync(args[4],'utf8'));
+            if (frozen.uploaded_dataset_sha256 === STUDY_DATASET_HASH) {
+                return Object.assign(new EventEmitter(),{pid:process.pid,exitCode:null});
+            }
             const scopes = frozen.scopes.map((scope,index) => ({...scope,outputs:snapshot.scopes[index].outputs}));
             io.writeFileSync(args[5],JSON.stringify({input_sha256:D.hash(frozen),policy_sha256:frozen.policy_sha256,scopes}));
             io.writeFileSync(args[6],JSON.stringify({state:'complete',completed:70}));
@@ -283,4 +293,13 @@ test('saved CSV versions train previews using only the verified upload and canno
     await fs.writeFile(stored,JSON.stringify(payload));
     assert.equal((await service.review(run.id)).current_data_matches,false);
     await assert.rejects(service.start(selection,user),/saved CSV version could not be verified/);
+    const currentStudy = await service.start({...selection,cutoff:'2026-11',dataset_id:STUDY_DATASET_HASH},user);
+    assert.equal(currentStudy.cutoff,'2026-11');
+    assert.equal(frozen.mode,D.MIXED);
+    assert.equal(frozen.uploaded_dataset_sha256,STUDY_DATASET_HASH);
+    assert.deepEqual(frozen.report_digests,[]);
+    assert.equal(frozen.scopes.length,70);
+    assert.ok(frozen.scopes.every(scope=>scope.history.length===47));
+    assert.equal(frozen.scopes.reduce((sum,scope)=>sum+scope.history[45],0),132);
+    assert.equal(frozen.scopes.reduce((sum,scope)=>sum+scope.history[46],0),118);
 });

@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { parse } = require('csv-parse/sync');
 const { stringify } = require('csv-stringify/sync');
-const { loadDataset, loadStudyDataset, STUDY_LAST_MONTH, FIRST_LIVE_CASE_DATE } = require('./dataset-analytics');
+const { loadDataset, loadStudyDataset, STUDY_LAST_MONTH, STUDY_DATASET_HASH, FIRST_LIVE_CASE_DATE } = require('./dataset-analytics');
 const { DISEASES, BARANGAYS, month, next, currentMonth, fail } = require('./monthly-data');
 const { createSystemAudit } = require('./system-audit');
 
@@ -185,7 +185,7 @@ function createAdminAnalytics(db, operational, { directory = storage, now = () =
             return { ...descriptor, trainingRange: trainingRange(descriptor) };
         }));
         const summary = coverage(rows, '2023-01', previous);
-        const historicalCoverage = coverage(loadDataset());
+        const historicalCoverage = coverage(loadStudyDataset());
         const confirmed = rows.filter(row => row.Source === 'Confirmed operational reports');
         const latestConfirmed = confirmed.at(-1)?.Date ?? null;
         const complete = coverage(confirmed);
@@ -193,6 +193,11 @@ function createAdminAnalytics(db, operational, { directory = storage, now = () =
             !complete.gaps.includes(period) && !complete.partial.includes(period)) ?? null : null;
         return {
             historicalCoverage,
+            studyPreview: {
+                id: STUDY_DATASET_HASH,
+                label: 'Current study dataset',
+                trainingRange: trainingRange(historicalCoverage)
+            },
             operationalConfirmation: { latest: latestConfirmed, complete: latestComplete, confirmedBarangays: new Set(confirmed.filter(row => row.Date === latestConfirmed).map(row => row.Barangay)).size },
             bundled: { id: 'historical', label: 'Historical case counts', ...summary, latestConfirmed, latestComplete, reportingUnavailable },
             versions: summaries.sort((a, b) => b.created_at.localeCompare(a.created_at)),
@@ -247,7 +252,7 @@ function createAdminAnalytics(db, operational, { directory = storage, now = () =
     return {
         datasets, preview, save, map,
         mapOptions: () => ({ diseases: DISEASES, barangays: BARANGAYS, current: latest(), periods: mapPeriods() }),
-        exportCsv: async () => stringify((await historical()).rows, { header: true, columns }),
+        exportCsv: async () => stringify(loadStudyDataset(), { header: true, columns }),
         template: () => stringify([], { header: true, columns })
     };
 }

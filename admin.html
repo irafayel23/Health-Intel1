@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" href="assets/img/Health-Intel-Symbol.png?v=20261003" />
     <title>HEALTH-INTEL | Admin Portal</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" href="assets/css/shared/mho.css" />
+    <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261204-rows-per-page" />
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261115-comparison" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-map-shades" />
@@ -28,7 +28,7 @@
     
     <!-- Built with npm --prefix tools/styles run build:portals. -->
     <link rel="stylesheet" href="assets/css/admin/admin-utilities.css?v=20261107-account-pages" />
-    <link rel="stylesheet" href="assets/css/admin/admin-page.css?v=20261119-view-report" />
+    <link rel="stylesheet" href="assets/css/admin/admin-page.css?v=20261204-admin-datasets" />
 
       <link rel="stylesheet" href="assets/css/shared/encoding-controls.css?v=20261101-chevron">
     <script src="assets/js/shared/encoding-controls.js?v=20261130-condition-classification"></script>
@@ -89,7 +89,7 @@
       <main id="portal-main" tabindex="-1" class="flex-1 flex flex-col min-w-0 bg-white dark:bg-[#0f172a] overflow-hidden relative z-20 border-l border-t border-slate-300 dark:border-neutral-800">
         
         <!-- HEADER -->
-        <header class="min-h-16 bg-transparent flex flex-wrap items-center justify-between gap-3 px-6 py-3 flex-shrink-0 z-20">
+        <header class="admin-topbar bg-transparent flex flex-wrap items-center justify-between gap-3 flex-shrink-0 z-20">
           <div class="flex items-center gap-4">
             <button id="sidebar-toggle" class="hi-mobile-menu text-slate-600 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200" data-portal-menu aria-label="Toggle sidebar" onclick="toggleSidebar()">
               <i data-lucide="menu" id="sidebar-icon" class="w-5 h-5"></i>
@@ -108,7 +108,7 @@
         </header>
 
         <!-- DASHBOARD WRAPPER -->
-        <div class="admin-page-scroll flex-1 overflow-y-auto p-6 md:p-8">
+        <div class="admin-page-scroll flex-1 overflow-y-auto">
           
           <div id="view-overview" class="view-section active">
             <section id="role-overview" data-overview-role="admin" class="admin-list-card admin-overview" aria-labelledby="admin-overview-title" aria-busy="true">
@@ -504,10 +504,10 @@
                         <h3 id="monthly-prepare-title">Train and test SARIMA</h3>
                         <label class="admin-monthly-source">Training source<select id="monthly-history-source">
                           <option value="operational">Confirmed operational reports</option>
-                          <option value="dataset_plus_reports">Bundled history + confirmed reports (preview)</option>
+                          <option value="dataset_plus_reports">September 2026 baseline + confirmed reports (preview)</option>
                         </select></label>
                         <dl id="monthly-dataset-summary" class="admin-monthly-data">
-                          <div><dt>Saved dataset</dt><dd>January 2023 – September 2026</dd></div>
+                          <div><dt>Baseline dataset</dt><dd>January 2023 – September 2026</dd></div>
                           <div><dt>New report months</dt><dd id="monthly-new-reports">—</dd></div>
                         </dl>
                         <p id="monthly-history-description" hidden></p>
@@ -594,12 +594,19 @@
                     <tbody id="audit-table-body"></tbody>
                   </table>
                 </div>
-                <nav id="audit-pagination" class="admin-case-pages" aria-label="Audit pages">
-                  <span id="audit-page-info" role="status">Loading audit entries…</span>
-                  <div class="admin-case-page-buttons" id="audit-page-buttons"></div>
-                </nav>
               </div>
             </section>
+            <div id="audit-pagination" class="mho-numbered-pages mho-numbered-pages--compact">
+              <label class="mho-page-size">Rows per page
+                <select onchange="setAuditPageSize(this.value)">
+                  <option value="5">5</option>
+                  <option value="10" selected>10</option>
+                  <option value="15">15</option>
+                </select>
+              </label>
+              <span id="audit-page-info" role="status">Loading audit entries…</span>
+              <nav id="audit-page-buttons" aria-label="Audit pages"></nav>
+            </div>
           </div>
 
         </div>
@@ -639,19 +646,19 @@
     <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
     <script src="assets/js/shared/role-overview.js?v=20261125-admin"></script>
     <script src="assets/js/admin/admin-shell.js?v=20261125-polish"></script>
-    <script src="assets/js/admin/operational-monthly.js?v=20261128-cmp-label"></script>
+    <script src="assets/js/admin/operational-monthly.js?v=20261204-admin-datasets"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>
-    <script src="assets/js/admin/admin-analytics.js?v=20261130-shared-heatmap"></script>
+    <script src="assets/js/admin/admin-analytics.js?v=20261204-admin-datasets"></script>
     <script src="assets/js/shared/staff-access.js?v=4"></script>
     <script src="assets/js/admin/admin-records.js?v=20261111-page-start"></script>
     <script src="assets/js/admin/admin-registry.js?v=20261107-dialog-actions"></script>
-    <script src="assets/js/admin/admin-audit.js?v=20261111-page-start"></script>
+    <script src="assets/js/admin/admin-audit.js?v=20261204-admin-datasets"></script>
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261125-details"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261204-admin-prediction-preview"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261204-admin-datasets"></script>
   </body>
 </html>
 

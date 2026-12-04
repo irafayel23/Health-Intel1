@@ -395,9 +395,9 @@ test('dataset mode submits an updated preview after the latest month closes and 
 });
 
 test('Admin selects an eligible saved CSV and submits its immutable version for preview training',async()=>{
- const id='a'.repeat(64);
+ const id='a'.repeat(64), study='c'.repeat(64);
  const a=trainingApp(async(url,options)=>url.endsWith('/runs')&&options?.method==='POST'
-  ?ok({id:'preview-run',status:'ready'}):ok({runs:[],publication:null,worker_ready:true,python_configured:true}));
+  ?ok({id:'preview-run',status:'ready'}):ok({runs:[],publication:null,worker_ready:true,python_configured:true}),'2026-12-04T02:00:00Z');
  const source=a.els['monthly-history-source'];
  source.options=[{value:'operational'},{value:'dataset_plus_reports'}];
  source.add=option=>source.options.push(option);
@@ -406,8 +406,8 @@ test('Admin selects an eligible saved CSV and submits its immutable version for 
  a.context.window.HealthIntelMonthlyUpdates.setDatasets([
   {id,label:'Upload aaaaaaaa',trainingRange:{start:'2023-01',cutoff:'2026-09',months:45}},
   {id:'b'.repeat(64),label:'Incomplete',trainingRange:null}
- ]);
- assert.equal(source.options.length,3);
+ ], {id:study,label:'Current study dataset',trainingRange:{start:'2023-01',cutoff:'2026-11',months:47}});
+ assert.equal(source.options.length,4);
  source.value='upload:'+id;
  await source.fire('change');
  assert.equal(a.els['monthly-start'].value,'2023-01');
@@ -417,5 +417,14 @@ test('Admin selects an eligible saved CSV and submits its immutable version for 
  await a.els['monthly-create'].fire('click');
  const posted=a.calls.find(call=>call.url.endsWith('/runs')&&call.options?.method==='POST');
  assert.deepEqual(JSON.parse(posted.options.body),{start:'2023-01',cutoff:'2026-09',mode:'dataset_plus_reports',dataset_id:id});
+ source.value='upload:'+study;
+ await source.fire('change');
+ assert.equal(a.els['monthly-cutoff'].value,'2026-11');
+ assert.equal(a.els['monthly-history-description'].hidden,false);
+ assert.match(a.els['monthly-history-description'].textContent,/current study dataset through November 2026/);
+ assert.equal(a.els['monthly-report-card'].hidden,true);
+ await a.els['monthly-create'].fire('click');
+ const training=a.calls.filter(call=>call.url.endsWith('/runs')&&call.options?.method==='POST');
+ assert.deepEqual(JSON.parse(training.at(-1).options.body),{start:'2023-01',cutoff:'2026-11',mode:'dataset_plus_reports',dataset_id:study});
  await a.context.window.HealthIntelMonthlyUpdates.setActive(false);
 });

@@ -1,6 +1,7 @@
 let allAuditLogs = [];
 let currentAuditPage = 1;
-const AUDIT_PER_PAGE = 8;
+const auditPageSizes = [5, 10, 15];
+let auditPageSize = 10;
 
 async function loadAuditLogs() {
   try {
@@ -12,7 +13,9 @@ async function loadAuditLogs() {
     renderAuditTable();
   } catch (error) {
     console.error("Failed to load audit logs:", error);
-    document.getElementById('audit-page-info').textContent = 'Could not refresh audit entries.';
+    const status = document.getElementById('audit-page-info');
+    status.className = '';
+    status.textContent = 'Could not refresh audit entries.';
   }
 }
 
@@ -24,8 +27,8 @@ function formatAuditTime(value) {
 }
 
 function renderAuditTable() {
-  const start = (currentAuditPage - 1) * AUDIT_PER_PAGE;
-  const rows = allAuditLogs.slice(start, start + AUDIT_PER_PAGE);
+  const start = (currentAuditPage - 1) * auditPageSize;
+  const rows = allAuditLogs.slice(start, start + auditPageSize);
   const tbody = document.getElementById('audit-table-body');
   tbody.innerHTML = rows.map((log, index) => {
     let badge = 'admin-audit-role-default';
@@ -41,9 +44,11 @@ function renderAuditTable() {
     </tr>`;
   }).join('') || '<tr><td colspan="4" class="text-center py-12">No audit entries found.</td></tr>';
 
-  const totalPages = Math.ceil(allAuditLogs.length / AUDIT_PER_PAGE);
+  const totalPages = Math.ceil(allAuditLogs.length / auditPageSize);
   const end = start + rows.length;
-  document.getElementById('audit-page-info').textContent = rows.length
+  const status = document.getElementById('audit-page-info');
+  status.className = 'sr-only';
+  status.textContent = rows.length
     ? `Showing ${start + 1}–${end} of ${allAuditLogs.length} entries` : '0 entries';
   const buttons = document.getElementById('audit-page-buttons');
   const first = Math.max(1, Math.min(currentAuditPage - 2, totalPages - 4));
@@ -59,8 +64,17 @@ function renderAuditTable() {
   buttons.innerHTML = controls;
 }
 
+function setAuditPageSize(value) {
+  const size = Number(value);
+  if (!auditPageSizes.includes(size) || size === auditPageSize) return;
+  ++adminCaseRequest;
+  auditPageSize = size;
+  currentAuditPage = 1;
+  renderAuditTable();
+}
+
 function goToAuditPage(page) {
-  if (!Number.isInteger(page) || page < 1 || page > Math.ceil(allAuditLogs.length / AUDIT_PER_PAGE)) return;
+  if (!Number.isInteger(page) || page < 1 || page > Math.ceil(allAuditLogs.length / auditPageSize)) return;
   ++adminCaseRequest;
   currentAuditPage = page;
   renderAuditTable();

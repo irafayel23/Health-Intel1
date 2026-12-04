@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const CMP=require('./operational-cmp');
 const H=require('./forecast-horizons');
 const {displayRows,probabilityOf}=require('./forecast-overview');
-const {loadDataset,SOURCE_HASH}=require('./dataset-analytics');
+const {loadDataset,loadStudyDataset,SOURCE_HASH,STUDY_DATASET_HASH}=require('./dataset-analytics');
 const {readSavedDataset}=require('./admin-analytics');
 const D=require('./monthly-data'),{createSystemAudit}=require('./system-audit');
 const DIRECTORY=path.join(__dirname,'../data/operational-predictions'),ENGINE=path.join(__dirname,'../forecasting/policy-a');
@@ -34,7 +34,8 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
   if(start<D.DATASET_START)throw D.fail('Choose a month from January 2023 onward.');
   const dates=D.months(start,cutoff);
   if(dates.length<45)throw D.fail('A saved CSV needs at least 45 consecutive complete months.');
-  const {rows}=await readSavedDataset(version,path.join(directory,'admin-analytics'));
+  const rows=version===STUDY_DATASET_HASH ? loadStudyDataset() :
+   (await readSavedDataset(version,path.join(directory,'admin-analytics'))).rows;
   const counts=new Map(rows.map(row=>[[row.Date,row.Barangay,row.Disease].join('|'),row.Cases]));
   const scopes=D.DISEASES.flatMap(disease=>D.BARANGAYS.map(barangay=>({
    disease,barangay,history:dates.map(period=>{
@@ -287,7 +288,7 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
    }catch{ /* Unverified probability evidence remains unavailable. */ }
   }
   const views=Object.values(v.result.views).filter(view=>!barangay||view.barangay===barangay);
-  return {source:v.input.mode==='operational'?'operational':v.input.uploaded_dataset_sha256?'uploaded preview':'dataset-backed preview',
+  return {source:v.input.mode==='operational'?'operational':v.input.uploaded_dataset_sha256===STUDY_DATASET_HASH?'study dataset preview':v.input.uploaded_dataset_sha256?'uploaded preview':'dataset-backed preview',
    status:v.row.status==='published'?'published':'draft',cutoff:v.input.cutoff,reference:v.input.target,targets,issued,
    expired:targets.at(-1).target<currentMonth,next_update:nextUpdate,dataset_version:v.input.uploaded_dataset_sha256||v.row.input_hash,model_version:v.row.id,
    barangay:barangay??null,rows:displayRows(views,targets,(view,h)=>probabilityOf(probabilities.get(H.keyFor(view.disease,view.barangay)+'\0'+h)))};

@@ -86,6 +86,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
     const source = control('Prediction source', [
         ['published', 'Published predictions'],
         ['draft', 'Saved drafts'],
+        ['demo', 'Current study preview'],
     ], value => selectAdminSource(value));
     const history = control('Version', [], () => load());
     history.wrapper.hidden = true;
@@ -420,7 +421,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         $('drawer').setAttribute('aria-labelledby', 'prediction-drawer-title');
         const previous = usesMhoLayout ? null : data.previous_target;
         const periods = previous ? [previous, ...data.targets] : data.targets;
-        const studyHistory = data.status === 'demonstration' || data.source === 'dataset-backed preview';
+        const studyHistory = data.status === 'demonstration' || ['dataset-backed preview', 'study dataset preview'].includes(data.source);
         const rows = previous ? data.rows.map(row => ({ ...row, estimates: [row.previous_estimate, ...row.estimates] })) : data.rows;
         const places = [...new Set(rows.map(row => row.barangay))];
         const diseases = [...new Set(rows.map(row => row.disease))];
@@ -1247,7 +1248,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             (select?.parentElement.querySelector('.hi-select-trigger') || select)?.focus({ preventScroll: true });
         });
         forecastBody.replaceChildren(workspace);
-        if (role === 'admin' && !isStudyPreview) forecastBody.append(compare(data));
+        if (role === 'admin' && !isStudyPreview && data.status !== 'demonstration') forecastBody.append(compare(data));
         const resize = new ResizeObserver(entries => {
             const width = Math.floor(entries[0].contentRect.width);
             if (width === resize.width) return;
@@ -1317,7 +1318,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         host.setAttribute('aria-busy', 'true');
         try {
             const query = new URLSearchParams({ source: selection === 'draft' ? 'published' : selection });
-            if (role === 'admin' && !isStudyPreview) {
+            if (role === 'admin' && !isStudyPreview && selection === 'demo') history.wrapper.hidden = true;
+            if (role === 'admin' && !isStudyPreview && selection !== 'demo') {
                 const previous = history.select.value;
                 const { versions, active } = await request('/versions');
                 if (token !== sequence) return;
@@ -1380,8 +1382,10 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 items.unshift(status);
                 items.push(entry('Data source', isDemo ? historicalDataset :
                     data.source === 'dataset-backed preview' ? historicalDataset + ' and confirmed monthly reports' :
+                    data.source === 'study dataset preview' ? historicalDataset :
                     data.source === 'uploaded preview' ? 'Uploaded dataset' : 'MHO case records from confirmed monthly reports'));
             }
+            if (selection === 'draft') items.push(element('p', 'Saved drafts are completed training runs. Each draft keeps the dates and results from its original training data.', 'forecast-report-note'));
             if (data.cutoff !== coverageEnd) items.push(entry('Last observed', formatMonth(data.cutoff)));
             if (data.missing && !usesMhoLayout) items.push(element('p', formatMonth(data.missing) + ' actual report unavailable in this predictive preview. Predictions use available historical patterns.', 'forecast-report-note'));
             if (data.next_update) {

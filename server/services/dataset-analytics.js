@@ -120,4 +120,4 @@ function registerDatasetAnalytics(app, db) {
         }
     });
 }
-module.exports = { loadDataset, loadStudyDataset, STUDY_LAST_MONTH, aggregateDataset, descriptiveDataset, registerDatasetAnalytics, LABEL, SOURCE_HASH, FIRST_LIVE_CASE_DATE };
+module.exports = { loadDataset, loadStudyDataset, STUDY_LAST_MONTH, STUDY_DATASET_HASH: DESCRIPTIVE_HASH, aggregateDataset, descriptiveDataset, registerDatasetAnalytics, LABEL, SOURCE_HASH, FIRST_LIVE_CASE_DATE };

@@ -94,6 +94,20 @@ test('the Admin Predictive Analytics tab requests the study preview directly and
     assert.equal(view.calls[1].searchParams.toString(), 'source=demo');
 });
 
+test('Published Predictions can open the current study preview directly without changing a saved version', async () => {
+    const view = workspace('admin', url => url.pathname.endsWith('/versions')
+        ? { success: true, data: { active: null, versions: [draft] } }
+        : { success: false, error: 'Fixture boundary', status: 503 });
+    await settle();
+    assert.equal(view.source().children.find(option => option.value === 'demo').text, 'Current study preview');
+    view.source().value = 'demo';
+    view.source().handlers.change();
+    await settle();
+    assert.equal(view.calls.length, 2);
+    assert.equal(view.calls.at(-1).searchParams.toString(), 'source=demo');
+    assert.equal(view.version().hidden, true);
+});
+
 test('published views retain the active pointer and only list other previously issued versions', async () => {
     const view = workspace('admin', url => url.pathname.endsWith('/versions')
         ? { success: true, data: { active: current.id, versions: [draft, current, earlier] } }

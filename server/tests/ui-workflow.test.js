@@ -42,10 +42,10 @@ test('Admin audit rows preserve system details in dialogs and open only explicit
     assert.equal(sandbox.matchesCaseSearch({id:5257,patient_name:'Fixture'},'5257'),true);
     assert.equal(sandbox.matchesCaseSearch({id:52570,patient_name:'Fixture'},'REC-5257'),false);
     sandbox.viewAdminCase=(id, log)=>{linkedCase=[id, log.details];};
-    vm.runInNewContext("allAuditLogs=[{case_id:5257,action:'Patient Encoded',user_id:'QA-BHW',role:'BHW',details:JSON.stringify({case_id:5257,summary:'Created case <unsafe>'})},...Array.from({length:8},()=>({case_id:null,action:'Catalog update',details:'Older encoding <unsafe>'}))];renderAuditTable();",sandbox);
+    vm.runInNewContext("allAuditLogs=[{case_id:5257,action:'Patient Encoded',user_id:'QA-BHW',role:'BHW',details:JSON.stringify({case_id:5257,summary:'Created case <unsafe>'})},...Array.from({length:16},()=>({case_id:null,action:'Catalog update',details:'Older encoding <unsafe>'}))];renderAuditTable();",sandbox);
     assert.match(elements['audit-table-body'].innerHTML,/Patient Encoded · #REC-5257/);
     assert.doesNotMatch(elements['audit-table-body'].innerHTML,/Created case|Older encoding/);
-    assert.match(elements['audit-page-info'].textContent,/Showing 1–8 of 9/);
+    assert.match(elements['audit-page-info'].textContent,/Showing 1–10 of 17/);
     await sandbox.openAdminAuditEvent(0,row);
     assert.deepEqual(linkedCase,[5257,JSON.stringify({case_id:5257,summary:'Created case <unsafe>'})]);
     assert.equal(focused,true);
@@ -53,9 +53,15 @@ test('Admin audit rows preserve system details in dialogs and open only explicit
     assert.equal(dialog.titleText,'Audit event details');
     assert.match(dialog.html,/Older encoding &lt;unsafe&gt;/);
     sandbox.goToAuditPage(2);
-    assert.equal((elements['audit-table-body'].innerHTML.match(/admin-audit-row/g)||[]).length,1);
-    assert.match(elements['audit-page-info'].textContent,/Showing 9–9 of 9/);
+    assert.equal((elements['audit-table-body'].innerHTML.match(/admin-audit-row/g)||[]).length,7);
+    assert.match(elements['audit-page-info'].textContent,/Showing 11–17 of 17/);
     assert.match(elements['audit-page-buttons'].innerHTML,/aria-current="page">2/);
+    for (const size of [5, 15, 10]) {
+        sandbox.setAuditPageSize(String(size));
+        assert.equal((elements['audit-table-body'].innerHTML.match(/admin-audit-row/g)||[]).length,size);
+        assert.match(elements['audit-page-buttons'].innerHTML,/aria-current="page">1/);
+    }
+    assert.equal(elements['audit-page-info'].className,'sr-only');
 });
 
 test('Admin audit case links open read-only case details without leaving the audit page', async () => {
