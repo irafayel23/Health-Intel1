@@ -136,23 +136,6 @@ function renderDailyReport(doc, data, period, role, options={}) {
         {label:'Visit type',key:'nature_of_visit',width:104},{label:'Arrival method',key:'transaction_mode',width:82},
         {label:'Age group',key:'age_group',width:61},{label:'Visits',key:'count',width:width-464,align:'right'}
     ], data.visits, 'No clinical assessments were recorded for this date and scope.');
-
-    const notes = [
-        'Disease cases use the recorded case date. The count includes archived cases.',
-        'Clinical assessments use the visit date. Follow-ups and admissions linked to an existing case add an assessment to the visit count. The original case stays on its recorded date.',
-        'Age is measured on the case or visit date. Age groups are 0-5, 6-12, 13-17, 18-59 and 60+ years. Missing ages appear as Not recorded.',
-        'Generate a fresh report after entering late records or saving corrections. It uses the latest available case status and classification.'
-    ];
-    if (barangayReport) notes.unshift('BHW visits are counted separately by visit date. A referral request is BHW activity. Any resulting disease case or assessment uses its own saved clinical record.');
-    const noteWidth = width - 24;
-    doc.font('Helvetica').fontSize(9);
-    const noteHeight = 38 + notes.reduce((height,text) => height + doc.heightOfString(text,{width:noteWidth}) + 5, 0);
-    if (doc.y + noteHeight + 10 > bottom()) { doc.addPage(); pageHeading(true); }
-    const noteY = doc.y + 10;
-    doc.roundedRect(left,noteY,width,noteHeight,6).fill('#f3f7fa');
-    doc.font('Helvetica-Bold').fontSize(10).fillColor(ink).text('How counts are calculated',left+12,noteY+10,{width:noteWidth});
-    doc.font('Helvetica').fontSize(9).fillColor(muted);
-    for (const note of notes) doc.text(note,left+12,doc.y+5,{width:noteWidth});
 }
 
 function dailyReportPdf(data, period, role, options={}) {

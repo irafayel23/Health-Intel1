@@ -59,7 +59,7 @@ test('daily PDFs paginate both sections, retain every row and label zero activit
             assert.equal(events.filter(e=>e.text.startsWith('Visit fixture ')).length,count);
             assert.ok(!events.some(e=>e.text==='Severity'||e.text==='High Risk'));
             assert.ok(events.some(e=>e.text==='Arrival method'));
-            assert.ok(events.some(e=>e.text.includes('The original case stays on its recorded date.')));
+            assert.ok(!events.some(event=>event.text==='How counts are calculated'));
             for(const e of events.filter(e=>/^(Case|Visit) fixture /.test(e.text))){
                 assert.ok(e.y+e.height<=e.bottom,'Wrapped rows must remain inside the page margin');
                 assert.ok(events.some(header=>header.page===e.page&&header.text==='Recorded condition'));
@@ -72,7 +72,7 @@ test('daily PDFs paginate both sections, retain every row and label zero activit
         const bhw=await dailyReportPdf({cases:[],visits:[],scopeLabel:'Synthetic barangay',caseCount:0,visitCount:0,barangayVisitCount:3},todayPeriod(new Date('2026-10-13T00:00:00Z')),'bhw',{daily:true});
         assert.equal(bhw.subarray(0,5).toString(),'%PDF-');
         assert.equal(events[events.findIndex(event=>event.text==='BHW visits')+1].text,'3');
-        assert.ok(events.some(event=>event.text.startsWith('BHW visits are counted separately')));
+        assert.ok(!events.some(event=>event.text==='How counts are calculated'));
 
         events.length=0;
         const legacyCases = ['Mild','Monitored'].map(severity => ({
