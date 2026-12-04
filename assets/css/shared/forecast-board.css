@@ -837,11 +837,45 @@
     & .prediction-highlight > small { display:block; font-size:.74rem; font-weight:700; }
     & .prediction-highlight > strong { display:block; margin:.2rem 0; font-size:clamp(1.05rem,1.7vw,1.43rem); line-height:1.22; overflow-wrap:anywhere; }
     & .prediction-highlight p { margin:.2rem 0 0; font-size:.75rem; }
-    & .prediction-month-chart { display:grid; grid-template-columns:2rem minmax(0,1fr); padding:1rem .2rem 0 0; }
-    & .prediction-month-axis { height:9.9rem; display:flex; flex-direction:column; justify-content:space-between; text-align:end; padding-inline-end:.5rem; margin-top:-.45rem; color:var(--muted); font-size:.72rem; }
+    & .prediction-month-chart {
+        --prediction-plot-height: 9rem;
+        display: grid;
+        grid-template-columns: 2rem minmax(0, 1fr);
+        padding: 1rem .2rem 0 0;
+    }
+    & .prediction-month-axis {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        height: calc(var(--prediction-plot-height) + 1em);
+        margin-top: -.5em;
+        padding-inline-end: .5rem;
+        text-align: end;
+        color: var(--muted);
+        font-size: .72rem;
+        line-height: 1;
+    }
     & .prediction-month-columns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
-    & .prediction-month-column { min-width:0; border:0; padding:0; border-radius:.45rem; background:transparent; }
-    & .prediction-column-plot { height:9rem; display:flex; justify-content:center; align-items:end; border-bottom:1px solid var(--line); background:repeating-linear-gradient(to top,transparent 0 calc(25% - 1px),var(--line) calc(25% - 1px) 25%); }
+    & .prediction-month-column {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: stretch;
+        gap: 0;
+        min-width: 0;
+        border: 0;
+        padding: 0;
+        border-radius: .45rem;
+        background: transparent;
+    }
+    & .prediction-column-plot {
+        display: flex;
+        justify-content: center;
+        align-items: end;
+        box-sizing: border-box;
+        height: var(--prediction-plot-height);
+        border-bottom: 1px solid var(--line);
+        background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--line) calc(25% - 1px) 25%);
+    }
     & .prediction-column-fill { display:block; position:relative; width:min(58%,6.7rem); height:var(--column-height); border-radius:.45rem .45rem 0 0; background:color-mix(in srgb,var(--teal) 55%,var(--panel)); }
     & .prediction-column-fill[data-peak="true"] { background:var(--teal); }
     & .prediction-column-fill strong { position:absolute; bottom:calc(100% + .1rem); left:50%; transform:translateX(-50%); font-size:.82rem; }
