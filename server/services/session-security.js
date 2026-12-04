@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const storage = new WeakMap();
+const IDLE_SECONDS = 15 * 60;
 
 async function migrateSessionSecurity(db) {
     await db.query(`CREATE TABLE IF NOT EXISTS account_session_epochs (
@@ -48,7 +49,19 @@ function createSessionSecurity(db) {
             return rows[0] || null;
         },
         async setActive(connection, systemId, token, epoch, version, expiry) {
-            await connection.execute('INSERT INTO account_active_sessions(system_id,token_hash,session_epoch,password_version,expires_at) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),session_epoch=VALUES(session_epoch),password_version=VALUES(password_version),expires_at=VALUES(expires_at)', [systemId,tokenHash(token),epoch,version,expiry]);
+            await connection.execute('INSERT INTO account_active_sessions(system_id,token_hash,session_epoch,password_version,expires_at) VALUES(?,?,?,?,LEAST(?,UNIX_TIMESTAMP()+?)) ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),session_epoch=VALUES(session_epoch),password_version=VALUES(password_version),expires_at=VALUES(expires_at)', [systemId,tokenHash(token),epoch,version,expiry,IDLE_SECONDS]);
+        },
+        async renewIdleDeadline(systemId, token, expiry) {
+            const hash = tokenHash(token);
+            await db.execute('UPDATE account_active_sessions SET expires_at=LEAST(?,UNIX_TIMESTAMP()+?) WHERE system_id=? AND token_hash=? AND expires_at>UNIX_TIMESTAMP()',
+                [expiry, IDLE_SECONDS, systemId, hash]);
+            const active = await this.active(db, systemId);
+            return active?.token_hash === hash ? Number(active.expires_at) : null;
+        },
+        async expiredByInactivity(systemId, token) {
+            const [rows] = await db.execute('SELECT token_hash FROM account_active_sessions WHERE system_id=? AND token_hash=? AND expires_at<=UNIX_TIMESTAMP()',
+                [systemId, tokenHash(token)]);
+            return rows.length > 0;
         },
         async isActive(systemId, token) {
             const active = await this.active(db, systemId);
@@ -67,4 +80,4 @@ function createSessionSecurity(db) {
     storage.set(db, service);
     return service;
 }
-module.exports = { migrateSessionSecurity, createSessionSecurity, revokeAccountSessions, tokenHash };
+module.exports = { migrateSessionSecurity, createSessionSecurity, revokeAccountSessions, tokenHash, IDLE_SECONDS };

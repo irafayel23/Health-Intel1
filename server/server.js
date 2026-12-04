@@ -37,7 +37,9 @@ const db = createDatabaseFacade(mysql.createPool(dbConfig));
 require('./services/readiness').registerReadiness(app,db);
 const corrections = correctionHandlers(db);
 app.use('/api', createAccessControl(db, JWT_SECRET));
-app.get('/api/session', (req, res) => res.json({ success: true, user: req.user }));
+app.get('/api/session', (req, res) => res.json({
+    success: true, user: req.user, idle_expires_at: req.idleExpiry, server_time: Math.floor(Date.now() / 1000)
+}));
 
 registerAuthRoutes(app, db, JWT_SECRET, { publicOrigin: deployment.publicOrigin || 'http://localhost:' + deployment.port });
 registerIdentityRoutes(app, db, dbConfig);

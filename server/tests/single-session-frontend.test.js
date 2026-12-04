@@ -231,3 +231,61 @@ test('other tabs local-storage events do not end this tab session',async()=>{
  await p.sandbox.window.HealthIntel.checkSession();
  assert.equal(p.locked(),false);
 });
+
+test('15-minute idle policy warns, renews via Stay signed in, and returns to sign-in after expiry', async () => {
+    let now = 0, expiry = 900, activity = 0, destination;
+    const timers = new Map();
+    let timerId = 0;
+    const setTimer = (fn, delay) => { timers.set(++timerId, { at: now + delay, fn }); return timerId; };
+    const advance = async target => {
+        for (;;) {
+            const next = [...timers.entries()].sort((a,b) => a[1].at - b[1].at)[0];
+            if (!next || next[1].at > target) break;
+            timers.delete(next[0]);
+            now = next[1].at;
+            await next[1].fn();
+            await settle();
+        }
+        now = target;
+    };
+    const storage = new Map([['health_intel_token', 'idle-fixture']]);
+    const node = tag => ({tag, children:[], textContent:"", append(...values) {
+        for (const value of values) { value.parent = this; this.children.push(value); }
+    }, replaceChildren() { this.children = []; }, setAttribute(){}, focus(){},
+    addEventListener(type, callback) { this[type] = callback; },
+    showModal() { this.open = true; }, close() { this.open = false; },
+    remove() { this.parent.children = this.parent.children.filter(item => item !== this); }});
+    const body = node('body');
+    const document = {body, hidden:false, addEventListener(){}, createElement:node, querySelectorAll:()=>[]};
+    const window = { location: {
+        href:'http://localhost:3000/mho.html', pathname:'/mho.html', hostname:'localhost', port:'3000',
+        replace(url) { destination = url; }
+    }, addEventListener(){}, setInterval(){}, clearInterval(){}, async fetch(url) {
+        const current = Math.floor(now / 1000);
+        if(current >= expiry) return new Response(JSON.stringify({code:"SESSION_INACTIVE"}),{status:401});
+        if(String(url).endsWith('/activity')) { expiry = current + 900; activity++; }
+        return new Response(JSON.stringify({user:{role:"mho",system_id:"FIXTURE-MHO"},idle_expires_at:expiry,server_time:current}));
+    }};
+    vm.runInNewContext(fs.readFileSync(path.join(root,"assets/js/shared/api-session.js"),"utf8"), {
+        window, document, URL, Headers, Request, Date:{ now: () => now }, AbortSignal,
+        localStorage:{removeItem(){}}, sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
+        setTimeout:setTimer, clearTimeout:id=>timers.delete(id), console
+    });
+    await settle();
+    await advance(839_000);
+    assert.equal(body.children.length, 0);
+    await window.HealthIntel.checkSession();
+    assert.equal(activity, 0);
+    await advance(840_000);
+    assert.equal(body.children[0].open, true);
+    assert.equal(body.children[0].children[0].children[2].textContent, "Signing out in 60 seconds.");
+    await body.children[0].children[0].children[3].click();
+    assert.equal(activity, 1);
+    assert.equal(body.children.length, 0);
+    await advance(1_739_000);
+    assert.equal(destination, undefined);
+    await advance(1_740_000);
+    assert.equal(destination, "index.html");
+    assert.equal(storage.has("health_intel_token"), false);
+    assert.equal(body.children.length, 0);
+});

@@ -140,3 +140,24 @@ test('a revoked token left in the active registry does not trigger a conflict', 
  assert.notEqual(next.token,first.token);
  assert.equal((await request(next.token)).status,200);
 });
+
+test('15-minute idle policy ignores passive checks and blocks renewal after expiry', async () => {
+    const a = await login();
+    assert.equal(a.status, 200);
+    const deadline = async () => (await db.query('SELECT expires_at,UNIX_TIMESTAMP() now_at FROM account_active_sessions'))[0][0];
+    const initial = await deadline();
+    assert.ok(Number(initial.expires_at) - Number(initial.now_at) <= 900);
+    assert.ok(Number(initial.expires_at) - Number(initial.now_at) >= 895);
+    await db.query('UPDATE account_active_sessions SET expires_at=UNIX_TIMESTAMP()+45');
+    const before = await deadline();
+    assert.equal((await request(a.token)).status, 200);
+    assert.equal((await deadline()).expires_at, before.expires_at);
+    const activity = await request(a.token, 'POST', '/api/session/activity');
+    assert.equal(activity.status, 200);
+    assert.ok(activity.idle_expires_at > Number(before.expires_at));
+    assert.ok(activity.idle_expires_at <= jwt.decode(a.token).exp);
+    await db.query('UPDATE account_active_sessions SET expires_at=UNIX_TIMESTAMP()');
+    assert.equal((await request(a.token, 'POST', '/api/session/activity')).code, 'SESSION_INACTIVE');
+    assert.equal((await request(a.token)).status, 401);
+    assert.equal((await login()).status, 200);
+});

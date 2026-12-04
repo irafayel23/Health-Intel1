@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const { sessionVersion } = require('../config/security-config');
-const { revokeAccountSessions, tokenHash } = require('./session-security');
+const { revokeAccountSessions, tokenHash, IDLE_SECONDS } = require('./session-security');
 const { createSystemAudit } = require('./system-audit');
 
 // Called only AFTER password/status verification, inside the user-row transaction.
@@ -44,9 +44,10 @@ async function singleSessionLogin(connection, user, secret, sessions, request) {
     const nextEpoch = await sessions.epoch(connection, user.system_id);
     const token = jwt.sign({system_id:user.system_id, role:user.role, jti:crypto.randomUUID(),
         session_mode:'single', session_epoch:nextEpoch, password_version:version}, secret, {expiresIn:'8h', algorithm:'HS256'});
-    await sessions.setActive(connection, user.system_id, token, nextEpoch, version, jwt.decode(token).exp);
+    const { iat, exp } = jwt.decode(token);
+    await sessions.setActive(connection, user.system_id, token, nextEpoch, version, exp);
     if (active) await audit.record(user, 'Session Replaced', metadata('Confirmed sign-in replaced the previous browser session; previous credentials can no longer authorize new requests.'));
     await audit.record(user, 'Login Succeeded', metadata(`Signed in as ${user.system_id}.`));
-    return {status:200, body:{success:true, token, role:user.role, system_id:user.system_id, redirect:`/${user.role}.html`}};
+    return {status:200, body:{success:true, token, role:user.role, system_id:user.system_id, idle_expires_at:Math.min(exp, iat + IDLE_SECONDS), server_time:Math.floor(Date.now() / 1000), redirect:`/${user.role}.html`}};
 }
 module.exports = { singleSessionLogin };

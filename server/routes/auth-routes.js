@@ -26,6 +26,17 @@ function registerAuthRoutes(app, db, JWT_SECRET, { loginThrottleOptions, publicO
     });
     const loginThrottle = createLoginThrottle(db, loginThrottleOptions);
     const sessions = createSessionSecurity(db);
+    app.post('/api/session/activity', async (req, res) => {
+        try {
+            const expiry = req.idleExpiry && await sessions.renewIdleDeadline(req.user.system_id, req.authToken, req.authExpiry);
+            if (!expiry) {
+                return res.status(401).json({success:false, code:'SESSION_INACTIVE', error:'Please sign in again to continue.'});
+            }
+            res.json({success:true, idle_expires_at:expiry, server_time:Math.floor(Date.now() / 1000)});
+        } catch {
+            res.status(503).json({success:false, error:'Unable to keep the session active. Please try again.'});
+        }
+    });
     app.post('/api/logout', async (req,res) => {
         try {
             await sessions.logout(req.authToken, req.authExpiry);

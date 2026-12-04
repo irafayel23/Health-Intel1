@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const jwt = require('jsonwebtoken');
 const { sessionVersion } = require('../config/security-config');
-const { createSessionSecurity, tokenHash } = require('../services/session-security');
+const { createSessionSecurity, tokenHash, IDLE_SECONDS } = require('../services/session-security');
 
 const publicEndpoints = new Set([
     'POST /login', 'POST /redeem-staff-reset',
@@ -24,6 +24,7 @@ const rules = [
     ['GET', /^\/admin\/analytics\/(datasets|heatmap(?:\/options)?|historical\.csv|template\.csv|predictions(?:\/(?:demo|published|runs\/[a-f0-9-]{36}))?)$/, ['admin']],
     ['POST', /^\/admin\/analytics\/(datasets\/(?:preview|save)|predictions\/runs)$/, ['admin']],
     ['GET', /^\/session$/, ['bhw', 'mho', 'admin', 'superadmin']],
+    ['POST', /^\/session\/activity$/, ['bhw', 'mho', 'admin', 'superadmin']],
     ['POST', /^\/logout$/, ['bhw', 'mho', 'admin', 'superadmin']],
     ['GET', /^\/encoding\/residents$/, ['bhw', 'mho']],
     ['GET', /^\/mho\/patients(?:\/(?:resident|legacy)\/\d+)?$/, ['mho']],
@@ -128,8 +129,20 @@ function createAccessControl(db, secret) {
             if (!Number.isSafeInteger(epoch) || epoch < 0 || epoch !== currentEpoch || await sessions.revoked(bearer[1])) {
                 return await endedResponse();
             }
-            if (claims.session_mode === 'single' && !await sessions.isActive(user.system_id, bearer[1])) {
-                return await endedResponse();
+            if (claims.session_mode === 'single') {
+                const active = await sessions.active(db, user.system_id);
+                if (!active || active.token_hash !== tokenHash(bearer[1])) {
+                    if (await sessions.expiredByInactivity(user.system_id, bearer[1])) {
+                        return deny(res, 401, 'Your session expired after inactivity. Please sign in again.', 'SESSION_INACTIVE');
+                    }
+                    return await endedResponse();
+                }
+                req.idleExpiry = Number(active.expires_at);
+                // Put sessions created before this release on the idle clock once.
+                if (req.idleExpiry > Math.floor(Date.now() / 1000) + IDLE_SECONDS) {
+                    req.idleExpiry = await sessions.renewIdleDeadline(user.system_id, bearer[1], claims.exp);
+                    if (req.idleExpiry === null) return await endedResponse();
+                }
             }
             req.authToken = bearer[1];
             req.authExpiry = claims.exp;
@@ -153,7 +166,7 @@ function createAccessControl(db, secret) {
                     return deny(res, 403, 'You cannot manage this account role.', 'ACCESS_DENIED');
                 }
             }
-            if (user.role === 'bhw' && !['/session', '/logout', '/change-password', '/diseases'].includes(req.path)) {
+            if (user.role === 'bhw' && !['/session', '/session/activity', '/logout', '/change-password', '/diseases'].includes(req.path)) {
                 if (!user.barangay_id) return deny(res, 403, 'Your account needs an assigned barangay.', 'ACCESS_DENIED');
                 const requestedBarangay = req.query.barangay_id;
                 if (requestedBarangay && requestedBarangay !== 'null' && String(requestedBarangay) !== String(user.barangay_id)) {

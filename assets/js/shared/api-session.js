@@ -11,14 +11,110 @@
     const pageRole = /\/(bhw|mho|admin|superadmin)\.html$/.exec(window.location.pathname)?.[1];
     let pageToken = pageRole ? sessionStorage.getItem(tokenKey) : null;
     let sessionEnded = false;
+    let idleDeadline = 0, idleTimer, idleWarning, idleCheck, lastActivity = -Infinity, pendingActivity;
+    const warningMs = 60_000;
+    function dismissIdleWarning() {
+        if (!idleWarning) return;
+        idleWarning.dialog.close();
+        idleWarning.dialog.remove();
+        idleWarning = null;
+    }
+    function applyIdleDeadline(result, token, sentAt) {
+        if (sessionEnded || token !== pageToken || !Number.isFinite(result?.idle_expires_at) || !Number.isFinite(result.server_time)) return;
+        const nextDeadline = sentAt + Math.max(0, result.idle_expires_at - result.server_time) * 1000;
+        idleDeadline = Math.max(idleDeadline, nextDeadline);
+        showIdleStatus();
+    }
+    function showIdleStatus() {
+        clearTimeout(idleTimer);
+        if (sessionEnded || !idleDeadline) return;
+        const remaining = idleDeadline - Date.now();
+        if (remaining <= 0) {
+            dismissIdleWarning();
+            if (!idleCheck) idleCheck = verifyIdleDeadline().finally(() => { idleCheck = null; });
+            return;
+        }
+        if (remaining <= warningMs && !document.hidden && document.body) {
+            if (!idleWarning) renderIdleWarning();
+            const seconds = Math.ceil(remaining / 1000);
+            idleWarning.countdown.textContent = 'Signing out in ' + seconds + (seconds === 1 ? ' second.' : ' seconds.');
+        } else dismissIdleWarning();
+        idleTimer = setTimeout(showIdleStatus, remaining <= warningMs ? Math.min(remaining, 1000) : remaining - warningMs);
+    }
+    async function verifyIdleDeadline() {
+        const deadline = idleDeadline;
+        try { await refreshSession({ signal: AbortSignal.timeout(4000) }); }
+        catch { /* Require server confirmation at the last known deadline. */ }
+        if (!sessionEnded && idleDeadline <= deadline) lockPortal('IDLE_TIMEOUT');
+    }
+    async function refreshSession(options) {
+        const token = pageToken;
+        const sentAt = Date.now();
+        const response = await window.fetch(apiOrigin + '/api/session', options);
+        const result = await response.json();
+        applyIdleDeadline(result, token, sentAt);
+        return result;
+    }
+    async function recordActivity() {
+        if (sessionEnded || !pageToken || !idleDeadline) return;
+        if (pendingActivity) return pendingActivity;
+        const token = pageToken;
+        const sentAt = Date.now();
+        lastActivity = sentAt;
+        pendingActivity = (async () => {
+            const response = await window.fetch(apiOrigin + '/api/session/activity', { method: 'POST', signal: AbortSignal.timeout(5000) });
+            applyIdleDeadline(await response.json(), token, sentAt);
+        })();
+        try { await pendingActivity; } finally { pendingActivity = null; }
+    }
+    function renderIdleWarning() {
+        const dialog = document.createElement('dialog');
+        dialog.setAttribute('aria-labelledby', 'idle-warning-title');
+        dialog.setAttribute('aria-describedby', 'idle-warning-message');
+        const panel = document.createElement('div');
+        panel.className = 'p-5 rounded-2xl border border-slate-200 bg-white text-slate-950 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50';
+        const title = document.createElement('h2');
+        title.id = 'idle-warning-title';
+        title.className = 'text-xl font-bold';
+        title.textContent = 'Still using Health-Intel?';
+        const message = document.createElement('p');
+        message.id = 'idle-warning-message';
+        message.textContent = 'Your session is about to end because of inactivity.';
+        const countdown = document.createElement('p');
+        countdown.className = 'my-3 font-semibold';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'w-full min-h-12 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-3 text-sm font-semibold text-white';
+        button.textContent = 'Stay signed in';
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            try { await recordActivity(); }
+            catch { message.textContent = 'Could not confirm your session. Check your connection and try again.'; }
+            finally { button.disabled = false; }
+        });
+        dialog.addEventListener('cancel', event => event.preventDefault());
+        panel.append(title, message, countdown, button);
+        dialog.append(panel);
+        document.body.append(dialog);
+        idleWarning = { dialog, countdown };
+        dialog.showModal();
+        button.focus();
+    }
     const lockPortal = (reason) => {
         if (sessionEnded) return;
         const signedInElsewhere = reason === 'OTHER_SIGN_IN';
         const browserSignInChanged = !signedInElsewhere && !!sessionStorage.getItem(tokenKey) &&
             sessionStorage.getItem(tokenKey) !== pageToken;
         sessionEnded = true;
+        clearTimeout(idleTimer);
+        dismissIdleWarning();
         // Never erase a newer sign-in made in another tab.
         if (sessionStorage.getItem(tokenKey) === pageToken) clearSession();
+        if (reason === 'IDLE_TIMEOUT' && !browserSignInChanged) {
+            document.body?.replaceChildren();
+            window.location.replace('index.html');
+            return;
+        }
         const render = () => {
             if (!document.body || !document.createElement) {
                 window.location.replace('index.html');
@@ -123,14 +219,19 @@
             if (updated.success && typeof updated.token === 'string' && updated.token) {
                 pageToken = updated.token;
                 sessionStorage.setItem(tokenKey, pageToken);
+                idleDeadline = 0;
+                clearTimeout(idleTimer);
+                dismissIdleWarning();
+                lastActivity = -Infinity;
+                applyIdleDeadline(updated, pageToken, Date.now());
             } else throw new Error('Session renewal failed. Please sign in again.');
         }
         if (pageRole && (sessionEnded || sessionStorage.getItem(tokenKey) !== pageToken)) { lockPortal(); throw new Error('This browser session has ended.'); }
         if (!response.ok) {
             let detail = {};
             try { detail = await response.clone().json(); } catch { /* A non-JSON failure still needs a useful message. */ }
-            if (['AUTH_REQUIRED', 'SESSION_INVALID', 'SESSION_REPLACED', 'ACCOUNT_INACTIVE'].includes(detail.code)) {
-                if (pageRole) lockPortal(detail.reason);
+            if (['AUTH_REQUIRED', 'SESSION_INVALID', 'SESSION_INACTIVE', 'SESSION_REPLACED', 'ACCOUNT_INACTIVE'].includes(detail.code)) {
+                if (pageRole) lockPortal(detail.code === 'SESSION_INACTIVE' ? 'IDLE_TIMEOUT' : detail.reason);
                 else if (sessionStorage.getItem(tokenKey) === token) signInAgain();
             }
             throw Object.assign(new Error(detail.error || `Request failed (${response.status}). Please try again.`), { status: response.status });
@@ -190,10 +291,16 @@
             if (checking || sessionEnded) return;
             if (sessionStorage.getItem(tokenKey) !== pageToken) { lockPortal(); return; }
             checking = true;
-            try { await window.fetch(apiOrigin+'/api/session'); }
+            try { await refreshSession(); }
             catch { /* Network/database outages do not prove session revocation. */ }
             finally { checking = false; }
         };
+        for (const type of ['pointerdown', 'keydown', 'input']) {
+            document.addEventListener(type, event => {
+                if (!event.isTrusted || document.hidden || idleWarning || Date.now() - lastActivity < 5000) return;
+                void recordActivity().catch(() => {});
+            }, true);
+        }
         window.addEventListener?.('focus',checkSession);
         document.addEventListener('visibilitychange',()=>{ if (!document.hidden) checkSession(); });
         // Server checks every request immediately. This poll clears an idle
@@ -207,7 +314,7 @@
             checkSession();
         });
         window.HealthIntel.checkSession = checkSession;
-        window.fetch(`${apiOrigin}/api/session`).then(response => response.json()).then(result => {
+        refreshSession().then(result => {
             if(sessionEnded || sessionStorage.getItem(tokenKey)!==pageToken){lockPortal();return;}
             sessionStorage.setItem('active_user_id', result.user.system_id);
             if (result.user.role !== pageRole) window.location.replace(`${result.user.role}.html`);
