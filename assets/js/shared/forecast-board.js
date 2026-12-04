@@ -561,18 +561,13 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         };
         function openInfo(button,title,content){
          const dialog=$('quickInfo');
-         dialog.replaceChildren();
-         const header=element('div',undefined,'row');
-         const close=element('button','Close');close.type='button';close.dataset.close='';
-         const heading=element('h3',title);heading.id='quick-title';
-         header.append(heading,close);dialog.setAttribute('aria-labelledby',heading.id);
-         dialog.append(header,content);dialog.showModal();
+         openPredictionDialog(dialog, 'quick-title', title, content, [], button);
          const anchor=button.getBoundingClientRect(),rect=dialog.getBoundingClientRect();
          if(innerWidth>650){
           dialog.style.left=Math.max(12,Math.min(innerWidth-rect.width-12,anchor.right-rect.width))+'px';
           dialog.style.top=Math.max(12,Math.min(innerHeight-rect.height-12,anchor.bottom+8))+'px';
          }
-         dialog.addEventListener('close',()=>{dialog.style.left='';dialog.style.top='';button.focus({preventScroll:true})},{once:true});
+         dialog.addEventListener('close',()=>{dialog.style.left='';dialog.style.top='';},{once:true});
         }
         if (modelInfo) modelInfo.onclick = () => {
             const explanation = element('div', undefined, 'prediction-model-explanation');
@@ -808,7 +803,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const math = element('button', 'How was this calculated?', 'prediction-action');
             math.type = 'button';
             math.onclick = () => calculation(disease, place, month);
-            openPredictionDialog(monthLabel(period.target, 'long') + ' prediction', body, value == null || overviewAll ? [] : [math]);
+            openPredictionDialog($('drawer'), 'prediction-drawer-title', monthLabel(period.target, 'long') + ' prediction',
+                body, value == null || overviewAll ? [] : [math]);
         }
         function volumePlanning(names) {
             const available = names.filter(name => Number.isFinite(mean(name, place, month)));
@@ -1115,16 +1111,15 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             }
             drawPlots();
         }
-        function openPredictionDialog(title, body, actions = []) {
-            const dialog = $('drawer');
-            const trigger = document.activeElement;
+        function openPredictionDialog(dialog, titleId, title, body, actions = [], trigger = document.activeElement) {
             const header = element('header', undefined, 'prediction-dialog-header');
             const heading = element('h2', title);
-            heading.id = 'prediction-drawer-title';
+            heading.id = titleId;
+            dialog.setAttribute('aria-labelledby', titleId);
             const closeHeader = element('button', '×', 'prediction-dialog-x');
             closeHeader.type = 'button';
             closeHeader.dataset.close = '';
-            closeHeader.setAttribute('aria-label', 'Close prediction details');
+            closeHeader.setAttribute('aria-label', 'Close ' + title);
             header.append(heading, closeHeader);
             body.classList.add('prediction-dialog-body');
             const footer = element('footer', undefined, 'prediction-dialog-footer');
@@ -1134,7 +1129,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             footer.append(...actions, closeFooter);
             dialog.replaceChildren(header, body, footer);
             dialog.addEventListener('close', () => {
-                if (trigger?.isConnected && document.activeElement === document.body) trigger.focus({ preventScroll: true });
+                if (trigger?.isConnected && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
+                    trigger.focus({ preventScroll:true });
+                }
             }, { once: true });
             dialog.showModal();
         }
@@ -1188,14 +1185,11 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 renderView();
                 $('nav').querySelector('[aria-current=true]').focus();
             };
-            openPredictionDialog('Prediction details', body, [math, use]);
+            openPredictionDialog($('drawer'), 'prediction-drawer-title', 'Prediction details', body, [math, use]);
         }
 
-        function calculation(d,p,i){
-         const c=$('calc');
-         c.innerHTML='<div class="row"><h2 id="calc-title">SARIMA calculation</h2><button data-close>Close</button></div>';
-         c.append(modelSteps(d,p,i));
-         c.showModal();
+        function calculation(d, p, i) {
+            openPredictionDialog($('calc'), 'calc-title', 'SARIMA calculation', modelSteps(d, p, i));
         }
         workspace.addEventListener('click', event => {
             const button = event.target.closest('button');

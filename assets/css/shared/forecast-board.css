@@ -722,19 +722,21 @@
     & .prediction-action-list .forecast-detail { border: 0; padding: 0; }
     & .prediction-action-list .forecast-recommendation-list { gap: .65rem; margin-top: .65rem; }
     & .prediction-action-list .forecast-recommendation { margin: 0; padding: .85rem 1rem; border-inline-start: 3px solid var(--teal); }
-    & dialog[data-region="drawer"] {
-        position: fixed; inset: 0; margin: auto;
-        width: min(44rem,calc(100vw - 1.5rem)); height: fit-content; max-height: calc(100dvh - 1.5rem);
+    & dialog:is([data-region="drawer"], [data-region="calc"], [data-region="quickInfo"]) {
+        height: fit-content; max-height: calc(100dvh - 1.5rem);
         padding: 0; overflow: hidden; border-radius: 1rem;
     }
+    & dialog[data-region="drawer"] { width: min(44rem,calc(100vw - 1.5rem)); }
     & dialog[data-region="drawer"]:has(.prediction-month-summary) { width: min(34rem,calc(100vw - 1.5rem)); }
-    & dialog[data-region="drawer"][open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
+    & dialog:is([data-region="drawer"], [data-region="calc"], [data-region="quickInfo"])[open] {
+        display: grid; grid-template-rows: auto minmax(0,1fr) auto;
+    }
     & .prediction-dialog-header, & .prediction-dialog-footer {
         display: flex; align-items: center; gap: .5rem; padding: .7rem 1rem;
     }
     & .prediction-dialog-header { justify-content: space-between; background: var(--bg); border-bottom: 1px solid var(--line); }
     & .prediction-dialog-header h2 { font-size: 1rem; }
-    & .prediction-dialog-header .prediction-dialog-x { min-width: 2.5rem; min-height: 2.5rem; padding: 0; font: 500 1.65rem/1 system-ui,sans-serif; border-color: transparent; background: transparent; }
+    & .prediction-dialog-header .prediction-dialog-x { flex: 0 0 auto; min-width: 2.5rem; min-height: 2.5rem; padding: 0; font: 500 1.65rem/1 system-ui,sans-serif; border-color: transparent; background: transparent; }
     & .prediction-dialog-header .prediction-dialog-x:hover { border-color: var(--line); background: var(--panel); }
     & .prediction-dialog-body { padding: .85rem 1rem; overflow: auto; overscroll-behavior: contain; }
     & .prediction-dialog-body .prediction-month-summary { padding-top: 0; }
