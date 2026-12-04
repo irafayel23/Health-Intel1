@@ -195,3 +195,16 @@ test('automatic viewer selection replays the demo only with an opt-in and no pub
         }
     }
 });
+
+test('April preview requires a later completed cutoff and fits within four months', () => {
+    const { previewPredictionStart, MIXED } = require('../services/monthly-data');
+    const { windowFrom } = require('../services/forecast-horizons');
+    const cutoff='2026-12';
+    const first=previewPredictionStart(cutoff,MIXED,'2027-02');
+    assert.deepEqual(windowFrom(cutoff,first).map(target=>[target.target,target.horizon,target.outside]),[
+        ['2027-02',2,false],['2027-03',3,false],['2027-04',4,false]
+    ]);
+    assert.throws(()=>previewPredictionStart('2026-11',MIXED,'2027-02'),/one or two months/);
+    assert.throws(()=>previewPredictionStart(cutoff,'operational','2027-02'),/preview prediction window/);
+    assert.equal(previewPredictionStart(cutoff,MIXED,'2027-01'),undefined);
+});

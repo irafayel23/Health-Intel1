@@ -514,6 +514,12 @@
                         <div class="admin-monthly-fields">
                           <label for="monthly-start" id="monthly-start-field" hidden><span id="monthly-start-label">History starts</span><input id="monthly-start" type="month" aria-describedby="monthly-range-help" required></label>
                           <label for="monthly-cutoff">Last completed month<input id="monthly-cutoff" type="month" aria-describedby="monthly-range-help" required></label>
+                          <label id="monthly-prediction-start-field" for="monthly-prediction-start" hidden>First prediction month
+                            <select id="monthly-prediction-start" aria-describedby="monthly-range-help">
+                              <option id="monthly-prediction-next" value="1">One month after cutoff</option>
+                              <option id="monthly-prediction-later" value="2">Two months after cutoff</option>
+                            </select>
+                          </label>
                           <button id="monthly-use-range" type="button" class="admin-monthly-button">Use 45-month range</button>
                         </div>
                         <p id="monthly-range-help" role="status"></p>
@@ -646,7 +652,7 @@
     <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
     <script src="assets/js/shared/role-overview.js?v=20261125-admin"></script>
     <script src="assets/js/admin/admin-shell.js?v=20261125-polish"></script>
-    <script src="assets/js/admin/operational-monthly.js?v=20261204-admin-datasets"></script>
+    <script src="assets/js/admin/operational-monthly.js?v=20261204-training-window"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>

@@ -287,13 +287,26 @@ test('saved CSV versions train previews using only the verified upload and canno
     assert.equal((await service.start(selection,user)).id,run.id);
     assert.equal(launches,1);
 
+    await assert.rejects(service.start({...selection,prediction_start:'2026-12'},user),/one or two months/);
+    const shifted = await service.start({...selection,prediction_start:'2026-11'},user);
+    assert.equal(shifted.status,'ready');
+    assert.equal(frozen.target,'2026-10');
+    assert.equal(frozen.prediction_start,'2026-11');
+    const shiftedReview = await service.review(shifted.id);
+    assert.equal(shiftedReview.prediction_start,'2026-11');
+    assert.equal(shiftedReview.current_data_matches,true);
+    const draft = await service.overview(undefined,shifted.id);
+    assert.deepEqual(draft.targets.map(({target,horizon})=>[target,horizon]),[['2026-11',2],['2026-12',3],['2027-01',4]]);
+    await assert.rejects(service.publish({run_id:shifted.id,acknowledged:true},user),/cannot be published/);
+
     const stored = path.join(directory,'admin-analytics','datasets',upload.id+'.json');
     const payload = JSON.parse(await fs.readFile(stored,'utf8'));
     payload.rows[0].Cases++;
     await fs.writeFile(stored,JSON.stringify(payload));
     assert.equal((await service.review(run.id)).current_data_matches,false);
     await assert.rejects(service.start(selection,user),/saved CSV version could not be verified/);
-    const currentStudy = await service.start({...selection,cutoff:'2026-11',dataset_id:STUDY_DATASET_HASH},user);
+    const currentStudy = await service.start({...selection,cutoff:'2026-11',dataset_id:STUDY_DATASET_HASH,prediction_start:'2027-01'},user);
+    assert.equal(frozen.prediction_start,'2027-01');
     assert.equal(currentStudy.cutoff,'2026-11');
     assert.equal(frozen.mode,D.MIXED);
     assert.equal(frozen.uploaded_dataset_sha256,STUDY_DATASET_HASH);

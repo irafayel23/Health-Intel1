@@ -20,9 +20,16 @@ function summarize(rows,barangay){
  }
  return {barangay,digest:hash(records),counts,total:Object.values(counts).reduce((a,b)=>a+b,0),pending,other};
 }
+function previewPredictionStart(cutoff,mode,value){
+ const first=next(cutoff);
+ if(value===undefined||value===first)return undefined;
+ if(mode!==MIXED||value!==next(first))throw fail('Choose one or two months after the training cutoff for a preview prediction window.');
+ return value;
+}
 function validateInput(input){
  const dates=months(input.start,input.cutoff);if(dates.length<45)throw fail('At least 45 consecutive complete months are required for the historical evaluations.');
  if(!['operational',MIXED].includes(input.mode)||input.target!==next(input.cutoff)||input.scopes.length!==70)throw fail('Invalid prediction input.');
+ previewPredictionStart(input.cutoff,input.mode,input.prediction_start);
  if(input.uploaded_dataset_sha256!==undefined){
   if(input.mode!==MIXED||typeof input.uploaded_dataset_sha256!=='string'||!(/^[a-f0-9]{64}$/).test(input.uploaded_dataset_sha256)||input.historical_dataset_sha256!==undefined||input.report_digests?.length!==0)throw fail('Invalid saved CSV prediction input.');
  }else if(input.mode===MIXED&&(input.start!==DATASET_START||input.cutoff<FIRST_REPORT_MONTH||input.historical_dataset_sha256!==SOURCE_HASH))throw fail('Invalid dataset-backed prediction input.');
@@ -42,4 +49,4 @@ function validateOutput(input,output){
  }
  return {views,overall:Object.fromEntries(Object.entries(pooled).map(([p,r])=>[p,{'1':metrics(r)}])),context:{cutoff:input.cutoff,main_target:input.target,records:N*70,cases:input.scopes.reduce((a,s)=>a+s.history.reduce((b,v)=>b+v,0),0)},available:Object.values(views).filter(v=>v.production['1'].prediction!==null).length};
 }
-module.exports={DISEASES,BARANGAYS,DATASET_START,FIRST_REPORT_MONTH,MIXED,hash,fail,month,next,currentMonth,closed,months,summarize,validateInput,validateOutput};
+module.exports={DISEASES,BARANGAYS,DATASET_START,FIRST_REPORT_MONTH,MIXED,hash,fail,month,next,currentMonth,closed,months,summarize,previewPredictionStart,validateInput,validateOutput};

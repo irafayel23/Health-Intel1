@@ -251,10 +251,14 @@
     return Math.floor(index/12)+'-'+String(index%12+1).padStart(2,'0');
  };
  const monthLabel=value=>new Intl.DateTimeFormat('en',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(value+'-01T00:00:00Z'));
+ const firstPredictionMonth=cutoff=>shiftMonth(cutoff,trainingMode()===mixedMode&&$('monthly-prediction-start').value==='2'?2:1);
  function updateRange(){
     const upload=uploadedVersions.get(uploadId());
     const start=$('monthly-start'),cutoffField=$('monthly-cutoff'),cutoff=cutoffField.value;
     const mixed=trainingMode()===mixedMode;
+    const predictionStart=$('monthly-prediction-start');
+    $('monthly-prediction-start-field').hidden=!mixed;
+    if(!mixed)predictionStart.value='1';
     const reports=$('monthly-report-month');
     reports.min=mixed?firstReport:'1900-01';
     cutoffField.min=upload?shiftMonth(upload.trainingRange.start,44):mixed?firstReport:'1903-09';
@@ -279,12 +283,16 @@
     }
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(cutoff)||cutoff>cutoffField.max||cutoff<cutoffField.min){
         $('monthly-use-range').disabled=true;
+        predictionStart.disabled=true;
         message('—','monthly-forecast-month');
         message('—','monthly-new-reports');
         message('Choose a valid last completed month.','monthly-range-help');
         return;
     }
     $('monthly-use-range').disabled=false;
+    predictionStart.disabled=!mixed;
+    message(monthLabel(shiftMonth(cutoff,1)),'monthly-prediction-next');
+    message(monthLabel(shiftMonth(cutoff,2)),'monthly-prediction-later');
     if(!mixed){
         start.min=shiftMonth(cutoff,-119);
         if(start.min<'1900-01')start.min='1900-01';
@@ -292,7 +300,8 @@
     }
     const count=start.value?monthIndex(cutoff)-monthIndex(start.value)+1:null;
     const picked=count===null?'':count<1?'The first month must come before the last month. ':count+' months selected. ';
-    message('Prediction period · '+monthLabel(shiftMonth(cutoff,1))+' – '+monthLabel(shiftMonth(cutoff,3)),'monthly-forecast-month');
+    const first=firstPredictionMonth(cutoff);
+    message('Prediction period · '+monthLabel(first)+' – '+monthLabel(shiftMonth(first,2)),'monthly-forecast-month');
     if(mixed&&!upload)message(cutoff===firstReport?monthLabel(firstReport):monthLabel(firstReport)+' – '+monthLabel(cutoff),'monthly-new-reports');
     message(upload?picked+'Training uses all seven barangays and ten disease categories.':mixed?picked+'Includes '+(monthIndex(cutoff)-monthIndex(firstReport)+1)+' new report month(s). Review the results in Model Training.':
         picked+'A 45-month range ending '+monthLabel(cutoff)+' starts in '+monthLabel(start.max)+'.','monthly-range-help');
@@ -305,7 +314,7 @@
  if(data.dataset_id)host.append(node('p','text-sm',csvPreviewLabel(data.dataset_id)+'. Results are for preview in Model Training.'));
  else if(mixed)host.append(node('p','text-sm','Historical dataset through September 2026 and confirmed reports from October 2026 onward. The historical dataset includes generated counts. This preview cannot be published as an operational prediction.'));
  if(!data.overall){host.append(node('p','text-sm',`${data.run.status}: ${data.run.error||'The fitting run has not completed.'}`));return;}
- host.append(node('p','text-sm text-slate-800 dark:text-slate-200',`${data.context.main_target}: ${data.available}/70 accepted SARIMA predictions. ${data.dataset_id?(data.current_data_matches?'Saved CSV verified.':'The saved CSV could not be verified.'):(data.current_data_matches?'Confirmed input records still match.':'Records changed since fitting; reconfirm and prepare a new version.')}`));
+ host.append(node('p','text-sm text-slate-800 dark:text-slate-200',`${data.prediction_start||data.context.main_target}: ${data.available}/70 accepted SARIMA predictions. ${data.dataset_id?(data.current_data_matches?'Saved CSV verified.':'The saved CSV could not be verified.'):(data.current_data_matches?'Confirmed input records still match.':'Records changed since fitting; reconfirm and prepare a new version.')}`));
  if(mixed&&!data.dataset_id&&data.current_data_matches)host.append(node('p','text-sm','Review the forecasts by disease and barangay below. This dataset-backed preview stays in Model Training. After the forecast month ends, confirm its reports to prepare the following month’s forecast.'));
  const probability=data.probability;
  if(!mixed)host.append(node('p','text-sm text-slate-800 dark:text-slate-200',probability?.status==='prepared'
@@ -324,7 +333,8 @@
    message('');
   }));
  }
- const steps=Object.entries(data.overall['80_20']);
+ const reviewStart=data.prediction_start||data.context.main_target;
+ const steps=Object.entries(data.overall['80_20']).filter(([h])=>!data.prediction_start||Number(h)>=2);
  const scores=node('div','admin-monthly-results');
  const scoreTable=node('table','w-full text-left text-sm');
  const header=scoreTable.createTHead().insertRow();
@@ -342,7 +352,7 @@
  }
  scores.append(scoreTable);
  host.append(node('p','text-sm','Model version '+run+' · Last observed '+monthLabel(data.context.cutoff)),scores);
- const targetMonths=Array.from({length:Math.min(3,steps.length)},(_,i)=>monthLabel(shiftMonth(data.context.cutoff,i+1)));
+ const targetMonths=Array.from({length:Math.min(3,steps.length)},(_,i)=>monthLabel(shiftMonth(reviewStart,i)));
  host.append(node('p','text-sm','Forecast window · '+targetMonths.join(' · ')));
  const technical=node('details','mt-4');technical.append(node('summary','cursor-pointer font-semibold','Technical details and scope-level performance'));
  const wrap=node('div','admin-monthly-results'),table=node('table','w-full text-left text-sm');
@@ -398,7 +408,7 @@
  const isUpdating=run=>['queued','running'].includes(run.status);
  function renderSteps(){
     const cutoff=$('monthly-cutoff').value,mode=trainingMode();
-    const matching=lastRuns.filter(run=>run.cutoff===cutoff&&(run.mode||'operational')===mode&&(run.dataset_id||undefined)===uploadId());
+    const matching=lastRuns.filter(run=>run.cutoff===cutoff&&(run.mode||'operational')===mode&&(run.dataset_id||undefined)===uploadId()&&(run.prediction_start||shiftMonth(cutoff,1))===firstPredictionMonth(cutoff));
     const activeRun=lastRuns.find(isUpdating),updating=Boolean(activeRun);
     const verified=matching.some(run=>['ready','published'].includes(run.status));
     const reportsDone=Boolean(uploadId())||loadedReportMonth===cutoff&&reportComplete;
@@ -438,7 +448,7 @@
         note=unavailable?'Use Check again to refresh training status.':'Start training after selecting a source and history range.';
     }else{
         const source=run.dataset_id?csvPreviewLabel(run.dataset_id):run.mode===mixedMode?'Dataset-backed preview':'Operational reports';
-        message(monthLabel(shiftMonth(run.cutoff,1))+' first prediction month · '+source,'monthly-progress-context');
+        message(monthLabel(run.prediction_start||shiftMonth(run.cutoff,1))+' first prediction month · '+source,'monthly-progress-context');
         badge.dataset.state=ready?'confirmed':updating?'waiting':'failed';
         if(updating){
             label=verifying?'Verifying results':run.status==='queued'?'Queued':hasCount?'Training and testing':'Starting training';
@@ -467,7 +477,7 @@
     const line=node('div','admin-monthly-row'),copy=node('div');
     const badge=node('p','admin-monthly-badge',published?'Currently published':run.status==='published'?'Previously published':run.status==='ready'?'Ready to review':'Failed');
     badge.dataset.state=run.status==='failed'?'attention':'confirmed';
-    copy.append(node('p','font-semibold',monthLabel(shiftMonth(run.cutoff,1))+' prediction'),badge);
+    copy.append(node('p','font-semibold',monthLabel(run.prediction_start||shiftMonth(run.cutoff,1))+' prediction'),badge);
     copy.append(node('p','admin-monthly-run-context',(run.dataset_id?csvPreviewLabel(run.dataset_id):run.mode===mixedMode?'Dataset-backed preview':'Operational reports')+' · History through '+monthLabel(run.cutoff)));
     if(run.status==='failed')copy.append(node('p','text-sm',trainingFailure(run)));
     line.append(copy,button(run.status==='failed'?'View failure details':'Review version',()=>review(run.id,true)));
@@ -554,6 +564,7 @@
     });
     $('monthly-start').addEventListener('input',updateRange);
     $('monthly-cutoff').addEventListener('input',updateRange);
+    $('monthly-prediction-start').addEventListener('change',updateRange);
     $('monthly-use-range').addEventListener('click',()=>{$('monthly-start').value=$('monthly-start').max;updateRange();});
     initializeReportControls();
     const refreshReports=()=>{if(loadedReportMonth&&active&&!reportWriting)loadReports();};
@@ -568,6 +579,7 @@
         const tell=text=>message(text,'monthly-prepare-message');
         const b=$('monthly-create'),start=$('monthly-start').value,cutoff=$('monthly-cutoff').value,mode=trainingMode(),dataset_id=uploadId();
         if(!start||!cutoff||start>cutoff||cutoff>latestCompletedMonth){tell('Choose a valid range of completed reporting months.');return;}
+        const first=firstPredictionMonth(cutoff), prediction_start=first===shiftMonth(cutoff,1)?undefined:first;
         const count=monthIndex(cutoff)-monthIndex(start)+1;
         if(count<45||count>120){tell('Choose 45 to 120 months in a row. Use the 45-month range button for the minimum.');return;}
         if(!dataset_id&&loadedReportMonth>=(mode===mixedMode?firstReport:start)&&loadedReportMonth<=cutoff&&!reportComplete){
@@ -580,10 +592,10 @@
         try{
             const description=dataset_id?'Train and test SARIMA with the selected dataset. Results stay in Model Training.':mode===mixedMode?'Train with the historical dataset and newer confirmed reports. Review the resulting preview below.':'The system checks all selected months for complete reports before starting. Your current predictions stay available while the update runs.';
             if(!await approval('Prepare a new SARIMA update?',description))return;
-            if(start!==$('monthly-start').value||cutoff!==$('monthly-cutoff').value||mode!==trainingMode()||dataset_id!==uploadId())return;
-            const run=await request('/runs',{start,cutoff,mode,...(dataset_id?{dataset_id}:{})});
+            if(start!==$('monthly-start').value||cutoff!==$('monthly-cutoff').value||mode!==trainingMode()||dataset_id!==uploadId()||first!==firstPredictionMonth(cutoff))return;
+            const run=await request('/runs',{start,cutoff,mode,...(dataset_id?{dataset_id}:{}),...(prediction_start?{prediction_start}:{})});
             if(run.id&&run.cutoff){
-                lastRuns=[{...run,mode,dataset_id},...lastRuns.filter(previous=>previous.id!==run.id)];
+                lastRuns=[{...run,mode,dataset_id,prediction_start},...lastRuns.filter(previous=>previous.id!==run.id)];
                 renderSteps();
                 renderTrainingProgress();
             }
