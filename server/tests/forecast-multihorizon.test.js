@@ -130,10 +130,10 @@ test('automatic viewer selection replays the demo only with an opt-in and no pub
         return result;
     } };
     const db = { execute: async () => [[{ name: 'Alegria' }]] };
-    async function load(role) {
+    async function load(role, source = 'auto', userRole = role) {
         let response;
         const res = { set() {}, status() { return this; }, json(value) { response = value; } };
-        const request = { user: { role, barangay_id: 1 }, query: { source: 'auto' } };
+        const request = { user: { role: userRole, barangay_id: 1 }, query: { source } };
         await routes.get('/api/' + role + '/operational-predictions/overview')(request, res);
         return response;
     }
@@ -154,8 +154,17 @@ test('automatic viewer selection replays the demo only with an opt-in and no pub
         assert.equal(bhw.barangay, 'Alegria');
         assert.ok(bhw.rows.every(row => row.barangay === 'Alegria'));
 
+        const mhoStudy = (await load('mho')).data;
+        const adminStudy = (await load('admin', 'demo')).data;
+        assert.deepEqual(adminStudy, mhoStudy);
+        assert.deepEqual(adminStudy.targets.map(row => row.target), ['2027-01', '2027-02', '2027-03']);
+        assert.equal(adminStudy.rows.length, 70);
+        assert.equal((await load('admin', 'demo', 'mho')).success, false);
+
         result = published;
         assert.equal((await load('mho')).data, published);
+        assert.equal((await load('admin', 'published')).data, published);
+        assert.deepEqual((await load('admin', 'demo')).data, mhoStudy);
         result = broken;
         assert.equal((await load('mho')).success, false);
         result = unavailable;

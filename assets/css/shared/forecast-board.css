@@ -828,7 +828,7 @@
     .prediction-workspace nav button { padding-inline: .34rem; }
 }
 
-.forecast-board[data-forecast-board="mho"] .prediction-workspace {
+.forecast-board.forecast-prediction-layout .prediction-workspace {
     --prediction-purple: #6846ad;
     & .prediction-highlights { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.65rem; margin:.8rem 0; }
     & .prediction-highlight { min-width:0; padding:.72rem .78rem; background:var(--panel); border:1px solid var(--line); border-inline-start:3px solid var(--teal); border-radius:.7rem; }
@@ -894,15 +894,15 @@
     & .prediction-error-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.55rem; }
     & .prediction-error-cards b { display:block; font-size:1.25rem; overflow-wrap:anywhere; }
 }
-.dark .forecast-board[data-forecast-board="mho"] .prediction-workspace { --prediction-purple:#c5a9ff; }
-@media(max-width:950px) { .forecast-board[data-forecast-board="mho"] .prediction-highlights { grid-template-columns:repeat(auto-fit,minmax(min(100%,9.25rem),1fr)); } }
+.dark .forecast-board.forecast-prediction-layout .prediction-workspace { --prediction-purple:#c5a9ff; }
+@media(max-width:950px) { .forecast-board.forecast-prediction-layout .prediction-highlights { grid-template-columns:repeat(auto-fit,minmax(min(100%,9.25rem),1fr)); } }
 @media(max-width:520px) {
-    .forecast-board[data-forecast-board="mho"] .prediction-error-cards .metricBlock { padding:.4rem; }
-    .forecast-board[data-forecast-board="mho"] .prediction-barangay-panel {
+    .forecast-board.forecast-prediction-layout .prediction-error-cards .metricBlock { padding:.4rem; }
+    .forecast-board.forecast-prediction-layout .prediction-barangay-panel {
         --comparison-columns:minmax(5.5rem, 7rem) minmax(0, 1fr) 2.25rem;
     }
-    .forecast-board[data-forecast-board="mho"] .prediction-action-evidence { grid-template-columns:minmax(0,1fr); }
-    .forecast-board[data-forecast-board="mho"] .prediction-action-evidence > button { justify-self:start; }
+    .forecast-board.forecast-prediction-layout .prediction-action-evidence { grid-template-columns:minmax(0,1fr); }
+    .forecast-board.forecast-prediction-layout .prediction-action-evidence > button { justify-self:start; }
 }
 
 /* MHO title, coverage, and shared prediction controls. */

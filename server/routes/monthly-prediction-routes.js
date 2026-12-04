@@ -26,6 +26,7 @@ function registerMonthlyPredictionRoutes(app,db,service){
     return r.user.role === 'mho' ? mhoStudyOverview() : demo('demo',b);
    }
   }
+  if(allowVersions&&source==='demo'&&reference===undefined)return mhoStudyOverview();
   return source==='published'?s.overview(b,version):demo(source,b,reference===undefined?undefined:D.month(reference));
  };
  app.get('/api/bhw/operational-predictions/overview',bhw((s,r,b)=>overview(s,r,b)));

@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
       <script src="assets/js/shared/date-format.js"></script>
     <script defer src="assets/js/shared/daily-submissions.js?v=20261201-report-preview"></script>
-    <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261129-model-labels" />
+    <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261204-admin-prediction-preview" />
   </head>
   <body class="hi-portal hi-role-readable">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
@@ -406,11 +406,14 @@
                     </section>
                   </div>
                   <div id="aa-panel-predictive" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-predictive" tabindex="0">
-                    <header>
-                      <h2 class="text-2xl font-bold tracking-tight">Predictive Analytics</h2>
-                      <p class="mt-1 text-sm text-muted-foreground">Explore estimated monthly disease cases and the history behind them.</p>
-                    </header>
-                    <section class="forecast-board" data-forecast-board="admin" data-prediction-source="demo" aria-label="Monthly disease predictions"></section>
+                    <section class="forecast-board" data-forecast-board="admin" data-prediction-source="demo" aria-label="Monthly disease predictions">
+                      <header class="forecast-page-heading mho-prediction-heading">
+                        <div>
+                          <h2 class="text-2xl font-bold tracking-tight text-foreground">Predictive Analytics</h2>
+                          <p class="mho-prediction-intro">Explore estimated monthly disease cases and the history behind them.</p>
+                        </div>
+                      </header>
+                    </section>
                   </div>
                   <div id="view-admin-training" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-training" tabindex="0" hidden>
                     <section id="monthly-updates" class="admin-monthly">
@@ -648,7 +651,7 @@
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261125-details"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261129-model-labels"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261204-admin-prediction-preview"></script>
   </body>
 </html>
 
