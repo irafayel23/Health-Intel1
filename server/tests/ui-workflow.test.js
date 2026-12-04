@@ -112,6 +112,14 @@ test('Admin case paging reaches records past the old limit and keeps both lists 
     sandbox.goToAdminCasePage('archived', 2);
     assert.match(elements['admin-archived-case-pages'].innerHTML, /Showing 11–12 of 12 cases/);
     assert.match(elements['admin-active-case-pages'].innerHTML, /Showing 51–54/);
+    assert.match(elements['admin-active-case-pages'].innerHTML, /Rows per page\s*<select[^>]*><option value="5">5<\/option><option value="10" selected>10<\/option><option value="15">15<\/option>/);
+    sandbox.setAdminCasePageSize('active', '5');
+    assert.match(elements['admin-active-case-pages'].innerHTML, /Showing 1–5 of 54 cases/);
+    sandbox.goToAdminCasePage('active', 2);
+    assert.match(elements['admin-active-case-pages'].innerHTML, /Showing 6–10 of 54 cases/);
+    sandbox.setAdminCasePageSize('active', '15');
+    assert.match(elements['admin-active-case-pages'].innerHTML, /Showing 1–15 of 54 cases/);
+    assert.match(elements['admin-archived-case-pages'].innerHTML, /Showing 11–12 of 12 cases/);
     elements['search-patient'].value = 'REC-54';
     sandbox.filterData();
     assert.match(elements['admin-active-case-pages'].innerHTML, /1 matching case/);

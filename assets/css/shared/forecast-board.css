@@ -922,7 +922,11 @@
     align-items: center;
 }
 .mho-prediction-heading .forecast-meta .forecast-meta-entry:nth-of-type(3) { grid-column: 1 / -1; }
-.mho-prediction-heading .prediction-model-info {
+[data-forecast-board="admin"].forecast-prediction-layout > .forecast-toolbar .forecast-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    align-items: center;
+}
+.forecast-prediction-layout .prediction-model-info {
     width: 2.25rem;
     height: 2.25rem;
     border-radius: 50%;
@@ -933,7 +937,7 @@
     font-weight: 750;
     cursor: pointer;
 }
-.mho-prediction-heading .prediction-model-info:hover { background: var(--fb-tint); }
+.forecast-prediction-layout .prediction-model-info:hover { background: var(--fb-tint); }
 .prediction-workspace .prediction-model-explanation { display: grid; gap: .55rem; }
 .prediction-workspace .prediction-top-filters { margin-block: .25rem .65rem; }
 @media (max-width: 650px) {

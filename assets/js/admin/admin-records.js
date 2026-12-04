@@ -4,7 +4,8 @@
 let allPatients = [];
 let allArchivedPatients = [];
 const adminCasePages = { active: 1, archived: 1 };
-const ADMIN_CASES_PER_PAGE = 10;
+const adminCasePageSizes = { active: 10, archived: 10 };
+const ADMIN_CASE_PAGE_OPTIONS = [5, 10, 15];
 let adminCaseRequest = 0;
 
 async function fetchPatientRecords() {
@@ -68,11 +69,12 @@ function renderArchivedPatientTable(records, page = 1) {
 function renderAdminCaseTable(records, list, requestedPage) {
   const archived = list === 'archived';
   const tbody = document.getElementById(archived ? 'patient-archived-table-body' : 'patient-table-body');
-  const totalPages = Math.max(1, Math.ceil(records.length / ADMIN_CASES_PER_PAGE));
+  const pageSize = adminCasePageSizes[list];
+  const totalPages = Math.max(1, Math.ceil(records.length / pageSize));
   const page = Math.min(totalPages, Math.max(1, requestedPage));
   adminCasePages[list] = page;
-  const start = (page - 1) * ADMIN_CASES_PER_PAGE;
-  tbody.innerHTML = records.slice(start, start + ADMIN_CASES_PER_PAGE).map(record => {
+  const start = (page - 1) * pageSize;
+  tbody.innerHTML = records.slice(start, start + pageSize).map(record => {
     const id = Number(record.id);
     const caseLabel = `#REC-${id}`;
     const canOpen = Number.isSafeInteger(id) && id > 0;
@@ -96,7 +98,7 @@ function renderAdminCaseTable(records, list, requestedPage) {
   }).join('') || '<tr><td colspan="7" class="text-center py-12">No matching case records.</td></tr>';
 
   const pager = document.getElementById(`admin-${list}-case-pages`);
-  const info = records.length === 1 ? '1 matching case' : records.length ? `Showing ${start + 1}–${Math.min(start + ADMIN_CASES_PER_PAGE, records.length)} of ${records.length} cases` : '0 matching cases';
+  const info = records.length === 1 ? '1 matching case' : records.length ? `Showing ${start + 1}–${Math.min(start + pageSize, records.length)} of ${records.length} cases` : '0 matching cases';
   const button = (target, label, attributes = '') => `<button type="button" onclick="goToAdminCasePage('${list}', ${target})" ${attributes}>${label}</button>`;
   const first = Math.max(1, Math.min(page - 2, totalPages - 4));
   let controls = '';
@@ -107,7 +109,20 @@ function renderAdminCaseTable(records, list, requestedPage) {
     }
     controls += button(page + 1, 'Next', page === totalPages ? 'disabled' : '');
   }
-  pager.innerHTML = `<span role="status">${info}</span><div class="admin-case-page-buttons">${controls}</div>`;
+  const sizeOptions = ADMIN_CASE_PAGE_OPTIONS.map(size => `<option value="${size}"${size === pageSize ? ' selected' : ''}>${size}</option>`).join('');
+  const label = list === 'archived' ? 'Archived case pages' : 'Active case pages';
+  pager.innerHTML = `<label class="mho-page-size">Rows per page
+    <select onchange="setAdminCasePageSize('${list}', this.value)">${sizeOptions}</select>
+  </label><span class="sr-only" role="status">${info}</span><nav aria-label="${label}">${controls}</nav>`;
+}
+
+function setAdminCasePageSize(list, value) {
+  const size = Number(value);
+  if (!ADMIN_CASE_PAGE_OPTIONS.includes(size) || size === adminCasePageSizes[list]) return;
+  adminCasePageSizes[list] = size;
+  if (list === 'archived') filterArchivedPatients();
+  else filterData();
+  document.getElementById(`admin-${list}-case-pages`).querySelector('select')?.focus({ preventScroll: true });
 }
 
 function goToAdminCasePage(list, page) {

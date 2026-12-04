@@ -3,7 +3,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
 
     const role = host.dataset.forecastBoard;
     const isStudyPreview = role === 'admin' && host.dataset.predictionSource === 'demo';
-    const usesMhoLayout = role === 'mho' || isStudyPreview;
+    const usesMhoLayout = role === 'mho' || role === 'admin';
     if (usesMhoLayout) host.classList.add('forecast-prediction-layout');
     const endpoint = '/api/' + role + '/operational-predictions';
     const number = (value, digits = 0) => value == null ? 'Unavailable' : Number(value).toLocaleString('en-PH', { maximumFractionDigits: digits });
@@ -88,13 +88,22 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         ['draft', 'Saved drafts'],
         ['demo', 'Current study preview'],
     ], value => selectAdminSource(value));
-    const history = control('Version', [], () => load());
+    const history = control('Version', [], () => load({ refresh: false }));
+    const focusSource = () => (source.select.parentElement?.querySelector('.hi-select-trigger') || source.select).focus({ preventScroll: true });
     history.wrapper.hidden = true;
-    if (role === 'admin' && !isStudyPreview) toolbar.append(source.wrapper, history.wrapper);
+    if (role === 'admin' && !isStudyPreview) {
+        source.select.id = 'admin-forecast-source';
+        history.select.id = 'admin-forecast-version';
+        toolbar.append(source.wrapper, history.wrapper);
+    }
     toolbar.append(meta);
     const pageHeading = usesMhoLayout ? host.querySelector?.('.mho-prediction-heading') : null;
     (pageHeading || host).append(toolbar);
     host.append(forecastBody);
+    if (role === 'admin' && !isStudyPreview) {
+        window.HealthIntelEncoding?.enhanceSelect(source.select);
+        window.HealthIntelEncoding?.enhanceSelect(history.select, { allowEmpty: true });
+    }
 
     function fitExplanation(model) {
         const box = element('div');
@@ -1269,11 +1278,15 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         source.select.value = value;
         history.select.value = '';
         history.wrapper.hidden = true;
-        if (focus) source.select.focus({ preventScroll: true });
-        return load();
+        source.select._hiSelect?.refresh();
+        if (focus) focusSource();
+        return load({ refresh: false });
     }
 
     function adminStatusPanel(title, description, primary, secondary, error = false) {
+        lastPredictionResponse = null;
+        disposeDrawer();
+        disposeDrawer = () => {};
         const panel = element('section', undefined, 'forecast-admin-state');
         panel.dataset.state = error ? 'error' : 'empty';
         const actions = element('div', undefined, 'forecast-admin-actions');
@@ -1304,15 +1317,17 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         );
     }
 
-    async function load() {
+    async function load({ refresh = true } = {}) {
         const token = ++sequence;
         const selection = isStudyPreview ? 'demo' : role === 'admin' ? source.select.value : 'auto';
         let hasDrafts = false;
-        const keepView = usesMhoLayout && lastPredictionResponse !== null;
+        const keepView = refresh && usesMhoLayout && lastPredictionResponse !== null;
         if (!keepView) {
+            lastPredictionResponse = null;
             meta.classList.remove('forecast-admin-sr-status');
             meta.textContent = usesMhoLayout ? 'Loading predictions…' : 'Loading forecasts…';
             disposeDrawer();
+            disposeDrawer = () => {};
             forecastBody.replaceChildren();
         }
         host.setAttribute('aria-busy', 'true');
@@ -1332,6 +1347,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 history.select.replaceChildren(...options);
                 history.select.value = choices.some(version => version.id === previous) ? previous : selection === 'draft' ? choices[0]?.id || '' : '';
                 history.wrapper.hidden = options.length < 2;
+                history.select._hiSelect?.refresh();
                 if (history.select.value) query.set('version', history.select.value);
                 else if (!active || selection === 'draft') {
                     showUnavailablePublication(selection, hasDrafts);
@@ -1375,6 +1391,10 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 modelInfo.setAttribute('aria-label', 'About SARIMA and COM-Poisson');
                 modelInfo.setAttribute('aria-haspopup', 'dialog');
                 items.push(modelInfo);
+                if (role === 'admin' && !isDemo) {
+                    status.append(element('strong', sourceLabel, 'forecast-source-badge'));
+                    items.unshift(status);
+                }
             } else {
                 status.append(element('strong', sourceLabel, 'forecast-source-badge'),
                     element('strong', 'SARIMA + COM-Poisson', 'forecast-model-label'));
@@ -1387,7 +1407,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             }
             if (selection === 'draft') items.push(element('p', 'Saved drafts are completed training runs. Each draft keeps the dates and results from its original training data.', 'forecast-report-note'));
             if (data.cutoff !== coverageEnd) items.push(entry('Last observed', formatMonth(data.cutoff)));
-            if (data.missing && !usesMhoLayout) items.push(element('p', formatMonth(data.missing) + ' actual report unavailable in this predictive preview. Predictions use available historical patterns.', 'forecast-report-note'));
+            if (data.missing && (role === 'admin' || !usesMhoLayout)) items.push(element('p', formatMonth(data.missing) + ' actual report unavailable in this predictive preview. Predictions use available historical patterns.', 'forecast-report-note'));
             if (data.next_update) {
                 const { reporting_month, status } = data.next_update;
                 const period = formatMonth(reporting_month);
@@ -1416,7 +1436,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 else meta.textContent = 'No operational predictions are published yet.';
             } else if (role === 'admin') {
                 adminStatusPanel('Couldn’t load predictions', 'Try again to refresh this view.', ['Retry', () => {
-                    source.select.focus({ preventScroll: true });
+                    focusSource();
                     void load();
                 }], null, true);
             } else {
