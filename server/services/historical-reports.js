@@ -7,6 +7,7 @@ const { BARANGAYS, DISEASES } = require('./seasonal6200-sarima-demo');
 const { renderReportHeading } = require('./daily-report');
 const { months } = require('./report-periods');
 const { respond } = require('./service-errors');
+const { loadStudyDataset } = require('./dataset-analytics');
 
 const datasetPath = path.join(__dirname, '../data/seasonal-sarima-6200/SYNTHETIC_monthly.csv');
 const source = 'Demonstration Dataset - Synthetic Historical Data';
@@ -24,6 +25,10 @@ function reportData(bytes, query, barangay) {
         seen.add(key);
         row.Cases = Number(row.Cases);
     }
+    return summarizeRows(rows, query, barangay, source);
+}
+
+function summarizeRows(rows, query, barangay, source) {
     const scoped = barangay ? rows.filter(row => row.Barangay === barangay) : rows;
     const datesByPlace = new Map();
     for (const row of scoped) {
@@ -142,7 +147,12 @@ function registerHistoricalReports(app, db) {
                     barangay = places[0]?.name;
                     if (!BARANGAYS.includes(barangay)) return res.status(403).json({ success: false, error: 'Assigned study barangay required.' });
                 }
-                const { year, month, format, barangay: requestedBarangay } = req.query;
+                const { year, month, format, report, barangay: requestedBarangay } = req.query;
+                const barangayOptions = report === 'barangay' && role === 'mho' &&
+                    requestedBarangay === undefined && year === undefined && month === undefined && format === undefined;
+                if (report !== undefined && !barangayOptions) {
+                    return res.status(400).json({ success: false, error: 'Choose a valid historical report.' });
+                }
                 if (requestedBarangay !== undefined) {
                     if (role !== 'mho' || !BARANGAYS.includes(requestedBarangay) || !year || !month || month === 'all') {
                         return res.status(400).json({ success: false, error: 'Choose a study barangay and a single covered month.' });
@@ -154,7 +164,10 @@ function registerHistoricalReports(app, db) {
                     (format !== undefined && format !== 'pdf')) {
                     return res.status(400).json({ success: false, error: 'Choose a valid historical report period.' });
                 }
-                const data = reportData(await readFile(datasetPath), { year, month }, barangay);
+                const query = { year, month };
+                const data = barangayOptions || requestedBarangay !== undefined
+                    ? summarizeRows(loadStudyDataset(), query, barangay, 'Historical study dataset')
+                    : reportData(await readFile(datasetPath), query, barangay);
                 res.set('Cache-Control', 'no-store');
                 if (format === 'pdf') return renderHistoricalPdf(res, data, requestedBarangay !== undefined);
                 res.json({ success: true, ...data });

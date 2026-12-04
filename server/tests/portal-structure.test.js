@@ -380,12 +380,12 @@ test('MHO and BHW report dropdowns download covered CSV months and annual counts
     }
 });
 
-test('MHO barangay report offers only covered periods and downloads the selected scope', async () => {
+test('MHO barangay report shows the study months and downloads the selected scope', async () => {
     const p = page('mho.html');
     p.s.HealthIntel.apiOrigin = 'http://localhost:3000';
     p.s.response = () => ({
         success: true,
-        barangayPeriods: { Alegria: ['2026-09', '2024-04'], Salvacion: ['2024-04', '2024-03'] }
+        barangayPeriods: { Alegria: ['2026-11', '2026-10', '2026-09', '2024-04'], Salvacion: ['2024-04', '2024-03'] }
     });
     p.load();
     await p.s.initializeBarangayReport();
@@ -394,9 +394,12 @@ test('MHO barangay report offers only covered periods and downloads the selected
     const month = p.elements['barangay-report-month'];
     assert.equal(place.value, 'Alegria');
     assert.equal(year.value, '2026');
-    assert.equal(month.value, '09');
+    assert.equal(month.value, '11');
     assert.equal(month.options.length, 12);
-    assert.equal(month.options[8].textContent, 'September');
+    assert.deepEqual(month.options.slice(8, 11).map(option => option.textContent), ['September', 'October', 'November']);
+    assert.ok(p.requests.some(({ url }) => url.endsWith('/reports/historical-counts?report=barangay')));
+    assert.equal(p.elements['barangay-report-preview'].disabled, false);
+    assert.equal(p.elements['barangay-report-download'].disabled, false);
     assert.equal(month.options[11].textContent, 'December (no data)');
     place.value = 'Salvacion';
     await place.emit('change');

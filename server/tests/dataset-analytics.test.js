@@ -123,9 +123,32 @@ test('MHO barangay report matches the CSV and downloads a scoped PDF', async () 
         fetch('http://127.0.0.1:' + server.address().port + '/api/' + portal + '/reports/historical-counts' + query,
             { headers: { 'fixture-role': role } });
     try {
-        const options = await (await get()).json();
+        const legacy = await (await get()).json();
+        assert.equal(legacy.periods[0], '2026-09');
+
+        const options = await (await get('?report=barangay')).json();
         assert.deepEqual(Object.keys(options.barangayPeriods).sort(), [...BARANGAYS].sort());
-        assert.equal(options.periods[0], '2026-09');
+        assert.deepEqual(options.periods.slice(0, 2), ['2026-11', '2026-10']);
+        for (const [month, monthName, total] of [['10', 'October', 132], ['11', 'November', 118]]) {
+            let sum = 0;
+            for (const barangay of BARANGAYS) {
+                assert.ok(options.barangayPeriods[barangay].includes('2026-' + month));
+                const selection = '?' + new URLSearchParams({ barangay, month, year: '2026' });
+                const response = await get(selection);
+                assert.equal(response.status, 200);
+                const data = await response.json();
+                assert.equal(data.source, 'Historical study dataset');
+                assert.equal(data.scope, barangay);
+                assert.equal(data.breakdown.length, DISEASES.length);
+                sum += data.total;
+                const pdf = await get(selection + '&format=pdf');
+                assert.equal(pdf.status, 200);
+                assert.ok(pdf.headers.get('content-disposition').endsWith(monthName + '_2026.pdf"'));
+                assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+            }
+            assert.equal(sum, total);
+        }
+        assert.equal((await get('?report=barangay', 'bhw', 'bhw')).status, 400);
         for (const barangay of BARANGAYS) {
             const response = await get('?' + new URLSearchParams({ barangay, month: '04', year: '2024' }));
             assert.equal(response.status, 200);

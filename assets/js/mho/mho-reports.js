@@ -76,7 +76,7 @@
           retry.hidden = true;
           status.textContent = 'Loading report periods…';
           try {
-            const response = await fetch(endpoint);
+            const response = await fetch(endpoint + '?report=barangay');
             const data = await response.json();
             const places = Object.keys(data.barangayPeriods ?? {});
             if (!response.ok || !data.success || !places.length) throw new Error();
