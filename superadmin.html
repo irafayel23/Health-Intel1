@@ -191,12 +191,12 @@
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-4">
-                    <label class="text-xs text-slate-600 dark:text-neutral-400">Actor or record ID<input id="ledger-search" type="search" oninput="filterLedger()" placeholder="BHW-001 or REC-5257" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm text-slate-900 dark:text-white"></label>
-                    <label class="text-xs text-slate-600 dark:text-neutral-400">Role<select id="ledger-role" onchange="filterLedger()" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm text-slate-900 dark:text-white"><option value="">All roles</option></select></label>
-                    <label class="text-xs text-slate-600 dark:text-neutral-400">Action<select id="ledger-action" onchange="filterLedger()" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm text-slate-900 dark:text-white"><option value="">All actions</option><option>Database Backup Generated</option></select></label>
-                    <label class="text-xs text-slate-600 dark:text-neutral-400">From (Philippine date)<input id="ledger-from" type="date" onchange="filterLedger()" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm text-slate-900 dark:text-white"></label>
-                    <label class="text-xs text-slate-600 dark:text-neutral-400">Through (Philippine date)<input id="ledger-to" type="date" onchange="filterLedger()" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm text-slate-900 dark:text-white"></label>
-                    <button onclick="clearLedgerFilters()" class="self-end rounded-xl border border-slate-300 dark:border-neutral-700 px-3 py-2 text-sm text-slate-700 dark:text-neutral-200 hover:bg-slate-100 dark:hover:bg-neutral-800">Clear filters</button>
+                    <label class="text-xs text-slate-600 dark:text-neutral-400">Actor or record ID<input id="ledger-search" type="search" placeholder="BHW-001 or REC-5257" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm text-slate-900 dark:text-white"></label>
+                    <label class="text-xs text-slate-600 dark:text-neutral-400">Role<select id="ledger-role" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm text-slate-900 dark:text-white"><option value="">All roles</option></select></label>
+                    <label class="text-xs text-slate-600 dark:text-neutral-400">Action<select id="ledger-action" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm text-slate-900 dark:text-white"><option value="">All actions</option><option>Database Backup Generated</option></select></label>
+                    <label class="text-xs text-slate-600 dark:text-neutral-400">From (Philippine date)<input id="ledger-from" type="date" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm text-slate-900 dark:text-white"></label>
+                    <label class="text-xs text-slate-600 dark:text-neutral-400">Through (Philippine date)<input id="ledger-to" type="date" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm text-slate-900 dark:text-white"></label>
+                    <button type="button" onclick="clearLedgerFilters()" class="self-end rounded-xl border border-slate-300 dark:border-neutral-700 px-3 py-2 text-sm text-slate-700 dark:text-neutral-200 hover:bg-slate-100 dark:hover:bg-neutral-800">Clear filters</button>
                 </div>
                 <p id="ledger-status" role="status" class="mb-4 text-sm text-slate-500 dark:text-neutral-400">Loading saved events…</p>
                 <div class="hi-ledger-region w-full overflow-x-auto rounded-2xl border border-slate-300 dark:border-neutral-800" role="region" aria-label="Activity Log entries" tabindex="0">
@@ -322,7 +322,7 @@
     <script src="assets/js/shared/registration-review.js?v=20261115-centered-result"></script>
     <script src="assets/js/shared/staff-access.js?v=20261130-roster-reissue"></script>
     <script src="assets/js/superadmin/superadmin-users.js?v=20261130-roster-reissue"></script>
-    <script src="assets/js/superadmin/superadmin-ledger.js?v=20261123-activity-log"></script>
+    <script src="assets/js/superadmin/superadmin-ledger.js?v=20261205-ledger-filters"></script>
     <script src="assets/js/superadmin/superadmin-backup.js?v=20261120-password-eyes"></script>
     <script src="assets/js/superadmin/superadmin-startup.js?v=20261124-fast-staff"></script>
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>

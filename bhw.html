@@ -116,6 +116,15 @@
 
       <!-- Scrollable Content Area -->
       <div class="bhw-page-scroll flex-1 overflow-y-auto overflow-x-hidden p-6 md:p-8">
+        <aside id="bhw-monthly-reminder" hidden aria-label="Monthly reporting reminder" class="mb-5 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-teal-900 dark:border-teal-800 dark:bg-teal-950 dark:text-teal-100">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div role="status">
+              <h2 id="bhw-monthly-reminder-title" class="text-sm font-semibold"></h2>
+              <p id="bhw-monthly-reminder-date" class="mt-1 text-sm"></p>
+            </div>
+            <button id="bhw-open-monthly-report" type="button" class="rounded-xl border border-teal-200 bg-white px-3 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50 dark:border-teal-700 dark:bg-teal-900 dark:text-teal-100">Open monthly case list</button>
+          </div>
+        </aside>
         
         <!-- DASHBOARD VIEW -->
         <div id="view-dashboard" class="view-section block space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -284,7 +293,7 @@
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             
             <div class="bg-[hsl(var(--card))] border border-[hsl(var(--border))] rounded-2xl p-8 shadow-sm border-t-4 border-t-blue-500 hover:shadow-xl hover:-translate-y-1 transition-all group">
-              <h2 class="text-xl font-bold text-[hsl(var(--foreground))] flex items-center gap-3 mb-3">
+              <h2 id="bhw-monthly-case-list-title" tabindex="-1" class="text-xl font-bold text-[hsl(var(--foreground))] flex items-center gap-3 mb-3">
                 <div class="p-2 bg-blue-500/10 rounded-lg group-hover:bg-blue-500 group-hover:text-white transition-colors"><i data-lucide="file-spreadsheet" class="w-6 h-6 text-blue-500 group-hover:text-white"></i></div>
                 Monthly Case List
               </h2>
@@ -406,6 +415,7 @@
     <script src="assets/js/bhw/bhw-residents.js?v=20261127-bhw-workflow"></script>
     <script src="assets/js/bhw/bhw-dashboard.js?v=20261127-dashboard-trend"></script>
     <script src="assets/js/bhw/bhw-startup.js?v=20261127-dashboard-trend"></script>
+    <script src="assets/js/bhw/bhw-monthly-reminder.js?v=20261205"></script>
   <script src="assets/js/shared/pdf-export.js"></script>
   <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
   <script src="assets/js/shared/patient-referrals.js?v=20261130-referral-cleanup"></script>

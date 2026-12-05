@@ -3,12 +3,14 @@ let allAuditLogs = [];
 let currentAuditPage = 1;
 const AUDIT_PER_PAGE = 8;
 function ledgerDate(value) {
+    if (value == null || value === '') return '';
     const date = new Date(value);
     if(!Number.isFinite(date.getTime())) return '';
     const parts = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
     return ['year','month','day'].map(type=>parts.find(part=>part.type===type).value).join('-');
 }
 function ledgerTime(value) {
+    if (value == null || value === '') return 'Not recorded';
     const date = new Date(value);
     return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(date)+' PHT' : 'Not recorded';
 }
@@ -16,24 +18,28 @@ function ledgerValue(id) { return document.getElementById(id)?.value || ''; }
 const LEDGER_ACCOUNT_ROLES = { admin: 'Admin', bhw: 'BHW', mho: 'MHO', superadmin: 'Superadmin' };
 function ledgerRole(role) {
     const key = String(role ?? '').trim().toLowerCase().replace(/\s+/g, '');
-    return Object.hasOwn(LEDGER_ACCOUNT_ROLES, key) ? LEDGER_ACCOUNT_ROLES[key] : role;
+    return Object.hasOwn(LEDGER_ACCOUNT_ROLES, key) ? LEDGER_ACCOUNT_ROLES[key] : String(role ?? '').trim();
 }
+const ledgerId = value => String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 function ledgerRows() {
-    const search=ledgerValue('ledger-search').trim().toLowerCase(), role=ledgerValue('ledger-role'), action=ledgerValue('ledger-action');
+    const entered = ledgerValue('ledger-search').trim();
+    const search = ledgerId(entered);
+    const role=ledgerValue('ledger-role'), action=ledgerValue('ledger-action');
     const from=ledgerValue('ledger-from'), to=ledgerValue('ledger-to');
-    if(from && to && from>to) return [];
-    return allAuditLogs.filter(log=> {
-        const date=ledgerDate(log.created_at);
-        return (!role || ledgerRole(log.role)===role) && (!action || log.action===action)
-            && (!from || date>=from) && (!to || (date && date<=to))
-            && (!search || [log.user_id,log.target_id,log.case_id?`REC-${log.case_id}`:''].some(value=>String(value || '').toLowerCase().includes(search)));
+    return allAuditLogs.filter(log => {
+        const date = from || to ? ledgerDate(log.created_at) : null;
+        const references = [log.user_id, log.target_id, log.case_id ? 'REC-' + log.case_id : ''];
+        return (!role || ledgerRole(log.role) === role) && (!action || log.action === action)
+            && (!from || (date && date >= from)) && (!to || (date && date <= to))
+            && (!entered || (search && references.some(value => ledgerId(value).includes(search))));
     });
 }
 function ledgerOptions(id,key,label) {
     const select=document.getElementById(id);
     if(!select) return;
     const selected=select.value;
-    const values = new Set(key === 'role' ? Object.values(LEDGER_ACCOUNT_ROLES) : allAuditLogs.map(log => log[key]).filter(Boolean));
+    const values = new Set(allAuditLogs.map(log => key === 'role' ? ledgerRole(log.role) : log[key]).filter(Boolean));
+    if (key === 'role') Object.values(LEDGER_ACCOUNT_ROLES).forEach(role => values.add(role));
     if (key === 'action') values.add('Database Backup Generated');
     const sortedValues = [...values].sort();
     select.innerHTML=`<option value="">${label}</option>`+sortedValues.map(value=>`<option value="${escapeText(value)}">${escapeText(value)}</option>`).join('');
@@ -68,31 +74,34 @@ function openDatabaseBackupActivity() {
     filterLedger();
     return loadAuditLogs();
 }
+const LEDGER_DATES = ['ledger-from', 'ledger-to'];
 function syncLedgerDateLimits() {
     const today = ledgerDate(new Date());
-    let cleared = false;
-    for (const id of ['ledger-from', 'ledger-to']) {
+    for (const id of LEDGER_DATES) {
         const input = document.getElementById(id);
-        if (!input) continue;
-        input.max = today;
-        if (input.value > today) {
-            input.value = '';
-            cleared = true;
-        }
+        if (input) input.max = today;
     }
-    return cleared;
+    return today;
+}
+function ledgerDateProblem() {
+    const today = syncLedgerDateLimits();
+    const from = ledgerValue('ledger-from'), to = ledgerValue('ledger-to');
+    if (LEDGER_DATES.some(id => document.getElementById(id)?.validity?.badInput)) return 'Enter a complete Philippine date.';
+    if (from > today || to > today) return 'Choose today or an earlier Philippine date.';
+    if (from && to && from > to) return 'Choose a through date on or after the from date.';
+    return '';
 }
 function filterLedger() {
-    const cleared = syncLedgerDateLimits();
     currentAuditPage = 1;
     renderAuditTable();
-    const status = document.getElementById('ledger-status');
-    if (cleared && status) status.textContent = 'Future dates are unavailable. Use today or an earlier Philippine date.';
 }
-for (const id of ['ledger-from', 'ledger-to']) {
-    document.getElementById(id)?.addEventListener('focus', () => {
-        if (syncLedgerDateLimits()) filterLedger();
-    });
+document.getElementById('ledger-search')?.addEventListener('input', filterLedger);
+for (const id of ['ledger-role', 'ledger-action', ...LEDGER_DATES]) {
+    document.getElementById(id)?.addEventListener('change', filterLedger);
+}
+for (const id of LEDGER_DATES) {
+    document.getElementById(id)?.addEventListener('input', filterLedger);
+    document.getElementById(id)?.addEventListener('focus', syncLedgerDateLimits);
 }
 syncLedgerDateLimits();
 function clearLedgerFilters() {
@@ -100,9 +109,10 @@ function clearLedgerFilters() {
     filterLedger();
 }
 function renderAuditTable() {
-    const rows=ledgerRows(), status=document.getElementById('ledger-status');
-    const invalid=ledgerValue('ledger-from') && ledgerValue('ledger-to') && ledgerValue('ledger-from')>ledgerValue('ledger-to');
-    if(status) status.textContent=invalid?'Choose a through date on or after the from date.':`${rows.length} of ${allAuditLogs.length} saved events match. Times use Philippine time. Read-only history.`;
+    const invalid = ledgerDateProblem();
+    const rows = invalid ? [] : ledgerRows();
+    const status = document.getElementById('ledger-status');
+    if (status) status.textContent = invalid || (rows.length + ' of ' + allAuditLogs.length + ' saved events match. Times use Philippine time.');
     const tbody=document.getElementById('audit-table-body'), pagination=document.getElementById('audit-pagination');
     if(!rows.length) {
         tbody.innerHTML='<tr><td colspan="6" class="p-8 text-center text-slate-500 dark:text-neutral-400">'+(invalid?'Invalid date range.':allAuditLogs.length?'No events match these filters.':'No saved audit events.')+'</td></tr>';
