@@ -315,10 +315,19 @@
     message(upload?picked+'Training uses all seven barangays and ten disease categories.':
         picked+'A 45-month range ending '+monthLabel(cutoff)+' starts in '+monthLabel(start.max)+'.','monthly-range-help');
  }
+ function closeReview(){
+    const run=reviewedRun;
+    reviewedRun=undefined;
+    clearTimeout(probabilityTimer);
+    $('monthly-review').replaceChildren();
+    ($('monthly-review-run-'+run)||$('monthly-refresh')).focus();
+ }
  async function review(run,focus=false){clearTimeout(probabilityTimer);reviewedRun=run;const data=await request('/runs/'+run),host=$('monthly-review');if(!host||reviewedRun!==run)return;host.replaceChildren();const mixed=data.mode===mixedMode;
  const heading=node('h3','text-lg font-semibold',mixed?'Dataset-backed forecast preview':'Candidate review');
  heading.tabIndex=-1;
- host.append(heading);
+ const titlebar=node('div','admin-monthly-titlebar');
+ titlebar.append(heading,button('Close review',closeReview));
+ host.append(titlebar);
  if(focus)heading.focus();
  if(data.dataset_id)host.append(node('p','text-sm',csvPreviewLabel(data.dataset_id)));
  else if(mixed)host.append(node('p','text-sm','Historical dataset through September 2026 and confirmed reports from October 2026 onward. The historical dataset includes generated counts. This preview cannot be published as an operational prediction.'));
@@ -339,7 +348,7 @@
    if(!await approval('Confirm genuine reporting history','I verified that the selected months contain complete, genuine case reports and exclude test and demonstration records. I confirm the final target-month outcomes are still unknown.'))return;
    message('Calculating COM-Poisson probabilities…');
    await request('/runs/'+run+'/probability',{genuine_history_reviewed:true,outcomes_unknown:true});
-   await review(run);
+   if(reviewedRun===run)await review(run);
    message('');
   }));
  }
@@ -399,7 +408,7 @@
         message(isPublished?'Active forecast switched.':'Operational version published.');
         window.dispatchEvent?.(new Event('healthintel:predictions-published'));
         await loadStatus();
-        await review(run);
+        if(reviewedRun===run)await review(run);
     },true));
  }
  if(data.run.status==='published')host.append(button('Assess actual outcomes',async()=>{const outcome=await request('/outcomes/'+run);const m=outcome.metrics;message(`${outcome.target} observed outcomes (${outcome.evaluation_type.replaceAll('_',' ')}): ${m.available}/${m.attempted} predictions available; MAE ${fmt(m.MAE)}, RMSE ${fmt(m.RMSE)}, within proposed limit ${m.within_tolerance_hits}/${m.available}.`);}));
@@ -536,7 +545,11 @@
     copy.append(node('p','admin-monthly-run-context',(run.dataset_id?csvPreviewLabel(run.dataset_id):run.mode===mixedMode?'Study baseline + confirmed reports · Preview':'Confirmed barangay reports')+' · History through '+monthLabel(run.cutoff)+' · '+run.id.slice(0,8)));
     if(run.status==='failed')copy.append(node('p','text-sm',trainingFailure(run)));
     const actions=node('div','admin-monthly-version-actions');
-    if(!hidden)actions.append(button(run.status==='failed'?'View failure details':'Review version',()=>review(run.id,true)));
+    if(!hidden){
+        const openReview=button(run.status==='failed'?'View failure details':'Review version',()=>review(run.id,true));
+        openReview.id='monthly-review-run-'+run.id;
+        actions.append(openReview);
+    }
     if(run.status==='ready'&&!published)actions.append(button(hidden?'Restore draft':'Archive draft',()=>changeDraftVisibility(run,!hidden)));
     line.append(copy,actions);
     return line;

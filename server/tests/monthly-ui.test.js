@@ -86,6 +86,10 @@ test('Admin training is read-only until an eligible prediction is approved',asyn
  const runRows=a.els['monthly-runs'].children;
  await runRows.find(row=>row.textContent.includes('October 2026 – December 2026')).children[1].children[0].fire('click');
  assert.match(review.textContent,/first prediction month has ended/);
+ const closeReview=review.children[0].children.find(item=>item.textContent==='Close review');
+ assert.ok(closeReview);
+ await closeReview.fire('click');
+ assert.equal(review.children.length,0);
  assert.equal(publishButton(),undefined);
  assert.equal(posts().length,0);
 

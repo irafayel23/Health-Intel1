@@ -8358,3 +8358,5 @@ ADMIN-TRAINING-DRAFT-ARCHIVE | Replaced Hidden drafts with a browser-local archi
 2026-12-06T17:56:45+08:00 | Identity unconfirmed | ADMIN-ARCHIVE-ICON | Archive opens from a square icon button with an accessible label. Passed 17 Admin workflow tests. Writer released.
 
 2026-12-06T17:59:34+08:00 | Identity unconfirmed | ADMIN-FORECAST-VERSIONS-NAME | Renamed Published Predictions to Forecast Versions and linked the unpublished state to Training Results when drafts are available. 34 focused tests passed. Writer released.
+
+2026-12-06T18:00:28+08:00 | Identity unconfirmed | CLOSE-TRAINING-VERSION-REVIEW | Added a Close review control to the results panel and kept dismissed results closed after async refreshes. Passed 34 focused tests. Writer released.
