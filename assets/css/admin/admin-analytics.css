@@ -207,8 +207,18 @@
   .admin-monthly > :not(.aa-training-inputs, .admin-monthly-prepare-card) { grid-column: 1 / -1; }
 }
 .aa-upload-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-bottom: .45rem; }
-.aa-training-datasets { align-items: start; }
-.aa-training-datasets .aa-table table { min-width: 30rem; }
+.aa-workspace .aa-dataset-card { padding: .85rem 1rem; }
+.aa-dataset-card .aa-card-heading { align-items: center; gap: .65rem; }
+.aa-dataset-card .aa-card-heading h3 { font-size: 1rem; }
+.aa-dataset-card .aa-card-heading p { font-size: .8rem; }
+.aa-dataset-card .aa-card-icon { width: 32px; height: 32px; }
+.aa-workspace .aa-dataset-card .aa-summary { gap: .4rem; margin-top: .65rem; }
+.aa-workspace .aa-dataset-card .aa-summary > div { padding: .45rem .55rem; }
+.aa-workspace .aa-dataset-card .aa-summary dd { font-size: .9rem; line-height: 1.35; }
+.aa-workspace .aa-dataset-card .aa-coverage { margin-block: .55rem 0; font-size: .8rem; }
+.aa-dataset-card .aa-actions { margin-top: .55rem; }
+.aa-saved-uploads .aa-table table { min-width: 30rem; }
+.aa-saved-uploads .aa-table:focus-visible { outline: 2px solid var(--aa-accent); outline-offset: 2px; }
 .admin-monthly-prepare-card .admin-monthly-source select { width: 100%; }
 .admin-monthly-prepare-card #monthly-range-help { margin-block-start: .65rem; }
 .admin-monthly :is(.admin-monthly-intro, .admin-monthly-card) {
@@ -303,9 +313,6 @@
 .admin-monthly-report-heading h2 { font-size: 1rem; }
 .admin-monthly.aa-monthly-results { grid-template-columns: minmax(0, 1fr); max-width: 64rem; }
 .admin-monthly.aa-monthly-reports { grid-template-columns: minmax(0, 1fr); }
-.aa-training-library { border: 1px solid var(--aa-line); border-radius: 12px; padding: .65rem .85rem; }
-.aa-training-library summary { cursor: pointer; font-weight: 650; padding-block: .2rem; }
-.aa-training-library[open] .aa-training-datasets { margin-top: .75rem; }
 .aa-workspace > .admin-monthly-message { margin-bottom: .75rem; }
 .aa-workspace > .admin-monthly-message:empty { display: none; }
 .admin-monthly-report-card > .admin-monthly-report-grid { margin-top: .5rem; }

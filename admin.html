@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261115-comparison" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-map-shades" />
-    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-training-tabs" />
+    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-compact-history" />
     <link rel="stylesheet" href="assets/css/admin/admin-overview.css?v=1" />
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -411,6 +411,12 @@
                           <div id="aa-upload-errors" class="aa-upload-errors" role="alert" hidden></div>
                         </section>
 
+                        <section class="aa-panel aa-dataset-card" aria-labelledby="aa-dataset-title">
+                          <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="database"></i></span><div><h3 id="aa-dataset-title">Historical dataset</h3><p>Includes synthetic counts.</p></div></header>
+                          <dl id="aa-dataset-summary" class="aa-summary"></dl>
+                          <p id="aa-coverage" class="aa-status aa-coverage" role="status"></p>
+                          <div class="aa-actions"><button type="button" id="aa-export"><i data-lucide="download" aria-hidden="true"></i> Download historical CSV</button></div>
+                        </section>
                       </div>
 
                       <section class="admin-monthly-card admin-monthly-prepare-card" aria-labelledby="monthly-prepare-title">
@@ -449,22 +455,11 @@
                         <p id="monthly-prepare-message" class="admin-monthly-message" role="status"></p>
                       </section>
 
-                      <details class="aa-training-library">
-                        <summary>Historical dataset and saved uploads</summary>
-                        <div class="aa-columns aa-training-datasets" id="aa-panel-datasets">
-                          <section class="aa-panel aa-dataset-card" aria-labelledby="aa-dataset-title">
-                            <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="database"></i></span><div><h3 id="aa-dataset-title">Historical dataset</h3><p>Monthly case counts by barangay and disease. The bundled history includes synthetic counts.</p></div></header>
-                            <dl id="aa-dataset-summary" class="aa-summary"></dl>
-                            <p id="aa-coverage" class="aa-status aa-coverage" role="status"></p>
-                            <div class="aa-actions"><button type="button" class="aa-primary" id="aa-export"><i data-lucide="download" aria-hidden="true"></i> Download historical CSV</button></div>
-                          </section>
-                        <section class="aa-panel" aria-labelledby="aa-versions-title">
-                          <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="layers"></i></span><div><h3 id="aa-versions-title">Saved uploads</h3><p>Eligible versions appear in Training source.</p></div></header>
-                          <p id="aa-versions-status" class="aa-status aa-empty" role="status">Loading saved uploads…</p>
-                          <div id="aa-versions-table" class="aa-table" hidden><table><caption class="sr-only">Dataset versions</caption><thead><tr><th scope="col">Version</th><th scope="col">Coverage</th><th scope="col">Cases</th><th scope="col">Training</th><th scope="col">Saved</th></tr></thead><tbody id="aa-versions"></tbody></table></div>
-                        </section>
-                        </div>
-                      </details>
+                      <section class="aa-panel aa-saved-uploads" aria-labelledby="aa-versions-title">
+                        <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="layers"></i></span><div><h3 id="aa-versions-title">Saved uploads</h3><p>Eligible versions appear in Training source.</p></div></header>
+                        <p id="aa-versions-status" class="aa-status aa-empty" role="status">Loading saved uploads…</p>
+                        <div id="aa-versions-table" class="aa-table" role="region" aria-labelledby="aa-versions-title" tabindex="0" hidden><table><caption class="sr-only">Dataset versions</caption><thead><tr><th scope="col">Version</th><th scope="col">Coverage</th><th scope="col">Cases</th><th scope="col">Training</th><th scope="col">Saved</th></tr></thead><tbody id="aa-versions"></tbody></table></div>
+                      </section>
                     </section>
                   </div>
                   <div id="aa-panel-reports" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-reports" tabindex="0" hidden>
@@ -691,7 +686,7 @@
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>
-    <script src="assets/js/admin/admin-analytics.js?v=20261206-training-tabs"></script>
+    <script src="assets/js/admin/admin-analytics.js?v=20261206-compact-history"></script>
     <script src="assets/js/shared/staff-access.js?v=4"></script>
     <script src="assets/js/admin/admin-records.js?v=20261204-admin-case-page-size"></script>
     <script src="assets/js/admin/admin-registry.js?v=20261107-dialog-actions"></script>

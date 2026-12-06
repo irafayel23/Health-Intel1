@@ -73,7 +73,7 @@
     function renderDatasets(data) {
         const d = data.bundled;
         const history = data.historicalCoverage ?? d;
-        $('dataset-summary').replaceChildren(...[['Historical coverage', monthSpan(history.first, history.last)], ['Latest dataset month', readableMonth(history.last)], ['Cases', fmt(history.cases)], ['Forecast coverage', data.diseases.length+' diseases · '+data.barangays.length+' barangays']].map(([label,value]) => {
+        $('dataset-summary').replaceChildren(...[['Historical coverage', monthSpan(history.first, history.last)], ['Cases', fmt(history.cases)], ['Forecast coverage', data.diseases.length+' diseases · '+data.barangays.length+' barangays']].map(([label,value]) => {
             const group = node('div'); group.append(node('dt',label),node('dd',value)); return group;
         }));
         const confirmed = d.reportingUnavailable ? 'Confirmation history is unavailable.' :
@@ -81,7 +81,8 @@
         const complete = d.latestComplete ? 'Latest fully confirmed month: ' + readableMonth(d.latestComplete, 'long') :
             d.latestConfirmed && 'No month has all seven barangays confirmed.';
         const operationalCoverage = coverageLine(d);
-        const coverage = [confirmed, complete, operationalCoverage && 'Operational report coverage · ' + operationalCoverage].filter(Boolean);
+        const completeAlreadyShown = d.latestConfirmed === d.latestComplete && data.operationalConfirmation?.confirmedBarangays === 7;
+        const coverage = [confirmed, !completeAlreadyShown && complete, operationalCoverage].filter(Boolean);
         $('coverage').replaceChildren(...coverage.map(line => node('span', line)));
         rows($('versions'), data.versions.map(v => [v.label, monthSpan(v.first, v.last), fmt(v.cases), v.trainingRange ? v.trainingRange.months + ' complete months' : 'Needs 45 complete months in a row', new Date(v.created_at).toLocaleString('en-PH', {timeZone:'Asia/Manila'})]));
         $('versions-table').hidden = !data.versions.length;
