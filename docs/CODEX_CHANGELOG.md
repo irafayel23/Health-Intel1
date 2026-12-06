@@ -1612,3 +1612,5 @@ Modified: assets/js/shared/map-heat-view.js, assets/js/shared/health-map.js, ass
 2026-12-06T17:37:02+08:00 | Identity unconfirmed | REMOVE-ADMIN-PREDICTION-SOURCE | Removed the source switch from main Admin Predictive Analytics. Both main prediction pages follow the active operational version and check for a new version every 30 seconds while open. Training Results publishes eligible new versions and switches to eligible previous publications. Study preview stays available in Published Predictions. Passed 34 focused tests. No live publication was attempted. Writer released.
 
 ADMIN-TRAINING-DRAFT-ARCHIVE | Replaced Hidden drafts with a browser-local archive dialog and restored previously hidden drafts to its list. Replaced Training Results triangle disclosures with Show and Hide labels. Passed 34 focused tests. Writer released.
+
+2026-12-06T17:56:45+08:00 | Identity unconfirmed | ADMIN-ARCHIVE-ICON | Archive opens from a square icon button with an accessible label. Passed 17 Admin workflow tests. Writer released.

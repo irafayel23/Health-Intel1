@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261115-comparison" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-map-shades" />
-    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-draft-archive" />
+    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-archive-icon" />
     <link rel="stylesheet" href="assets/css/admin/admin-overview.css?v=1" />
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -551,8 +551,9 @@
                         <div class="admin-monthly-titlebar">
                           <div class="aa-help-heading"><h3 id="monthly-versions-title">Training results and versions</h3><button type="button" class="aa-help-button" data-aa-help="results" aria-label="About training results" aria-haspopup="dialog">i</button></div>
                           <div class="admin-monthly-version-actions">
-                            <button id="monthly-open-archive" type="button" class="admin-monthly-button" aria-haspopup="dialog"><i data-lucide="archive" class="h-4 w-4" aria-hidden="true"></i>Archived drafts <span id="monthly-archive-count"></span></button>
-                            <button id="monthly-refresh" type="button" class="admin-monthly-button" aria-label="Refresh update status" title="Refresh update status"><i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i></button>
+                            <button id="monthly-open-archive" type="button" class="admin-monthly-button admin-monthly-icon-button" aria-label="Archived drafts" aria-describedby="monthly-archive-count" title="Archived drafts" aria-haspopup="dialog"><i data-lucide="archive" class="h-4 w-4" aria-hidden="true"></i></button>
+                            <span id="monthly-archive-count" hidden></span>
+                            <button id="monthly-refresh" type="button" class="admin-monthly-button admin-monthly-icon-button" aria-label="Refresh update status" title="Refresh update status"><i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i></button>
                           </div>
                         </div>
                         <div id="monthly-runs" class="admin-monthly-list"></div>

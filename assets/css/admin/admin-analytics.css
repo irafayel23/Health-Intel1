@@ -393,6 +393,7 @@ details[open] > .admin-monthly-disclosure .admin-disclosure-hide { display: inli
 .admin-monthly-row > div { min-width: 0; }
 .admin-monthly-version-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .admin-monthly-version-actions .admin-monthly-button { min-height: 2.25rem; padding: .35rem .65rem; font-size: .8rem; }
+.admin-monthly-version-actions .admin-monthly-icon-button { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; }
 .admin-monthly-row .admin-monthly-badge { margin-top: .3rem; font-size: .75rem; }
 @media (max-width: 480px) {
   .admin-monthly-fields label, .admin-monthly-fields input { width: 100%; }
