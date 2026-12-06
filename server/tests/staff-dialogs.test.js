@@ -48,7 +48,7 @@ function dialog({load}) {
     return {staff:window.HealthIntelStaffAccess, confirm, status, form, requests};
 }
 
-test('roster entry and Admin review dialogs finish setup with the published SweetAlert API', async () => {
+test('roster entry supports all staff roles without an Admin review dialog', async () => {
     const roster = dialog({load:async () => [{id:1,name:'Fixture barangay'}]});
     await roster.staff.addRosterEntry();
     assert.deepEqual(roster.requests, ['/api/superadmin/staff-barangays']);
@@ -59,17 +59,13 @@ test('roster entry and Admin review dialogs finish setup with the published Swee
     assert.equal(roster.form.hidden, false);
     assert.equal(roster.status.hidden, true);
     assert.equal(roster.confirm.disabled, false);
-
-    const reviews = dialog({load:async () => []});
-    await reviews.staff.reviewAdminAccess(true);
-    assert.deepEqual(reviews.requests, ['/api/staff-admin-reviews']);
-    assert.match(reviews.form.innerHTML, /Request Admin review/);
-    assert.equal(reviews.confirm.disabled, false);
+    assert.match(roster.form.innerHTML, /<option value="admin">Admin<\/option>/);
+    assert.equal(roster.staff.reviewAdminAccess, undefined);
 });
 
 test('a timeout replaces the loading message and keeps submission disabled', async () => {
     const reviews = dialog({load:async () => {throw new DOMException('Timed out', 'TimeoutError');}});
-    await reviews.staff.reviewAdminAccess(true);
+    await reviews.staff.addRosterEntry();
     assert.match(reviews.status.textContent, /timed out.*try again/i);
     assert.equal(reviews.form.hidden, true);
     assert.equal(reviews.confirm.disabled, true);

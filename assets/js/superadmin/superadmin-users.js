@@ -162,7 +162,7 @@ async function createStaffAccount(staff) {
                         }
                     }
                 } else {
-                    const eligible = rows.filter(row => !Number(row.account_in_use) && (row.role !== 'admin' || row.admin_review === 'approved'));
+                    const eligible = rows.filter(row => !Number(row.account_in_use));
                     const placeholder = new Option('Choose employee', '', true, true);
                     placeholder.disabled = true;
                     placeholder.hidden = true;

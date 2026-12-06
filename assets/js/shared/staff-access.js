@@ -17,7 +17,6 @@
     const roster = () => request('superadmin/staff-roster').then(result => result.data);
     const barangays = () => request('superadmin/staff-barangays').then(result => result.data);
     const option = (value, label) => '<option value="' + escape(value) + '">' + escape(label) + '</option>';
-    const name = employee => [employee.first_name, employee.last_name, employee.employee_id].join(' · ');
 
     async function formDialog(title, confirmButtonText, setup, save) {
         let ready = false;
@@ -98,30 +97,6 @@
         return Boolean(result);
     }
 
-    async function reviewAdminAccess(superadmin = false) {
-        let rows;
-        const selected = await formDialog('Admin access reviews', 'Continue', async form => {
-            rows = await request('staff-admin-reviews').then(result => result.data);
-            if (!rows.length && !superadmin) throw Error('There are no requests awaiting review.');
-            form.innerHTML = `
-              <label>Action<select class="${field}" name="action">${rows.length ? '<option value="review">Approve a request</option>' : ''}${superadmin ? '<option value="request">Request Admin review</option>' : ''}</select></label>`;
-        }, async data => data);
-        if (!selected) return;
-        const reviewing = selected.action === 'review';
-        const result = await formDialog(reviewing ? 'Approve Admin access' : 'Request Admin review',
-            reviewing ? 'Approve access' : 'Send for review', async form => {
-                const choices = reviewing ? rows : (await roster()).filter(row => row.role === 'admin' && !row.admin_review);
-                if (!choices.length) throw Error('Add an Admin to the verified staff roster first.');
-                form.innerHTML = `
-                    <label>Employee<select class="${field}" name="employee_id" required><option value="">Choose employee</option>${choices.map(row =>
-                        option(row.employee_id, reviewing ? name(row) + ' · requested by ' + row.requester : name(row))).join('')}</select></label>
-                    ${reviewing ? checked : '<p>A different active reviewer normally approves Admin access.</p>'}
-                    ${reviewing && superadmin ? '<label class="flex gap-2 items-start"><input type="checkbox" name="bootstrap"> Use the one-time first Admin exception</label>' : ''}`;
-            }, data => request(reviewing ? 'staff-admin-reviews' : 'superadmin/staff-admin-reviews', data));
-        if (result) await showDone(reviewing ? 'Admin access reviewed' : 'Review requested',
-            reviewing ? 'Superadmin can now issue this account in person.' : 'The request is in the Admin access review queue.');
-    }
-
     async function resetStaffAccess(account) {
         const result = await formDialog('Reset staff password', 'Generate reset code', async form => {
             form.innerHTML = '<p>Reset the password for <strong>' + escape(account.system_id) +
@@ -156,5 +131,5 @@
         void window.loadAuditLogs?.();
     }
 
-    window.HealthIntelStaffAccess = {request, roster, addRosterEntry, reviewAdminAccess, resetStaffAccess, transferStaffBarangay};
+    window.HealthIntelStaffAccess = {request, roster, addRosterEntry, resetStaffAccess, transferStaffBarangay};
 })();

@@ -15,7 +15,6 @@ const hashCode = code => createHash('sha256').update(code).digest('hex');
 const employeeKey = value => plain(value, 'employee ID', 50).toUpperCase();
 const staffId = value => plain(value, 'System ID', 50).toUpperCase();
 const readId = req => staffId(req.body?.system_id);
-const adminBootstrapAction = 'First Admin Exception Approved';
 
 function createStaffAccess(db, {initializeActivations} = {}) {
     let storage;
@@ -25,8 +24,6 @@ function createStaffAccess(db, {initializeActivations} = {}) {
                 staff_roster: `employee_id VARCHAR(50) PRIMARY KEY, first_name VARCHAR(100) NOT NULL,
                     last_name VARCHAR(100) NOT NULL, role VARCHAR(12) NOT NULL, barangay_id INT NULL,
                     email VARCHAR(255) NULL`,
-                staff_admin_reviews: `employee_id VARCHAR(50) PRIMARY KEY, requester VARCHAR(50) NOT NULL,
-                    reviewer VARCHAR(50) NULL, system_id VARCHAR(50) NULL`,
                 staff_access_resets: `system_id VARCHAR(50) PRIMARY KEY, code_hash CHAR(64) NOT NULL,
                     expires_at BIGINT UNSIGNED NOT NULL, session_epoch BIGINT UNSIGNED NOT NULL`
             };
@@ -89,11 +86,9 @@ function createStaffAccess(db, {initializeActivations} = {}) {
                 HAVING COUNT(*) > 1 OR SUM(CASE WHEN r.role='admin' AND u.role='admin'
                     AND u.status IN ('pending','denied') AND u.system_id REGEXP '^ADM-([0-9]{3,9}|S[A-F0-9]{12})$'
                     THEN 0 ELSE 1 END) > 0
-            )) AS account_in_use,
-            CASE WHEN a.system_id IS NOT NULL THEN 'issued' WHEN a.reviewer IS NOT NULL THEN 'approved'
-                WHEN a.employee_id IS NOT NULL THEN 'pending' END AS admin_review
+            )) AS account_in_use
             FROM staff_roster r LEFT JOIN barangays b ON b.id=r.barangay_id
-            LEFT JOIN staff_admin_reviews a ON a.employee_id=r.employee_id ORDER BY r.last_name,r.first_name,r.employee_id`);
+            ORDER BY r.last_name,r.first_name,r.employee_id`);
         return rows;
     }, 'Staff roster is unavailable.');
 
@@ -129,69 +124,6 @@ function createStaffAccess(db, {initializeActivations} = {}) {
         if (method === 'email' && (!email || email !== roster.email)) {
             throw invalid('Email delivery requires the verified address already on the HRIS roster.', 409);
         }
-        if (record.role !== 'admin') return;
-        const [[review]] = await connection.execute(
-            'SELECT reviewer,system_id FROM staff_admin_reviews WHERE employee_id=? FOR UPDATE', [id]);
-        if (!review?.reviewer || (review.system_id && review.system_id !== record.systemId)) {
-            throw invalid('An approved Admin access review is required before issuing this account.', 409);
-        }
-        if (!review.system_id) {
-            await connection.execute('UPDATE staff_admin_reviews SET system_id=? WHERE employee_id=?', [record.systemId, id]);
-        }
-    }
-
-    const requestReview = reply(req => {
-        const id = employeeKey(req.body?.employee_id);
-        return transaction(db, async connection => {
-            await checkActor(connection, req.user, ['superadmin']);
-            const [[roster]] = await connection.execute('SELECT role FROM staff_roster WHERE employee_id=? FOR UPDATE', [id]);
-            if (roster?.role !== 'admin') throw invalid('Select an Admin from the verified staff roster.');
-            const [[previous]] = await connection.execute('SELECT requester,reviewer FROM staff_admin_reviews WHERE employee_id=? FOR UPDATE', [id]);
-            if (previous) throw invalid('This employee already has an Admin access review.', 409);
-            await connection.execute('INSERT INTO staff_admin_reviews(employee_id,requester) VALUES(?,?)', [id, req.user.system_id]);
-            await log(connection, req.user, 'Admin Access Review Requested', 'Staff roster', id, 'Requested a separate review for Admin access.');
-        }, 'registration');
-    }, 'The Admin review could not be requested.');
-
-    const listReviews = reply(async () => {
-        const [rows] = await db.execute(`SELECT r.employee_id,r.first_name,r.last_name,a.requester FROM staff_admin_reviews a
-            JOIN staff_roster r ON a.employee_id=r.employee_id WHERE a.reviewer IS NULL ORDER BY r.last_name,r.first_name`);
-        return rows;
-    }, 'The Admin review queue is unavailable.');
-
-    async function canBootstrap(connection, user, review) {
-        if (user.role !== 'superadmin' || user.system_id !== 'SUPER-001' || review.requester !== user.system_id) return false;
-        const [[used]] = await connection.execute('SELECT id FROM system_audit_logs WHERE action=? LIMIT 1', [adminBootstrapAction]);
-        const [[other]] = await connection.execute(
-            "SELECT system_id FROM users WHERE status='approved' AND role IN ('admin','superadmin') AND system_id<>? LIMIT 1", [user.system_id]);
-        return !used && !other;
-    }
-
-    const review = reply(req => {
-        verified(req);
-        const id = employeeKey(req.body?.employee_id);
-        return transaction(db, async connection => {
-            await checkActor(connection, req.user, ['admin','superadmin']);
-            const [[pending]] = await connection.execute(
-                'SELECT requester,reviewer FROM staff_admin_reviews WHERE employee_id=? FOR UPDATE', [id]);
-            if (!pending || pending.reviewer) throw invalid('This request is no longer awaiting review.', 409);
-            const ownRequest = pending.requester === req.user.system_id;
-            if (ownRequest && (req.body.bootstrap !== true || !await canBootstrap(connection, req.user, pending))) {
-                throw invalid('A different active Admin or Superadmin must review this request.', 403);
-            }
-            await connection.execute('UPDATE staff_admin_reviews SET reviewer=? WHERE employee_id=?', [req.user.system_id, id]);
-            await log(connection, req.user, ownRequest ? adminBootstrapAction : 'Admin Access Approved',
-                'Staff roster', id, ownRequest ? 'Used the one-time first Admin exception.' : 'A different reviewer approved Admin access.',
-                {requested_by: pending.requester});
-        }, 'registration');
-    }, 'Admin access review could not be saved.');
-
-    async function requireActivation(connection, pending) {
-        if (pending.role !== 'admin') return;
-        const [[review]] = await connection.execute(
-            'SELECT reviewer FROM staff_admin_reviews WHERE employee_id=? AND system_id=? FOR UPDATE',
-            [employeeKey(pending.employee_id), pending.system_id]);
-        if (!review?.reviewer) throw invalid('This Admin account needs an in-person activation code issued after review. Contact HRIS.', 403);
     }
 
     const issueReset = reply(req => {
@@ -264,6 +196,6 @@ function createStaffAccess(db, {initializeActivations} = {}) {
         },'registration');
     }, 'Could not change the barangay assignment.');
 
-    return {initialize, rosterList, rosterAdd, requireIssuance, requireActivation, requestReview, listReviews, review, issueReset, redeemReset, transfer};
+    return {initialize, rosterList, rosterAdd, requireIssuance, issueReset, redeemReset, transfer};
 }
 module.exports = {createStaffAccess};

@@ -140,7 +140,7 @@ function createStaffActivation(db, { publicOrigin, sendEmail, emailConfigured, s
                 }
                 const email = method === 'email' ? saved?.email || requestedEmail : null;
                 if (method === 'email' && !email) throw invalid('Enter the employee’s confirmed email address.');
-                await staffAccess?.requireIssuance(connection, req.user, { employee, first, last, role, barangay, systemId }, method, email);
+                await staffAccess?.requireIssuance(connection, req.user, { employee, first, last, role, barangay }, method, email);
                 if (email) {
                     const [[existingUser]] = await connection.execute(
                         'SELECT system_id FROM users WHERE LOWER(TRIM(email))=? LIMIT 1', [email]);
@@ -199,7 +199,6 @@ function createStaffActivation(db, { publicOrigin, sendEmail, emailConfigured, s
                 const [[pending]] = await connection.execute(
                     'SELECT system_id FROM staff_activations WHERE system_id=? FOR UPDATE', [systemId]);
                 if (!pending) throw invalid('This account is no longer awaiting activation. Refresh Staff Accounts.', 409);
-                if (staffAccess) await connection.execute('UPDATE staff_admin_reviews SET system_id=NULL WHERE system_id=?', [systemId]);
                 await connection.execute('DELETE FROM staff_activation_emails WHERE system_id=?', [systemId]);
                 await connection.execute('DELETE FROM staff_activations WHERE system_id=?', [systemId]);
                 await createSystemAudit(connection).record(req.user, 'Staff Account Canceled', {
@@ -227,7 +226,6 @@ function createStaffActivation(db, { publicOrigin, sendEmail, emailConfigured, s
                     'SELECT * FROM staff_activations WHERE system_id=? AND activation_hash=? AND expires_at>UNIX_TIMESTAMP() FOR UPDATE',
                     [id, codeHash(code)]);
                 if (!staff) throw rejectCode();
-                if (staffAccess && staff.role === 'admin') await staffAccess.requireActivation(connection, staff);
                 const [existing] = await connection.execute(
                     'SELECT system_id,role,status FROM users WHERE UPPER(TRIM(employee_id))=UPPER(?) LIMIT 2 FOR UPDATE', [staff.employee_id]);
                 const legacyAdmin = staffAccess && staff.role === 'admin' && existing.length === 1 &&

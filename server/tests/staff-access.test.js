@@ -20,7 +20,7 @@ async function invoke(handler, user, body) {
     return {status, payload};
 }
 
-test('HRIS issues staff accounts, restricts the first Admin exception and revokes old access', async () => {
+test('Superadmin issues Admin, MHO, and BHW accounts with verified roster and activation controls', async () => {
     loadEnvironment();
     const host = process.env.DB_HOST || '127.0.0.1';
     assert.ok(['127.0.0.1','localhost','::1'].includes(host), 'Use local MySQL for the disposable fixture.');
@@ -58,23 +58,21 @@ test('HRIS issues staff accounts, restricts the first Admin exception and revoke
         });
         const expectStatus = (response, status) => assert.equal(response.status, status, response.payload?.error);
         const issue = (employee, fields) => invoke(staff.issue, superadmin, {...employee, ...fields});
-        const request = employee => invoke(access.requestReview, superadmin, employee);
-        const review = (employee, reviewer, bootstrap = false) => invoke(access.review, reviewer,{...employee,bootstrap});
+        const officer = {...first, employee_id:'EMP-04', first_name:'Municipal', role:'mho'};
 
         expectStatus(await issue(first),409);
-        for (const row of [first, second, {...worker, email}]) expectStatus(await invoke(access.rosterAdd,superadmin,row),200);
-        expectStatus(await request(first),200);
-        expectStatus(await review(first,superadmin),403);
-        expectStatus(await review(first,superadmin,true),200);
-        expectStatus(await request(second),200);
-        expectStatus(await review(second,superadmin,true),403);
+        for (const row of [first, second, officer, {...worker, email}]) expectStatus(await invoke(access.rosterAdd,superadmin,row),200);
+        expectStatus(await issue(first,{identity_checked:false}),400);
         expectStatus(await issue(first,{delivery_method:'email',delivery_email:email}),400);
         const firstIssued = await issue(first);
         expectStatus(firstIssued,201);
         expectStatus(await activate(firstIssued.payload),200);
         expectStatus(await activate(firstIssued.payload),403);
-        const reviewer = {system_id:firstIssued.payload.system_id,role:'admin'};
-        expectStatus(await review(second,reviewer),200);
+        const admin = {system_id:firstIssued.payload.system_id,role:'admin'};
+        expectStatus(await invoke(staff.issue,admin,second),403);
+        const officerIssued = await issue(officer);
+        expectStatus(officerIssued,201);
+        expectStatus(await activate(officerIssued.payload),200);
         await db.execute("INSERT INTO users(system_id,role,status,employee_id) VALUES('ADM-099','admin','pending',?)",[second.employee_id]);
         assert.equal(Number((await invoke(access.rosterList,superadmin,{})).payload.data.find(row=>row.employee_id===second.employee_id).account_in_use),0);
         const existingAdmin = await issue(second);
@@ -131,8 +129,11 @@ test('HRIS issues staff accounts, restricts the first Admin exception and revoke
         assert.equal(await bcrypt.compare(replacement,updated.password_hash),true);
         const [[session]] = await db.execute('SELECT epoch FROM account_session_epochs WHERE system_id=?',[workerId]);
         assert.equal(Number(session.epoch),4);
-        const [entries] = await db.query('SELECT action,details FROM system_audit_logs');
-        assert.equal(entries.filter(row => row.action === 'First Admin Exception Approved').length,1);
+        const [entries] = await db.query('SELECT action,role,details FROM system_audit_logs');
+        assert.ok(entries.some(row => row.action === 'Staff Account Issued' && row.role === 'Superadmin' &&
+            JSON.parse(row.details).target_id === firstIssued.payload.system_id));
+        const [reviewTables] = await db.query("SHOW TABLES LIKE 'staff_admin_reviews'");
+        assert.equal(reviewTables.length,0);
         assert.ok(entries.some(row => row.action === 'Staff Barangay Changed'));
         assert.ok(entries.every(row => !row.details.includes(secondReset.payload.data.code) && !row.details.includes(password)));
     } finally {

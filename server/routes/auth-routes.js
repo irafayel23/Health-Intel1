@@ -71,9 +71,6 @@ function registerAuthRoutes(app, db, JWT_SECRET, { loginThrottleOptions, publicO
     const staff = createStaffActivation(db, { publicOrigin, sendEmail, emailConfigured, staffAccess });
     app.get('/api/superadmin/staff-roster', staffAccess.rosterList);
     app.post('/api/superadmin/staff-roster', staffAccess.rosterAdd);
-    app.get('/api/staff-admin-reviews', staffAccess.listReviews);
-    app.post('/api/superadmin/staff-admin-reviews', staffAccess.requestReview);
-    app.post('/api/staff-admin-reviews', staffAccess.review);
     app.post('/api/superadmin/staff-reset', staffAccess.issueReset);
     app.post('/api/redeem-staff-reset', registrationLimiter, staffAccess.redeemReset);
     app.post('/api/superadmin/staff-transfer', staffAccess.transfer);
