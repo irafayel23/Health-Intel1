@@ -308,8 +308,8 @@
         "Open Review version to see the forecast dates, case estimates and historical accuracy. 80/20 is the primary historical test. 70/30 is an additional test. Eligible official runs can also prepare COM-Poisson probabilities."
       ],
       "published": [
-        "Published predictions",
-        "Review and publish an eligible official run in Training Results. This page displays the published forecast, saved drafts and the study preview."
+        "Forecast versions",
+        "Browse previously published forecasts, saved drafts and the study preview. To make an eligible forecast active for Admin and MHO, open Training Results and review the version there."
       ]
     };
     workspace.addEventListener('click', event => {

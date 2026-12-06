@@ -1614,3 +1614,5 @@ Modified: assets/js/shared/map-heat-view.js, assets/js/shared/health-map.js, ass
 ADMIN-TRAINING-DRAFT-ARCHIVE | Replaced Hidden drafts with a browser-local archive dialog and restored previously hidden drafts to its list. Replaced Training Results triangle disclosures with Show and Hide labels. Passed 34 focused tests. Writer released.
 
 2026-12-06T17:56:45+08:00 | Identity unconfirmed | ADMIN-ARCHIVE-ICON | Archive opens from a square icon button with an accessible label. Passed 17 Admin workflow tests. Writer released.
+
+2026-12-06T17:59:34+08:00 | Identity unconfirmed | ADMIN-FORECAST-VERSIONS-NAME | Renamed Published Predictions to Forecast Versions and linked the unpublished state to Training Results when drafts are available. 34 focused tests passed. Writer released.

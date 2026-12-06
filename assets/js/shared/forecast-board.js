@@ -1310,13 +1310,13 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
     function showUnavailablePublication(selection, hasDrafts) {
         const draftView = selection === 'draft';
         const primary = !draftView && hasDrafts
-            ? ['View latest draft', () => selectAdminSource('draft', true)]
+            ? ['Open Training Results', () => window.HealthIntelAdminAnalytics.openTab('results')]
             : ['Go to Model Training', () => window.HealthIntelAdminAnalytics.openTab('training')];
         adminStatusPanel(
             draftView ? 'No visible saved drafts' : 'No predictions published yet',
             draftView ? 'Completed training runs appear here. To restore a draft, open Archived drafts in Training Results.' :
-                hasDrafts ? 'A saved draft is ready for Admin review. Published predictions will appear here after an operational version is approved.' :
-                    'Complete reporting, then train and review an operational version in Model Training. Published versions will appear here.',
+                hasDrafts ? 'Saved drafts are available in the source menu. To release an eligible run trained on confirmed reports, review it in Training Results.' :
+                    'Confirm the barangay reports, train a forecast in Model Training, then review and publish it from Training Results.',
             primary,
             ['View predictive preview', () => selectAdminSource('demo', true)]
         );

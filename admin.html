@@ -357,13 +357,13 @@
                   <button type="button" id="aa-tab-training" class="sub-tab-btn" role="tab" aria-controls="view-admin-training" aria-selected="false" tabindex="-1">Datasets &amp; Model Training</button>
                   <button type="button" id="aa-tab-reports" class="sub-tab-btn" role="tab" aria-controls="aa-panel-reports" aria-selected="false" tabindex="-1">Barangay Reports</button>
                   <button type="button" id="aa-tab-results" class="sub-tab-btn" role="tab" aria-controls="aa-panel-results" aria-selected="false" tabindex="-1">Training Results</button>
-                  <button type="button" id="aa-tab-predictions" class="sub-tab-btn" role="tab" aria-controls="aa-panel-predictions" aria-selected="false" tabindex="-1">Published Predictions</button>
+                  <button type="button" id="aa-tab-predictions" class="sub-tab-btn" role="tab" aria-controls="aa-panel-predictions" aria-selected="false" tabindex="-1">Forecast Versions</button>
                 </div>
                 <div class="admin-analytics aa-workspace">
                   <p id="monthly-message" role="status" aria-live="polite" class="admin-monthly-message"></p>
                   <div id="aa-panel-predictions" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-predictions" tabindex="0" hidden>
-                    <div class="aa-help-heading"><h2>Published predictions</h2><button type="button" class="aa-help-button" data-aa-help="published" aria-label="About published predictions" aria-haspopup="dialog">i</button></div>
-                    <section class="forecast-board" data-forecast-board="admin" aria-label="Published predictions and saved drafts"></section>
+                    <div class="aa-help-heading"><h2>Forecast versions</h2><button type="button" class="aa-help-button" data-aa-help="published" aria-label="About forecast versions" aria-haspopup="dialog">i</button></div>
+                    <section class="forecast-board" data-forecast-board="admin" aria-label="Forecast versions"></section>
                     <section class="aa-panel" aria-labelledby="aa-published-title" hidden>
                       <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="search"></i></span><div><h3 id="aa-published-title">Prediction lookup</h3><p>Look up the one-month SARIMA estimate and any available COM-Poisson probabilities.</p></div></header>
                       <form id="aa-published-form" class="aa-filter aa-lookup">
@@ -713,7 +713,7 @@
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>
-    <script src="assets/js/admin/admin-analytics.js?v=20261206-training-help"></script>
+    <script src="assets/js/admin/admin-analytics.js?v=20261206-forecast-versions"></script>
     <script src="assets/js/shared/staff-access.js?v=4"></script>
     <script src="assets/js/admin/admin-records.js?v=20261204-admin-case-page-size"></script>
     <script src="assets/js/admin/admin-registry.js?v=20261107-dialog-actions"></script>
@@ -721,7 +721,7 @@
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261125-details"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261206-draft-archive"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261206-forecast-versions"></script>
   </body>
 </html>
 

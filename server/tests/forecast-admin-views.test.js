@@ -60,7 +60,7 @@ function workspace(role, response, predictionSource, hidden = new Set()) {
     };
 }
 
-test('an absent publication with a saved draft is an empty state and the primary action opens that exact draft', async () => {
+test('an absent publication links to Training Results and still allows viewing the saved draft', async () => {
     const view = workspace('admin', url => url.pathname.endsWith('/versions')
         ? { success: true, data: { active: null, versions: [draft] } }
         : { success: false, error: 'Fixture boundary', status: 503 });
@@ -69,10 +69,12 @@ test('an absent publication with a saved draft is an empty state and the primary
     assert.equal(view.panel().children[0].textContent, 'No predictions published yet');
     assert.equal(view.panel().dataset.state, 'empty');
     assert.equal(view.version().hidden, true);
-    assert.deepEqual(view.actions().map(action => action.textContent), ['View latest draft', 'View predictive preview']);
+    assert.deepEqual(view.actions().map(action => action.textContent), ['Open Training Results', 'View predictive preview']);
     await view.actions()[0].handlers.click();
-    assert.equal(view.source().value, 'draft');
-    assert.equal(view.source().focused, true);
+    assert.deepEqual(view.navigation, ['results']);
+    view.source().value = 'draft';
+    view.source().handlers.change();
+    await settle();
     assert.match(view.version().children[0].children[0].text,/Dec 2026 – Feb 2027/);
     assert.equal(view.calls.at(-1).searchParams.get('source'), 'published');
     assert.equal(view.calls.at(-1).searchParams.get('version'), draft.id);
@@ -142,7 +144,7 @@ test('a hidden draft stays out of the dropdown while published versions remain a
     assert.equal(view.calls.at(-1).searchParams.get('version'), draft.id);
 });
 
-test('Published Predictions can open the current study preview directly without changing a saved version', async () => {
+test('Forecast Versions can open the current study preview directly without changing a saved version', async () => {
     const view = workspace('admin', url => url.pathname.endsWith('/versions')
         ? { success: true, data: { active: null, versions: [draft] } }
         : { success: false, error: 'Fixture boundary', status: 503 });
