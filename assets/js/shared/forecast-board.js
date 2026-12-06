@@ -15,6 +15,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
     let disposeDrawer = () => {};
     let visible = false;
     let lastPredictionResponse = null;
+    let displayedPublication = null;
+    let checkingPublication = false;
     let readPredictionSelection = () => ({});
 
     function element(tag, text, cls) {
@@ -102,11 +104,6 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         });
         toolbar.append(source.wrapper, history.wrapper);
     }
-    const analyticsSource = control('Prediction source', [
-        ['published', 'Follow published predictions'],
-        ['demo', 'Current study preview'],
-    ], () => load({ refresh: false }));
-    if (isAdminAnalytics) toolbar.append(analyticsSource.wrapper);
     toolbar.append(meta);
     const pageHeading = usesMhoLayout ? host.querySelector?.('.mho-prediction-heading') : null;
     (pageHeading || host).append(toolbar);
@@ -1327,7 +1324,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
 
     async function load({ refresh = true } = {}) {
         const token = ++sequence;
-        const selection = isAdminAnalytics ? analyticsSource.select.value : role === 'admin' ? source.select.value : 'auto';
+        const selection = isAdminAnalytics ? 'published' : role === 'admin' ? source.select.value : 'auto';
         let hasDrafts = false;
         const keepView = refresh && usesMhoLayout && lastPredictionResponse !== null;
         if (!keepView) {
@@ -1371,7 +1368,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             try {
                 data = await request('/overview?' + query);
             } catch (error) {
-                if (isAdminAnalytics && selection === 'published' && error.code === 'OPERATIONAL_PREDICTIONS_UNPUBLISHED') {
+                if (isAdminAnalytics && error.code === 'OPERATIONAL_PREDICTIONS_UNPUBLISHED') {
                     if (token !== sequence) return;
                     data = await request('/overview?source=demo');
                     usingStudyFallback = true;
@@ -1456,6 +1453,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             if (keepView) disposeDrawer();
             render(data, modelInfo);
             lastPredictionResponse = response;
+            displayedPublication = data.status === 'published' ? data.model_version : null;
         } catch (error) {
             if (token !== sequence) return;
             if (keepView) {
@@ -1464,7 +1462,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 forecastBody.replaceChildren();
             }
             if (isAdminAnalytics) {
-                adminStatusPanel(selection === 'published' ? 'Couldn’t load predictions' : 'Couldn’t load the predictive preview', 'Try again to refresh this view.', ['Retry', () => load()], null, true);
+                adminStatusPanel('Couldn’t load predictions', 'Try again to refresh this view.', ['Retry', () => load()], null, true);
             } else if (error.code === 'OPERATIONAL_PREDICTIONS_UNPUBLISHED') {
                 if (role === 'admin') showUnavailablePublication(selection, hasDrafts);
                 else meta.textContent = 'No operational predictions are published yet.';
@@ -1482,6 +1480,20 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
     }
 
 
+
+    async function checkActivePublication() {
+        if (!visible || document.hidden || checkingPublication || host.hasAttribute('aria-busy')) return;
+        checkingPublication = true;
+        try {
+            const status = await request(isAdminAnalytics ? '/versions' : '/publication');
+            const active = isAdminAnalytics ? status.active : status.publication?.run_id ?? null;
+            if (visible && !host.hasAttribute('aria-busy') && active !== displayedPublication) await load();
+        } catch {
+            // Leave the current result visible and retry on the next check.
+        } finally {
+            checkingPublication = false;
+        }
+    }
 
     function onVisible() {
         const next = !!host.getClientRects().length;
@@ -1506,7 +1518,6 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
     if (view !== panel) observer.observe(view, { attributes: true, attributeFilter: ['class', 'hidden'] });
     if (isAdminAnalytics) {
         window.addEventListener?.('healthintel:predictions-published', () => {
-            analyticsSource.select.value = 'published';
             if (visible) void load({ refresh: false });
         });
     }
@@ -1515,5 +1526,6 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             if (visible && !host.hasAttribute('aria-busy')) void load();
         });
     }
+    if (isAdminAnalytics || role === 'mho') window.setInterval?.(checkActivePublication, 30000);
     onVisible();
 });

@@ -8344,3 +8344,7 @@ Added server/services/operational-cmp.js, server/forecasting/conditional-cmp/fro
 2026-12-06T17:23:40+08:00 | Identity unconfirmed | AZURE-ADMIN-PREDICTION-PUBLICATION | In progress. Release current publication view, source dropdown refinements and reversible browser-local draft hiding.
 
 2026-12-06T17:26:13+08:00 | Identity unconfirmed | AZURE-ADMIN-PREDICTION-PUBLICATION | Admin Predictive Analytics follows the active operational publication. Completed unpublished drafts can be hidden and restored on this browser from Training Results. The publication and underlying run files are unaffected. Passed 33 focused forecast, route and Admin UI tests before release. Writer released.
+
+2026-12-06T17:30:44+08:00 | Identity unconfirmed | REMOVE-ADMIN-PREDICTION-SOURCE | In progress. Remove the source dropdown from the main Admin Predictive Analytics view and preserve operational publication behavior.
+
+2026-12-06T17:37:02+08:00 | Identity unconfirmed | REMOVE-ADMIN-PREDICTION-SOURCE | Removed the source switch from main Admin Predictive Analytics. Both main prediction pages follow the active operational version and check for a new version every 30 seconds while open. Training Results publishes eligible new versions and switches to eligible previous publications. Study preview stays available in Published Predictions. Passed 34 focused tests. No live publication was attempted. Writer released.

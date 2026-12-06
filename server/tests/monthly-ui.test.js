@@ -57,17 +57,20 @@ test('an explicit source choice wins over delayed startup status; a source failu
 test('Admin training is read-only until an eligible prediction is approved',async()=>{
  const expired={id:'expired-version',cutoff:'2026-09',status:'ready'};
  const current={id:'current-version',cutoff:'2026-10',status:'ready'};
- const state={publication:null,runs:[expired,current],minimum_months:45,python_configured:true};
+ const earlier={id:'previous-version',cutoff:'2026-08',status:'published'};
+ const state={publication:null,runs:[expired,current,earlier],minimum_months:45,python_configured:true};
  const overall={'80_20':{'1':{within_tolerance_hits:7,available:9,attempted:9,MAE:1,RMSE:2,MAPE_positive_pct:3,within_tolerance_pct:100*7/9}}};
- const a=trainingApp(async url=>{
+ const a=trainingApp(async (url,request)=>{
   if(url.endsWith('/status')||url.endsWith('/publication'))return ok(state);
   if(url.endsWith('/publish')){
-   state.publication={run_id:current.id};
+   const {run_id}=JSON.parse(request.body);
+   state.runs.find(run=>run.id===run_id).status='published';
+   state.publication={run_id};
    return ok(state.publication);
   }
   const run=state.runs.find(item=>url.endsWith('/runs/'+item.id));
   if(run){
-   const main_target=run===expired?'2026-10':'2026-11';
+   const main_target=run===expired?'2026-10':run===earlier?'2026-09':'2026-11';
    return ok({run,overall,context:{main_target,cutoff:run.cutoff},available:1,current_data_matches:true,scopes:[]});
   }
   return ok(options);
@@ -99,6 +102,15 @@ test('Admin training is read-only until an eligible prediction is approved',asyn
  assert.match(posts()[0].url,/\/publish$/);
  assert.deepEqual(JSON.parse(posts()[0].options.body),{run_id:current.id,acknowledged:true,probability_sha256:null});
  assert.match(a.els['monthly-message'].textContent,/published/);
+ assert.match(review.textContent,/active in Admin and MHO/);
+ assert.equal(review.children.find(e=>e.textContent==='Set as active forecast'),undefined);
+ await a.els['monthly-runs'].children.find(row=>row.textContent.includes('Forecast starting September 2026')).children[1].children[0].fire('click');
+ const switchVersion=review.children.find(e=>e.textContent==='Set as active forecast');
+ assert.ok(switchVersion);
+ await switchVersion.fire('click');
+ assert.equal(posts().length,2);
+ assert.deepEqual(JSON.parse(posts()[1].options.body),{run_id:earlier.id,acknowledged:true,probability_sha256:null});
+ assert.match(a.els['monthly-message'].textContent,/Active forecast switched/);
 });
 test('actual operational routes deny other roles and sanitize unexpected errors without leaking internals',async()=>{
  const express=require('express'),{registerMonthlyPredictionRoutes}=require('../routes/monthly-prediction-routes');const app=express();app.use(express.json());app.use((req,res,next)=>{req.user={role:req.headers['x-fixture-role']};next();});let calls=0;registerMonthlyPredictionRoutes(app,null,{list:async()=>{calls++;throw Error('private diagnostic detail');}});const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.on('listening',r));try{const url='http://127.0.0.1:'+server.address().port+'/api/admin/operational-predictions/status';for(const role of ['bhw','mho','superadmin']){const r=await fetch(url,{headers:{'x-fixture-role':role}});assert.equal(r.status,403);}assert.equal(calls,0);const r=await fetch(url,{headers:{'x-fixture-role':'admin'}});assert.equal(r.status,503);assert.equal(r.headers.get('cache-control'),'no-store');assert(!(await r.text()).includes('private diagnostic detail'));}finally{await new Promise(r=>server.close(r));}

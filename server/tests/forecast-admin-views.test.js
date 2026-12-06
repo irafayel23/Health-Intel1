@@ -12,6 +12,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 
 function workspace(role, response, predictionSource, hidden = new Set()) {
     const calls = [], navigation = [], events = {};
+    let poll;
     class Element {
         constructor(tag = 'div') {
             Object.assign(this, { tag, children: [], handlers: {}, dataset: {}, value: '', hidden: false, classes: new Set() });
@@ -24,6 +25,7 @@ function workspace(role, response, predictionSource, hidden = new Set()) {
         focus() { this.focused = true; }
         setAttribute() {}
         removeAttribute() {}
+        hasAttribute() { return false; }
         getClientRects() { return [{}]; }
         closest() { return this; }
     }
@@ -33,6 +35,7 @@ function workspace(role, response, predictionSource, hidden = new Set()) {
     vm.runInNewContext(board, {
         window: {
             addEventListener: (name, fn) => { events[name] = fn; },
+            setInterval: (fn, delay) => { assert.equal(delay, 30000); poll = fn; },
             localStorage: { getItem: key => hidden.has(key.split(':').at(-1)) ? '1' : null },
             HealthIntelAdminAnalytics: { openTab: tab => navigation.push(tab) }
         },
@@ -47,7 +50,8 @@ function workspace(role, response, predictionSource, hidden = new Set()) {
         }
     });
     return {
-        calls, navigation, events,
+        calls, navigation, events, poll: () => poll(),
+        toolbar: () => host.children[0],
         source: () => host.children[0].children[0].children[0],
         version: () => host.children[0].children[1],
         meta: () => host.children[0].children.at(-1),
@@ -96,14 +100,29 @@ test('main Admin analytics follows publication and uses the study only before th
     }, 'current');
     await settle();
     assert.deepEqual(view.calls.map(url => url.searchParams.get('source')), ['published', 'demo']);
-    view.source().value = 'demo';
-    view.source().handlers.change();
-    await settle();
+    assert.equal(view.toolbar().children.length, 1, 'only forecast metadata belongs in the main toolbar');
     published = true;
     view.events['healthintel:predictions-published']();
     await settle();
-    assert.equal(view.source().value, 'published');
-    assert.deepEqual(view.calls.map(url => url.searchParams.get('source')), ['published', 'demo', 'demo', 'published']);
+    assert.deepEqual(view.calls.map(url => url.searchParams.get('source')), ['published', 'demo', 'published']);
+});
+
+test('open main prediction pages check their publication and reload the shared forecast when it changes', async () => {
+    for (const role of ['admin', 'mho']) {
+        let active = null;
+        const view = workspace(role, url => {
+            if (url.pathname.endsWith('/versions')) return { success: true, data: { active, versions: [] } };
+            if (url.pathname.endsWith('/publication')) return { success: true, data: { publication: active ? { run_id: active } : null } };
+            return { success: false, error: 'Fixture boundary', status: 503 };
+        }, role === 'admin' ? 'current' : undefined);
+        await settle();
+        await view.poll();
+        assert.equal(view.calls.length, 2, 'no new forecast request while the publication pointer is unchanged');
+        active = current.id;
+        await view.poll();
+        assert.match(view.calls.at(-2).pathname, role === 'admin' ? /versions$/ : /publication$/);
+        assert.equal(view.calls.at(-1).searchParams.get('source'), role === 'admin' ? 'published' : 'auto');
+    }
 });
 
 test('a hidden draft stays out of the dropdown while published versions remain available', async () => {

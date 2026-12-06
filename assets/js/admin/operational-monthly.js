@@ -385,14 +385,15 @@
  const isPublished=data.run.status==='published';
  const targetEnded=target<shiftMonth(latestCompletedMonth,1);
  if(!mixed&&!isPublished&&targetEnded)host.append(node('p','text-sm','The first prediction month has ended. Prepare a version using newer confirmed reports.'));
- if(!mixed&&data.current_data_matches&&data.available>0&&(isPublished||(!targetEnded&&!['invalid','calculating'].includes(probability?.status)))){
+ if(isPublished&&activePublication===run)host.append(node('p','text-sm','This forecast is active in Admin and MHO Predictive Analytics.'));
+ if(!mixed&&activePublication!==run&&data.current_data_matches&&data.available>0&&(isPublished||(!targetEnded&&!['invalid','calculating'].includes(probability?.status)))){
     const counts=data.context.availability||{1:data.available};
     const coverage=[0,1,2].map(offset=>monthLabel(shiftMonth(target,offset))+' · '+(counts[offset+1]??0)+'/70 estimates').join(', ');
-    host.append(button(isPublished?'Select this published version (rollback)':'Review and publish this version',async()=>{
-        const description=coverage+'. MHO and BHW will see this version after you confirm. Available COM-Poisson probabilities publish with the estimates.';
-        if(!await approval(isPublished?'Select this published version?':'Publish this operational version?',description))return;
+    host.append(button(isPublished?'Set as active forecast':'Review and publish this version',async()=>{
+        const description=coverage+'. This version will become active in Admin and MHO Predictive Analytics. Available COM-Poisson probabilities appear with the estimates.';
+        if(!await approval(isPublished?'Switch the active forecast?':'Publish this operational version?',description))return;
         await request('/publish',{run_id:run,acknowledged:true,probability_sha256:probability?.sha256||null});
-        message('Operational version published.');
+        message(isPublished?'Active forecast switched.':'Operational version published.');
         window.dispatchEvent?.(new Event('healthintel:predictions-published'));
         await loadStatus();
         await review(run);
