@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261115-comparison" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-map-shades" />
-    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-publication-drafts" />
+    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-draft-archive" />
     <link rel="stylesheet" href="assets/css/admin/admin-overview.css?v=1" />
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -550,17 +550,15 @@
                       <section class="admin-monthly-card admin-monthly-versions-card" aria-labelledby="monthly-versions-title">
                         <div class="admin-monthly-titlebar">
                           <div class="aa-help-heading"><h3 id="monthly-versions-title">Training results and versions</h3><button type="button" class="aa-help-button" data-aa-help="results" aria-label="About training results" aria-haspopup="dialog">i</button></div>
-                          <button id="monthly-refresh" type="button" class="admin-monthly-button" aria-label="Refresh update status" title="Refresh update status"><i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i></button>
+                          <div class="admin-monthly-version-actions">
+                            <button id="monthly-open-archive" type="button" class="admin-monthly-button" aria-haspopup="dialog"><i data-lucide="archive" class="h-4 w-4" aria-hidden="true"></i>Archived drafts <span id="monthly-archive-count"></span></button>
+                            <button id="monthly-refresh" type="button" class="admin-monthly-button" aria-label="Refresh update status" title="Refresh update status"><i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i></button>
+                          </div>
                         </div>
                         <div id="monthly-runs" class="admin-monthly-list"></div>
                         <div id="monthly-review" class="mt-4 space-y-3"></div>
-                        <details id="monthly-hidden-drafts" class="admin-monthly-past" hidden>
-                          <summary>Hidden drafts <span id="monthly-hidden-count"></span></summary>
-                          <p class="admin-monthly-run-context">Hidden on this browser. Restore a draft to show it here and in Saved drafts.</p>
-                          <div id="monthly-hidden-runs" class="admin-monthly-list"></div>
-                        </details>
                         <details id="monthly-past-attempts" class="admin-monthly-past" hidden>
-                          <summary>Past attempts <span id="monthly-past-count"></span></summary>
+                          <summary class="admin-monthly-disclosure"><span class="admin-disclosure-show">Show past attempts</span><span class="admin-disclosure-hide">Hide past attempts</span> <span id="monthly-past-count"></span></summary>
                           <div id="monthly-past-runs" class="admin-monthly-list"></div>
                         </details>
                       </section>
@@ -640,6 +638,19 @@
     <!-- ============================================== -->
     <!-- MODALS -->
     <!-- ============================================== -->
+    <dialog id="monthly-draft-archive" class="admin-analytics aa-workspace aa-preview-dialog" aria-labelledby="monthly-archive-title">
+      <div class="aa-preview-layout">
+        <header class="aa-preview-header">
+          <div><h2 id="monthly-archive-title" tabindex="-1" autofocus>Archived drafts</h2><p>Archived on this browser. Restore a draft to return it to Training Results and Saved drafts.</p></div>
+          <form method="dialog"><button type="submit" class="aa-preview-close" aria-label="Close archived drafts">×</button></form>
+        </header>
+        <div class="aa-preview-body">
+          <p id="monthly-archive-message" role="status"></p>
+          <div id="monthly-archived-runs" class="admin-monthly-list"><p>No archived drafts yet.</p></div>
+        </div>
+        <form method="dialog" class="aa-preview-footer"><button type="submit" class="admin-monthly-button">Close</button></form>
+      </div>
+    </dialog>
     <dialog id="aa-help-dialog" class="admin-analytics aa-workspace aa-preview-dialog" aria-labelledby="aa-help-title">
       <header class="aa-preview-header"><h2 id="aa-help-title"></h2><form method="dialog"><button type="submit" class="aa-preview-close" aria-label="Close guide" autofocus>×</button></form></header>
       <div id="aa-help-copy" class="aa-preview-body"></div>
@@ -697,7 +708,7 @@
     <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
     <script src="assets/js/shared/role-overview.js?v=20261206-training-tabs"></script>
     <script src="assets/js/admin/admin-shell.js?v=20261125-polish"></script>
-    <script src="assets/js/admin/operational-monthly.js?v=20261206-active-predictions"></script>
+    <script src="assets/js/admin/operational-monthly.js?v=20261206-draft-archive"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>
@@ -709,7 +720,7 @@
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261125-details"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261206-active-predictions"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261206-draft-archive"></script>
   </body>
 </html>
 

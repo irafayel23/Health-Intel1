@@ -8352,3 +8352,5 @@ Added server/services/operational-cmp.js, server/forecasting/conditional-cmp/fro
 2026-12-06T17:40:41+08:00 | Identity unconfirmed | PREDICTION-FALLBACK-AZURE | Preserve structured API error codes in the authenticated fetch wrapper so Admin Predictive Analytics can handle an unpublished forecast. Added authenticated request regression coverage. In progress.
 
 PREDICTION-FALLBACK-AZURE completed in the release checkout. 47 tests passed, including authenticated error propagation and forecast fallback. Writer released.
+
+ADMIN-TRAINING-DRAFT-ARCHIVE | Replaced Hidden drafts with a browser-local archive dialog and restored previously hidden drafts to its list. Replaced Training Results triangle disclosures with Show and Hide labels. Passed 34 focused tests. Writer released.

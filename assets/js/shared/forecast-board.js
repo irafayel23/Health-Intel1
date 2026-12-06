@@ -1314,7 +1314,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             : ['Go to Model Training', () => window.HealthIntelAdminAnalytics.openTab('training')];
         adminStatusPanel(
             draftView ? 'No visible saved drafts' : 'No predictions published yet',
-            draftView ? 'Completed training runs appear here. Restore hidden drafts in Training Results.' :
+            draftView ? 'Completed training runs appear here. To restore a draft, open Archived drafts in Training Results.' :
                 hasDrafts ? 'A saved draft is ready for Admin review. Published predictions will appear here after an operational version is approved.' :
                     'Complete reporting, then train and review an operational version in Model Training. Published versions will appear here.',
             primary,

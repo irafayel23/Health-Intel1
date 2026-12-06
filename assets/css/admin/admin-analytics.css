@@ -365,7 +365,28 @@
 .admin-monthly-run-context, .admin-monthly-progress-meta p + p { color: hsl(var(--muted-foreground)); font-size: .8rem; }
 .admin-monthly-past { border-top: 1px solid hsl(var(--border)); margin-top: .85rem; padding-top: .65rem; }
 .admin-monthly-past summary { width: fit-content; padding-block: .25rem; cursor: pointer; font-size: .875rem; font-weight: 650; }
-.admin-monthly-past summary span { color: hsl(var(--muted-foreground)); font-weight: 500; }
+.admin-monthly-disclosure {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-height: 2.25rem;
+    padding: .35rem .65rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: .5rem;
+    cursor: pointer;
+    list-style: none;
+    font-size: .85rem;
+    font-weight: 650;
+}
+.admin-monthly-disclosure::-webkit-details-marker { display: none; }
+.admin-monthly-disclosure:hover { background: hsl(var(--muted)); }
+.admin-monthly-disclosure:focus-visible { outline: 2px solid var(--aa-accent, #2563eb); outline-offset: 2px; }
+.admin-monthly-past .admin-monthly-disclosure { padding: .35rem .65rem; }
+.admin-disclosure-hide, details[open] > .admin-monthly-disclosure .admin-disclosure-show { display: none; }
+details[open] > .admin-monthly-disclosure .admin-disclosure-hide { display: inline; }
+#monthly-draft-archive { max-width: 42rem; }
+#monthly-draft-archive .admin-monthly-row + .admin-monthly-row { margin-top: .2rem; }
+#monthly-archive-message:not(:empty) { margin-bottom: .65rem; font-size: .85rem; }
 .admin-monthly-past p { overflow-wrap: anywhere; }
 .admin-monthly-list { margin-top: .6rem; }
 .admin-monthly-row { align-items: center; justify-content: space-between; padding: .7rem 0; border-top: 1px solid hsl(var(--border)); }

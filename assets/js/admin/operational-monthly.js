@@ -364,7 +364,10 @@
  host.append(node('p','text-sm','Model version '+run+' · Last observed '+monthLabel(data.context.cutoff)),scores);
  const targetMonths=Array.from({length:Math.min(3,steps.length)},(_,i)=>monthLabel(shiftMonth(reviewStart,i)));
  host.append(node('p','text-sm','Forecast window · '+targetMonths.join(' · ')));
- const technical=node('details','mt-4');technical.append(node('summary','cursor-pointer font-semibold','Technical details and scope-level performance'));
+ const technical=node('details','mt-4');
+ const disclosure=node('summary','admin-monthly-disclosure');
+ disclosure.append(node('span','admin-disclosure-show','Show technical details'),node('span','admin-disclosure-hide','Hide technical details'));
+ technical.append(disclosure);
  const wrap=node('div','admin-monthly-results'),table=node('table','w-full text-left text-sm');
  wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Results by disease and barangay');
  const hr=table.createTHead().insertRow();
@@ -502,10 +505,13 @@
         $('monthly-review').replaceChildren();
     }
     renderVersionLists();
-    const section=$('monthly-hidden-drafts');
-    if(hidden)section.open=true;
-    (section.hidden?$('monthly-refresh'):section.querySelector('summary'))?.focus();
-    message(hidden?'Draft hidden on this browser.':'Draft restored.');
+    if(hidden){
+        $('monthly-open-archive').focus();
+        message('Draft archived on this browser.');
+    }else{
+        $('monthly-archive-title').focus();
+        message('Draft restored.','monthly-archive-message');
+    }
  }
  let activePublication;
  function renderVersionLists(){
@@ -516,10 +522,9 @@
         if(!published&&isHiddenDraft(run))hidden.push(renderRun(run,false,true));
         else visible.push(renderRun(run,published));
     }
-    $('monthly-runs').replaceChildren(...(visible.length?visible:[node('p','text-sm',hidden.length?'No visible versions. You can restore a hidden draft below.':'Verified versions appear here after training.')]));
-    $('monthly-hidden-drafts').hidden=!hidden.length;
-    message('('+hidden.length+')','monthly-hidden-count');
-    $('monthly-hidden-runs').replaceChildren(...hidden);
+    $('monthly-runs').replaceChildren(...(visible.length?visible:[node('p','text-sm',hidden.length?'No versions to review. You can restore a draft from Archived drafts.':'Verified versions appear here after training.')]));
+    message('('+hidden.length+')','monthly-archive-count');
+    $('monthly-archived-runs').replaceChildren(...(hidden.length?hidden:[node('p','text-sm','No archived drafts yet.')]));
  }
  function renderRun(run,published,hidden=false){
     const line=node('div','admin-monthly-row'),copy=node('div');
@@ -532,7 +537,7 @@
     if(run.status==='failed')copy.append(node('p','text-sm',trainingFailure(run)));
     const actions=node('div','admin-monthly-version-actions');
     if(!hidden)actions.append(button(run.status==='failed'?'View failure details':'Review version',()=>review(run.id,true)));
-    if(run.status==='ready'&&!published)actions.append(button(hidden?'Restore draft':'Hide draft',()=>changeDraftVisibility(run,!hidden)));
+    if(run.status==='ready'&&!published)actions.append(button(hidden?'Restore draft':'Archive draft',()=>changeDraftVisibility(run,!hidden)));
     line.append(copy,actions);
     return line;
  }
@@ -629,6 +634,10 @@
     $('monthly-load-reports').addEventListener('click',loadReports);
     $('monthly-progress-review').addEventListener('click',()=>review(progressRun.id,true).catch(e=>message(e.message,'monthly-progress-note')));
     $('monthly-refresh').addEventListener('click',loadStatus);
+    $('monthly-open-archive').addEventListener('click',()=>{
+        message('','monthly-archive-message');
+        $('monthly-draft-archive').showModal();
+    });
     $('monthly-check-worker').addEventListener('click',loadStatus);
     $('monthly-create').addEventListener('click',async()=>{
         if(!canPrepare||preparing||!hasTrainingSource())return;

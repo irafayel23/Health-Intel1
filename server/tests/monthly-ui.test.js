@@ -468,22 +468,25 @@ test('prepare next update rolls the confirmed-report forecast through April with
  assert.equal(a.calls.length,0);
 });
 
-test('training results hide and restore only unpublished drafts on this browser',async()=>{
+test('training results archive and restore only unpublished drafts on this browser',async()=>{
  const draft={id:'test-draft',status:'ready',cutoff:'2026-09',prediction_start:'2026-11',dataset_id:'fixture'};
  const published={id:'test-publication',status:'published',cutoff:'2026-09'};
  const app=trainingApp(async url=>url.endsWith('/status')?ok({runs:[draft,published],publication:{run_id:published.id}}):error('fixture boundary'),'2026-12-06T00:00:00Z');
  const {els,calls}=app;
  await els['monthly-refresh'].fire('click');
  const actions=(list,row=0)=>els[list].children[row].lastElementChild.children;
- assert.deepEqual(Array.from(actions('monthly-runs'),b=>b.textContent),['Review version','Hide draft']);
+ assert.deepEqual(Array.from(actions('monthly-runs'),b=>b.textContent),['Review version','Archive draft']);
  assert.deepEqual(Array.from(actions('monthly-runs',1),b=>b.textContent),['Review version']);
  await actions('monthly-runs')[1].fire('click');
  assert.equal(els['monthly-runs'].children.length,1);
- assert.equal(els['monthly-hidden-drafts'].hidden,false);
+ assert.equal(els['monthly-archive-count'].textContent,'(1)');
  await els['monthly-refresh'].fire('click');
- assert.equal(els['monthly-hidden-runs'].children.length,1);
- await actions('monthly-hidden-runs')[0].fire('click');
- assert.equal(els['monthly-hidden-drafts'].hidden,true);
+ await els['monthly-open-archive'].fire('click');
+ assert.equal(els['monthly-draft-archive'].open,true);
+ assert.equal(els['monthly-archived-runs'].children.length,1);
+ await actions('monthly-archived-runs')[0].fire('click');
+ assert.equal(els['monthly-archive-count'].textContent,'(0)');
+ assert.match(els['monthly-archived-runs'].textContent,/No archived drafts/);
  assert.equal(els['monthly-runs'].children.length,2);
  assert.equal(calls.filter(c=>c.options?.method==='POST').length,0);
 });
