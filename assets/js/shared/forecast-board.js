@@ -1334,7 +1334,11 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 const drafts = versions.filter(version => version.status === 'ready');
                 hasDrafts = drafts.length > 0;
                 const choices = selection === 'draft' ? drafts : versions.filter(version => version.status === 'published' && version.id !== active);
-                const options = choices.map(version => new Option(monthLabel(version.cutoff) + ' cutoff · ' + version.id.slice(0, 8), version.id));
+                const options = choices.map(version => {
+                    const first = version.prediction_start;
+                    const period = first ? monthLabel(first) + ' – ' + monthLabel(shiftMonth(first, 2)) : monthLabel(version.cutoff) + ' cutoff';
+                    return new Option(period + ' · ' + version.id.slice(0, 8), version.id);
+                });
                 if (selection === 'published') options.unshift(new Option(active ? 'Current publication' : 'No current publication', ''));
                 history.select.replaceChildren(...options);
                 history.select.value = choices.some(version => version.id === previous) ? previous : selection === 'draft' ? choices[0]?.id || '' : '';
@@ -1397,16 +1401,27 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     data.source === 'study dataset preview' ? historicalDataset :
                     data.source === 'uploaded preview' ? 'Uploaded dataset' : 'MHO case records from confirmed monthly reports'));
             }
-            if (selection === 'draft') items.push(element('p', 'Saved drafts are completed training runs. Each draft keeps the dates and results from its original training data.', 'forecast-report-note'));
+            if (selection === 'draft') items.push(element('p', 'Saved drafts show the prediction months calculated for each run. Open Current study preview to see the study forecast.', 'forecast-report-note'));
             if (data.cutoff !== coverageEnd) items.push(entry('Last observed', formatMonth(data.cutoff)));
             if (data.missing && (role === 'admin' || !usesMhoLayout)) items.push(element('p', formatMonth(data.missing) + ' actual report unavailable in this predictive preview. Predictions use available historical patterns.', 'forecast-report-note'));
             if (data.next_update) {
                 const { reporting_month, status } = data.next_update;
                 const period = formatMonth(reporting_month);
                 const statusText = status === 'awaiting_confirmation' ? 'Awaiting confirmed reports for ' + period + '.' :
-                    status === 'awaiting_publication' ? period + ' reports are confirmed. The next version is awaiting publication.' :
+                    status === 'awaiting_publication' ? period + ' reports are confirmed for the next update.' :
                         'The next update uses ' + period + ' reports.';
-                items.push(element('p', statusText + ' Showing the last published version.', 'forecast-report-note'));
+                const note = element('p', statusText + ' Showing the last published version.', 'forecast-report-note');
+                if (role === 'admin' && selection === 'published' && !history.select.value && status !== 'pending') {
+                    const confirm = status === 'awaiting_confirmation';
+                    const action = element('button', confirm ? 'Review barangay reports' : 'Prepare next update', 'forecast-drawer-button');
+                    action.type = 'button';
+                    action.addEventListener('click', () => {
+                        if (confirm) window.HealthIntelAdminAnalytics?.openTab('reports', reporting_month);
+                        else window.HealthIntelAdminAnalytics?.prepareUpdate(reporting_month);
+                    });
+                    note.append(' ', action);
+                }
+                items.push(note);
             }
             if (data.expired) items.push(element('p', 'The prediction window has passed. This issued version remains available for review.', 'forecast-report-note'));
             meta.replaceChildren(...items);

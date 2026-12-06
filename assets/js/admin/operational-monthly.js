@@ -287,7 +287,7 @@
     message(upload?csvPreviewLabel(upload.id):'Official forecast · Review before publishing','monthly-target-source');
     renderSteps();
     $('monthly-use-range').hidden=Boolean(upload);
-    message(upload?'This run previews estimates from the selected CSV.':'Use at least 45 consecutive months of confirmed reports from all seven barangays (3 years and 9 months).','monthly-history-description');
+    message(upload?'Each run fits SARIMA again using the selected CSV. Its last month determines the available prediction dates.':'Use at least 45 consecutive months of confirmed reports from all seven barangays (3 years and 9 months).','monthly-history-description');
     if(upload){
         start.value=upload.trainingRange.start;
         start.min=start.max=start.value;
@@ -551,6 +551,17 @@
     return loadReports().catch(error=>message(error.message,'monthly-report-summary'));
  }
 
+ function setOperationalCutoff(period){
+    if(period>latestCompletedMonth)return;
+    $('monthly-mode-official').checked=true;
+    const cutoff=$('monthly-cutoff');
+    cutoff.value=period;
+    updateRange();
+    const start=$('monthly-start');
+    start.value=start.max;
+    updateRange();
+    cutoff.focus();
+ }
  function initialize(){
     if(!$('monthly-updates'))return;
     const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit'}).formatToParts(new Date());
@@ -594,7 +605,7 @@
         b.disabled=true;
         tell('');
         try{
-            const description=dataset_id?'Train and test SARIMA with the selected dataset. Review this preview in Training Results.':'The system checks all selected months for complete reports before starting. Your current predictions stay available while the update runs.';
+            const description=dataset_id?'Fit and test SARIMA from scratch using the selected CSV. Review this preview in Training Results.':'The system checks all selected months for complete reports before starting. Your current predictions stay available while the update runs.';
             if(!await approval('Prepare a new SARIMA update?',description))return;
             if(!hasTrainingSource()||start!==$('monthly-start').value||cutoff!==$('monthly-cutoff').value||mode!==trainingMode()||dataset_id!==uploadId()||first!==firstPredictionMonth(cutoff))return;
             const run=await request('/runs',{start,cutoff,mode,...(dataset_id?{dataset_id}:{}),...(prediction_start?{prediction_start}:{})});
@@ -603,7 +614,7 @@
                 renderSteps();
                 renderTrainingProgress();
             }
-            message(['ready','published'].includes(run.status)?'A verified version already exists for this input.':'Training requested.');
+            message(!dataset_id&&['ready','published'].includes(run.status)?'A verified version already exists for this input.':'');
             window.HealthIntelAdminAnalytics?.openTab('results');
             $('monthly-progress-title').focus();
             await loadStatus();
@@ -614,7 +625,7 @@
             }else tell(e.message);
         }finally{preparing=false;syncStartButton();}
     });
-    window.HealthIntelMonthlyUpdates={setActive,setDatasets,openReports,useUploadedDataset};
+    window.HealthIntelMonthlyUpdates={setActive,setDatasets,openReports,useUploadedDataset,setOperationalCutoff};
  }
 
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initialize);else initialize();

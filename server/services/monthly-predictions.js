@@ -157,14 +157,14 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
  }
  async function start({start,cutoff,mode,dataset_id,prediction_start},user){
   if(mode===D.MIXED&&(!dataset_id||dataset_id===STUDY_DATASET_HASH))throw D.fail('Choose confirmed reports or an uploaded CSV for a new training run.');
-  verifyEngine();const readiness=await probe(python);if(!readiness.ready)throw D.fail(readiness.message||'Scientific worker is not ready.',503);return locked(async c=>{const [pending]=await c.query("SELECT * FROM prediction_runs WHERE status IN ('running','queued')");for(const row of pending){const updated=await reconcile(row,c);if(['running','queued'].includes(updated.status))throw D.fail('A monthly fitting run is already active. Wait for it to finish.',409);}await c.beginTransaction();let run;try{const input=await inputFor(start,cutoff,c,mode,dataset_id,prediction_start);const [existing]=await c.execute("SELECT * FROM prediction_runs WHERE input_hash=? AND status IN ('ready','published') ORDER BY created_at DESC LIMIT 1",[D.hash(input)]);if(existing.length){verified(existing[0]);await c.commit();return existing[0];}run=crypto.randomUUID();write(run,'input.json',input);await c.execute("INSERT INTO prediction_runs(id,start_month,cutoff,status,input_hash,created_by) VALUES(?,?,?,'queued',?,?)",[run,start,cutoff,D.hash(input),user.system_id]);await createSystemAudit(c).record(user,'Prediction Update Prepared',{summary:input.uploaded_dataset_sha256?'Saved CSV preview prepared for SARIMA':input.mode===D.MIXED?'Dataset-backed preview prepared for SARIMA':'Frozen operational monthly totals prepared for SARIMA',target_type:'Prediction version',target_id:run,outcome:'Prepared'});await c.commit();}catch(e){await c.rollback();throw e;}
+  verifyEngine();const readiness=await probe(python);if(!readiness.ready)throw D.fail(readiness.message||'Scientific worker is not ready.',503);return locked(async c=>{const [pending]=await c.query("SELECT * FROM prediction_runs WHERE status IN ('running','queued')");for(const row of pending){const updated=await reconcile(row,c);if(['running','queued'].includes(updated.status))throw D.fail('A monthly fitting run is already active. Wait for it to finish.',409);}await c.beginTransaction();let run;try{const input=await inputFor(start,cutoff,c,mode,dataset_id,prediction_start);if(!dataset_id){const [existing]=await c.execute("SELECT * FROM prediction_runs WHERE input_hash=? AND status IN ('ready','published') ORDER BY created_at DESC LIMIT 1",[D.hash(input)]);if(existing.length){verified(existing[0]);await c.commit();return existing[0];}}run=crypto.randomUUID();write(run,'input.json',input);await c.execute("INSERT INTO prediction_runs(id,start_month,cutoff,status,input_hash,created_by) VALUES(?,?,?,'queued',?,?)",[run,start,cutoff,D.hash(input),user.system_id]);await createSystemAudit(c).record(user,'Prediction Update Prepared',{summary:input.uploaded_dataset_sha256?'Saved CSV preview prepared for SARIMA':input.mode===D.MIXED?'Dataset-backed preview prepared for SARIMA':'Frozen operational monthly totals prepared for SARIMA',target_type:'Prediction version',target_id:run,outcome:'Prepared'});await c.commit();}catch(e){await c.rollback();throw e;}
   activeRuns.add(run);
   try{
    const log=fs.openSync(file(run,'worker.log'),'a');
    let child;
    let completion;
    try{
-    child=launch(python,['-X','utf8','-B',path.join(PORTABLE,'monthly-runner.py'),file(run,'input.json'),file(run,'output.json'),file(run,'progress.json'),policyHash],{cwd:PORTABLE,windowsHide:true,env:{...process.env,HEALTH_INTEL_RUNTIME_DIR:path.dirname(file(run,'progress.json')),PYTHONDONTWRITEBYTECODE:'1'},stdio:['ignore',log,log]});
+    child=launch(python,['-X','utf8','-B',path.join(PORTABLE,'monthly-runner.py'),file(run,'input.json'),file(run,'output.json'),file(run,'progress.json'),policyHash,...(dataset_id?['--fresh-fit']:[])],{cwd:PORTABLE,windowsHide:true,env:{...process.env,HEALTH_INTEL_RUNTIME_DIR:path.dirname(file(run,'progress.json')),PYTHONDONTWRITEBYTECODE:'1'},stdio:['ignore',log,log]});
     completion=new Promise(resolve=>{
      child.once('error',()=>resolve(false));
      child.once('exit',(code,signal)=>resolve(code===0&&!signal));
@@ -314,7 +314,12 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
  async function publicationVersions(){
   const [rows]=await db.query("SELECT id,cutoff,status,created_at,first_published_epoch FROM prediction_runs WHERE status IN ('ready','published') AND output_hash IS NOT NULL ORDER BY created_at DESC LIMIT 30");
   const {publication}=await publicationStatus();
-  return {active:publication?.run_id??null,versions:rows.map(({id,cutoff,status,created_at,first_published_epoch})=>({id,cutoff,status,created_at,issued:first_published_epoch?new Date(Number(first_published_epoch)*1000).toISOString():null}))};
+  const versions=rows.map(({id,cutoff,status,created_at,first_published_epoch})=>{
+   let prediction_start;
+   try{const input=read(id,'input.json');prediction_start=input.prediction_start||input.target;}catch{}
+   return {id,cutoff,status,created_at,prediction_start,issued:first_published_epoch?new Date(Number(first_published_epoch)*1000).toISOString():null};
+  });
+  return {active:publication?.run_id??null,versions};
  }
  async function compareIssued(run){
   const row=await getRun(run);

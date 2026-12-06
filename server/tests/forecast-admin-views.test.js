@@ -5,7 +5,7 @@ const { test } = require('node:test');
 const vm = require('node:vm');
 
 const board = fs.readFileSync(path.join(__dirname, '../../assets/js/shared/forecast-board.js'), 'utf8');
-const draft = { id: '11111111-1111-4111-8111-111111111111', status: 'ready', cutoff: '2026-10' };
+const draft = { id: '11111111-1111-4111-8111-111111111111', status: 'ready', cutoff: '2026-10', prediction_start: '2026-12' };
 const current = { id: '22222222-2222-4222-8222-222222222222', status: 'published', cutoff: '2026-09' };
 const earlier = { id: '33333333-3333-4333-8333-333333333333', status: 'published', cutoff: '2026-08' };
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -65,6 +65,7 @@ test('an absent publication with a saved draft is an empty state and the primary
     await view.actions()[0].handlers.click();
     assert.equal(view.source().value, 'draft');
     assert.equal(view.source().focused, true);
+    assert.match(view.version().children[0].children[0].text,/Dec 2026 – Feb 2027/);
     assert.equal(view.calls.at(-1).searchParams.get('source'), 'published');
     assert.equal(view.calls.at(-1).searchParams.get('version'), draft.id);
 });

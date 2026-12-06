@@ -444,3 +444,13 @@ test('Admin selects an eligible saved CSV and submits its immutable version for 
  assert.equal(a.els['monthly-forecast-month'].textContent,'Prediction period · December 2026 – February 2027');
  await a.context.window.HealthIntelMonthlyUpdates.setActive(false);
 });
+
+test('prepare next update rolls the confirmed-report forecast through April without starting training',()=>{
+ const a=trainingApp(async()=>ok({}),'2027-02-02T00:00:00Z');
+ a.context.window.HealthIntelMonthlyUpdates.setOperationalCutoff('2027-01');
+ assert.equal(a.els['monthly-mode-official'].checked,true);
+ assert.equal(a.els['monthly-cutoff'].value,'2027-01');
+ assert.equal(a.els['monthly-start'].value,'2023-05');
+ assert.equal(a.els['monthly-forecast-month'].textContent,'Prediction period · February 2027 – April 2027');
+ assert.equal(a.calls.length,0);
+});

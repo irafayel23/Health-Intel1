@@ -251,6 +251,7 @@ test('saved CSV versions train previews using only the verified upload and canno
         directory, now, probe:async () => ({ready:true}),
         launch: (_program,args) => {
             launches++;
+            assert.equal(args.at(-1),'--fresh-fit');
             const io = require('node:fs');
             frozen = JSON.parse(io.readFileSync(args[4],'utf8'));
             if (frozen.uploaded_dataset_sha256 === STUDY_DATASET_HASH) {
@@ -288,8 +289,8 @@ test('saved CSV versions train previews using only the verified upload and canno
     assert.equal(review.probability,null);
     await assert.rejects(service.publish({run_id:run.id,acknowledged:true},user),/cannot be published/);
     await assert.rejects(service.prepareProbability(run.id,{genuine_history_reviewed:true,outcomes_unknown:true},user),/genuine reported history/);
-    assert.equal((await service.start(selection,user)).id,run.id);
-    assert.equal(launches,1);
+    assert.notEqual((await service.start(selection,user)).id,run.id);
+    assert.equal(launches,2);
 
     await assert.rejects(service.start({...selection,prediction_start:'2026-12'},user),/one or two months/);
     const shifted = await service.start({...selection,prediction_start:'2026-11'},user);
@@ -311,5 +312,5 @@ test('saved CSV versions train previews using only the verified upload and canno
     await assert.rejects(service.start(selection,user),/saved CSV version could not be verified/);
     await assert.rejects(service.start({...selection,cutoff:'2026-11',dataset_id:STUDY_DATASET_HASH},user),/confirmed reports or an uploaded CSV/);
     await assert.rejects(service.start({...selection,cutoff:'2026-11',dataset_id:undefined},user),/confirmed reports or an uploaded CSV/);
-    assert.equal(launches,2);
+    assert.equal(launches,3);
 });

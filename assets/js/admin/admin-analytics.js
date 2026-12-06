@@ -320,6 +320,10 @@
             selectAnalyticsTab(tab, period);
             document.getElementById(tab.getAttribute('aria-controls')).focus();
         },
+        prepareUpdate(period) {
+            selectAnalyticsTab($('tab-training'));
+            window.HealthIntelMonthlyUpdates?.setOperationalCutoff(period);
+        },
         activate(view) {
             const analytics = view === 'view-admin-analytics';
             const selected = tabs.find(tab => tab.getAttribute('aria-selected') === 'true');

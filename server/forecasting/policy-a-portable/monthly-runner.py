@@ -9,6 +9,7 @@ from host_admission import HostAdmission
 ROOT=Path(__file__).resolve().parent
 def main():
     source,dest,progress=map(Path,sys.argv[1:4]);policy_hash=sys.argv[4]
+    fresh_fit = sys.argv[5:] == ["--fresh-fit"]
     from importlib.metadata import version
     expected={'numpy':'2.3.5','pandas':'2.3.3','scipy':'1.18.1','statsmodels':'0.15.0','pmdarima':'2.1.1','psutil':'7.2.2'}
     for package,required in expected.items():
@@ -46,7 +47,7 @@ def main():
                     nonlocal worker,calls
                     if (n,c) in local:return local[n,c]
                     prefix=values[:n];key=digest([policy_hash,'optimized','sarima-four-horizons-v1',c,prefix]);cache=cache_dir/(key+'.json')
-                    if cache.exists():
+                    if not fresh_fit and cache.exists():
                         saved=json.loads(cache.read_text());assert saved['key']==key
                         local[n,c]=saved['result'];return local[n,c]
                     put(progress,{'state':'fitting_or_waiting_for_memory','completed':index,'total':70,'prefix_months':n,'candidate':c,'fit_calls':calls})
@@ -64,7 +65,7 @@ def main():
                         raise RuntimeError('Resource control stopped training: '+error.reason) from error
                     local[n,c]=result
                     # Resource failures remain failures for this run, but are never cached as scientific results.
-                    if result.get('stage')!='resource_control':put(cache,{'key':key,'result':result})
+                    if not fresh_fit and result.get('stage')!='resource_control':put(cache,{'key':key,'result':result})
                     return result
                 outputs=[]
                 for n in range(31,count+1):
