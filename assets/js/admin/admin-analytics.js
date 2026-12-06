@@ -222,12 +222,7 @@
         }
     });
     useUpload.addEventListener('click', () => {
-        const trainingSource = document.getElementById('monthly-history-source');
-        const value = 'upload:'+useUpload.dataset.version;
-        if (![...trainingSource.options].some(option => option.value === value)) return;
-        trainingSource.value = value;
-        trainingSource.dispatchEvent(new Event('change', {bubbles:true}));
-        trainingSource.focus();
+        window.HealthIntelMonthlyUpdates?.useUploadedDataset(useUpload.dataset.version);
     });
 
     for (const [id, path, name] of [['export','/historical.csv','health-intel-historical-cases.csv'],['template','/template.csv','health-intel-dataset-template.csv']]) {
@@ -300,7 +295,7 @@
         syncMonthlyActivity(next, active);
         if (!active) return;
         if (next === $('tab-reports')) window.HealthIntelMonthlyUpdates?.openReports(period);
-        if (next === $('tab-training') || next === $('tab-predictions')) loadMetadata();
+        if (next === $('tab-training') || next === $('tab-results') || next === $('tab-predictions')) loadMetadata();
     }
     tabs.forEach((tab, index) => {
         tab.addEventListener('click', () => selectAnalyticsTab(tab));
@@ -333,7 +328,7 @@
             workspace.closest('.admin-page-scroll')?.scrollTo(0, 0);
             if (!analytics) return;
             if (selected === $('tab-reports')) window.HealthIntelMonthlyUpdates?.openReports();
-            if (selected === $('tab-training') || selected === $('tab-predictions')) loadMetadata();
+            if (selected === $('tab-training') || selected === $('tab-results') || selected === $('tab-predictions')) loadMetadata();
         }
     };
 })();

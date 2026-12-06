@@ -14,7 +14,7 @@ class Element{
 }
 const settle=async()=>{await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));};
 function app(handler, role='mho', includeProbability=false, Clock=Date){
- const html=role==='admin'?fs.readFileSync(path.join(root,role+'.html'),'utf8'):require('./helpers/legacy-forecast-markup')(role),els=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new Element()]));if(role==='admin')els['monthly-history-source'].value='operational';else if(els['prediction-source'])els['prediction-source'].value='demonstration';else els['view-predictive'].dataset.assignedBarangay='true';if(role!=='admin'){els['sarima-window'].value='24';els['sarima-score-info'].append(new Element('summary'));}
+ const html=role==='admin'?fs.readFileSync(path.join(root,role+'.html'),'utf8'):require('./helpers/legacy-forecast-markup')(role),els=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new Element()]));if(role==='admin')els['monthly-history-source'].value='';else if(els['prediction-source'])els['prediction-source'].value='demonstration';else els['view-predictive'].dataset.assignedBarangay='true';if(role!=='admin'){els['sarima-window'].value='24';els['sarima-score-info'].append(new Element('summary'));}
  if(includeProbability){
   const dash=els['sarima-dashboard'],history=new Element('aside'),summary=els['sarima-summary'];
   history.append(new Element('h2'),new Element('svg'));dash.append(history,summary);
@@ -271,7 +271,7 @@ test('training progress distinguishes queued, fitting, verification and ready st
   assert.equal(get('count').textContent,'24 of 70 combinations processed');
   assert.equal(get('value').value,24);
   assert.equal(get('percent').textContent,'34%');
-  assert.match(get('context').textContent,/November 2025 first prediction month · Dataset-backed preview/);
+  assert.match(get('context').textContent,/November 2025 first prediction month · Study baseline \+ confirmed reports · Preview/);
   assert.equal(get('review').hidden,true);
   const past=a.els['monthly-past-attempts'],pastRows=a.els['monthly-past-runs'];
   assert.equal(past.hidden,false);
@@ -376,6 +376,7 @@ test('dataset mode submits an updated preview after the latest month closes and 
   return ok(options);
  },'2026-11-30T16:00:00Z');
  const source=a.els['monthly-history-source'];
+ a.els['monthly-mode-preview'].checked=true;
  source.value='dataset_plus_reports';
  await source.fire('change');
  await a.context.window.HealthIntelMonthlyUpdates.setActive(true);
@@ -399,7 +400,7 @@ test('Admin selects an eligible saved CSV and submits its immutable version for 
  const a=trainingApp(async(url,options)=>url.endsWith('/runs')&&options?.method==='POST'
   ?ok({id:'preview-run',status:'ready'}):ok({runs:[],publication:null,worker_ready:true,python_configured:true}),'2026-12-04T02:00:00Z');
  const source=a.els['monthly-history-source'];
- source.options=[{value:'operational'},{value:'dataset_plus_reports'}];
+ source.options=[{value:''},{value:'dataset_plus_reports'}];
  source.add=option=>source.options.push(option);
  a.context.Option=function(text,value){return {text,value,remove(){source.options=source.options.filter(option=>option.value!==value);}};};
  await a.context.window.HealthIntelMonthlyUpdates.setActive(true);
@@ -408,6 +409,13 @@ test('Admin selects an eligible saved CSV and submits its immutable version for 
   {id:'b'.repeat(64),label:'Incomplete',trainingRange:null}
  ], {id:study,label:'Current study dataset',trainingRange:{start:'2023-01',cutoff:'2026-11',months:47}});
  assert.equal(source.options.length,4);
+ const previewMode=a.els['monthly-mode-preview'];
+ previewMode.checked=true;
+ await previewMode.fire('change');
+ assert.equal(a.els['monthly-create'].disabled,true);
+ await a.els['monthly-create'].fire('click');
+ assert.equal(a.calls.some(call=>call.options?.method==='POST'),false);
+ assert.equal(a.els['monthly-preview-source'].hidden,false);
  source.value='upload:'+id;
  await source.fire('change');
  assert.equal(a.els['monthly-start'].value,'2023-01');
@@ -439,8 +447,9 @@ test('Admin selects an eligible saved CSV and submits its immutable version for 
  await a.els['monthly-create'].fire('click');
  const shifted=a.calls.filter(call=>call.url.endsWith('/runs')&&call.options?.method==='POST').at(-1);
  assert.deepEqual(JSON.parse(shifted.options.body),{start:'2023-01',cutoff:'2026-11',mode:'dataset_plus_reports',dataset_id:study,prediction_start:'2027-01'});
- source.value='operational';
- await source.fire('change');
+ previewMode.checked=false;
+ await a.els['monthly-mode-official'].fire('change');
+ assert.equal(a.els['monthly-history-source'].disabled,true);
  assert.equal(a.els['monthly-prediction-start-field'].hidden,true);
  assert.equal(a.els['monthly-forecast-month'].textContent,'Prediction period · December 2026 – February 2027');
  await a.context.window.HealthIntelMonthlyUpdates.setActive(false);
