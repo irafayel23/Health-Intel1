@@ -393,6 +393,7 @@
         if(!await approval(isPublished?'Select this published version?':'Publish this operational version?',description))return;
         await request('/publish',{run_id:run,acknowledged:true,probability_sha256:probability?.sha256||null});
         message('Operational version published.');
+        window.dispatchEvent?.(new Event('healthintel:predictions-published'));
         await loadStatus();
         await review(run);
     },true));
@@ -483,14 +484,55 @@
     if($('monthly-progress-announcement').textContent!==announcement)message(announcement,'monthly-progress-announcement');
  }
 
- function renderRun(run,published){
+ function isHiddenDraft(run){
+    if(run.status!=='ready')return false;
+    try{return window.localStorage.getItem('hi-hidden-prediction-draft:'+run.id)==='1';}
+    catch{return false;}
+ }
+ function changeDraftVisibility(run,hidden){
+    const key='hi-hidden-prediction-draft:'+run.id;
+    try{
+        if(hidden)window.localStorage.setItem(key,'1');
+        else window.localStorage.removeItem(key);
+    }catch{throw Error('This browser could not save your draft visibility setting.');}
+    if(hidden&&reviewedRun===run.id){
+        reviewedRun=undefined;
+        clearTimeout(probabilityTimer);
+        $('monthly-review').replaceChildren();
+    }
+    renderVersionLists();
+    const section=$('monthly-hidden-drafts');
+    if(hidden)section.open=true;
+    (section.hidden?$('monthly-refresh'):section.querySelector('summary'))?.focus();
+    message(hidden?'Draft hidden on this browser.':'Draft restored.');
+ }
+ let activePublication;
+ function renderVersionLists(){
+    const visible=[],hidden=[];
+    for(const run of lastRuns){
+        if(isUpdating(run)||run.status==='failed')continue;
+        const published=activePublication===run.id;
+        if(!published&&isHiddenDraft(run))hidden.push(renderRun(run,false,true));
+        else visible.push(renderRun(run,published));
+    }
+    $('monthly-runs').replaceChildren(...(visible.length?visible:[node('p','text-sm',hidden.length?'No visible versions. You can restore a hidden draft below.':'Verified versions appear here after training.')]));
+    $('monthly-hidden-drafts').hidden=!hidden.length;
+    message('('+hidden.length+')','monthly-hidden-count');
+    $('monthly-hidden-runs').replaceChildren(...hidden);
+ }
+ function renderRun(run,published,hidden=false){
     const line=node('div','admin-monthly-row'),copy=node('div');
     const badge=node('p','admin-monthly-badge',published?'Currently published':run.status==='published'?'Previously published':run.status==='ready'?'Ready to review':'Failed');
     badge.dataset.state=run.status==='failed'?'attention':'confirmed';
-    copy.append(node('p','font-semibold',monthLabel(run.prediction_start||shiftMonth(run.cutoff,1))+' prediction'),badge);
-    copy.append(node('p','admin-monthly-run-context',(run.dataset_id?csvPreviewLabel(run.dataset_id):run.mode===mixedMode?'Study baseline + confirmed reports · Preview':'Confirmed barangay reports')+' · History through '+monthLabel(run.cutoff)));
+    const first=run.prediction_start||shiftMonth(run.cutoff,1);
+    const windowLabel=run.status==='published'?'Forecast starting '+monthLabel(first):monthLabel(first)+' – '+monthLabel(shiftMonth(first,2));
+    copy.append(node('p','font-semibold',windowLabel),badge);
+    copy.append(node('p','admin-monthly-run-context',(run.dataset_id?csvPreviewLabel(run.dataset_id):run.mode===mixedMode?'Study baseline + confirmed reports · Preview':'Confirmed barangay reports')+' · History through '+monthLabel(run.cutoff)+' · '+run.id.slice(0,8)));
     if(run.status==='failed')copy.append(node('p','text-sm',trainingFailure(run)));
-    line.append(copy,button(run.status==='failed'?'View failure details':'Review version',()=>review(run.id,true)));
+    const actions=node('div','admin-monthly-version-actions');
+    if(!hidden)actions.append(button(run.status==='failed'?'View failure details':'Review version',()=>review(run.id,true)));
+    if(run.status==='ready'&&!published)actions.append(button(hidden?'Restore draft':'Hide draft',()=>changeDraftVisibility(run,!hidden)));
+    line.append(copy,actions);
     return line;
  }
  async function loadStatus(){
@@ -499,7 +541,7 @@
     const check=$('monthly-check-worker');
     check.disabled=true;
     try{
-        const state=await request('/status'),host=$('monthly-runs');
+        const state=await request('/status');
         if(sequence!==statusSequence)return;
         showPublication(state);
         lastRuns=state.runs;
@@ -512,11 +554,9 @@
         else if(canPrepare)showWorkerStatus('ready','Training worker ready','');
         else if(lowMemory(state.worker_message))showWorkerStatus('paused','Training temporarily unavailable','You can still review saved predictions.');
         else showWorkerStatus('attention','Training unavailable','You can still confirm monthly reports.',state.worker_message||state.worker_platform||'The server did not report a ready training worker.');
-        const verified=lastRuns.filter(run=>!isUpdating(run)&&run.status!=='failed');
+        activePublication=state.publication?.run_id;
+        renderVersionLists();
         const failed=lastRuns.filter(run=>run.status==='failed');
-        const rows=verified.map(run=>renderRun(run,state.publication?.run_id===run.id));
-        if(!rows.length)rows.push(node('p','text-sm','Verified versions appear here after training.'));
-        host.replaceChildren(...rows);
         $('monthly-past-attempts').hidden=!failed.length;
         message('('+failed.length+')','monthly-past-count');
         const key=JSON.stringify(failed);

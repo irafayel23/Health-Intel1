@@ -23,13 +23,14 @@ function app(handler, role='mho', includeProbability=false, Clock=Date){
   months.append(new Element('dl'));
   const evaluation=new Element();evaluation.append(els['sarima-evaluation-summary']);summary.append(evaluation);
  }
+ const storage=new Map();
  const calls=[],document={readyState:'complete',documentElement:new Element('html'),getElementById:id=>{
   if(els[id])return els[id];
   function find(e){if(e.id===id)return e;for(const c of e.children){const hit=find(c);if(hit)return hit;}}
   return els['sarima-dashboard']?find(els['sarima-dashboard'].parentElement||els['sarima-dashboard']):undefined;
  },createElement:t=>new Element(t),createElementNS:(_n,t)=>new Element(t),addEventListener(){},querySelector:()=>new Element('button')};
  const events={};
- const context={document,window:{HealthIntelSarimaPresentation:P,HealthIntel:{apiOrigin:'http://localhost:3000'},confirm:()=>true,addEventListener:(name,handler)=>{events[name]=handler;}},fetch:async(url,options)=>{calls.push({url,options});return handler(url,options);},URLSearchParams,AbortController,Intl,Date:Clock,setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame:f=>f(),console};
+ const context={document,window:{HealthIntelSarimaPresentation:P,HealthIntel:{apiOrigin:'http://localhost:3000'},confirm:()=>true,localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},addEventListener:(name,handler)=>{events[name]=handler;}},fetch:async(url,options)=>{calls.push({url,options});return handler(url,options);},URLSearchParams,AbortController,Intl,Date:Clock,setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame:f=>f(),console};
  context.window.document=document;
  const scripts=role==='admin'?['admin/operational-monthly.js']:[...(includeProbability?['mho/cmp-presentation.js']:[]),'mho/mho-forecast.js'];
  for(const file of scripts)vm.runInNewContext(fs.readFileSync(path.join(root,'assets/js',file),'utf8'),context);
@@ -80,12 +81,12 @@ test('Admin training is read-only until an eligible prediction is approved',asyn
  const review=a.els['monthly-review'];
  const publishButton=()=>review.children.find(e=>e.textContent==='Review and publish this version');
  const runRows=a.els['monthly-runs'].children;
- await runRows.find(row=>row.textContent.includes('October 2026 prediction')).children[1].fire('click');
+ await runRows.find(row=>row.textContent.includes('October 2026 – December 2026')).children[1].children[0].fire('click');
  assert.match(review.textContent,/first prediction month has ended/);
  assert.equal(publishButton(),undefined);
  assert.equal(posts().length,0);
 
- await runRows.find(row=>row.textContent.includes('November 2026 prediction')).children[1].fire('click');
+ await runRows.find(row=>row.textContent.includes('November 2026 – January 2027')).children[1].children[0].fire('click');
  let approve=false;
  a.context.window.confirm=()=>approve;
  const publish=publishButton();
@@ -453,4 +454,24 @@ test('prepare next update rolls the confirmed-report forecast through April with
  assert.equal(a.els['monthly-start'].value,'2023-05');
  assert.equal(a.els['monthly-forecast-month'].textContent,'Prediction period · February 2027 – April 2027');
  assert.equal(a.calls.length,0);
+});
+
+test('training results hide and restore only unpublished drafts on this browser',async()=>{
+ const draft={id:'test-draft',status:'ready',cutoff:'2026-09',prediction_start:'2026-11',dataset_id:'fixture'};
+ const published={id:'test-publication',status:'published',cutoff:'2026-09'};
+ const app=trainingApp(async url=>url.endsWith('/status')?ok({runs:[draft,published],publication:{run_id:published.id}}):error('fixture boundary'),'2026-12-06T00:00:00Z');
+ const {els,calls}=app;
+ await els['monthly-refresh'].fire('click');
+ const actions=(list,row=0)=>els[list].children[row].lastElementChild.children;
+ assert.deepEqual(Array.from(actions('monthly-runs'),b=>b.textContent),['Review version','Hide draft']);
+ assert.deepEqual(Array.from(actions('monthly-runs',1),b=>b.textContent),['Review version']);
+ await actions('monthly-runs')[1].fire('click');
+ assert.equal(els['monthly-runs'].children.length,1);
+ assert.equal(els['monthly-hidden-drafts'].hidden,false);
+ await els['monthly-refresh'].fire('click');
+ assert.equal(els['monthly-hidden-runs'].children.length,1);
+ await actions('monthly-hidden-runs')[0].fire('click');
+ assert.equal(els['monthly-hidden-drafts'].hidden,true);
+ assert.equal(els['monthly-runs'].children.length,2);
+ assert.equal(calls.filter(c=>c.options?.method==='POST').length,0);
 });

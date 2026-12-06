@@ -2,7 +2,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
     'use strict';
 
     const role = host.dataset.forecastBoard;
-    const isStudyPreview = role === 'admin' && host.dataset.predictionSource === 'demo';
+    const isAdminAnalytics = role === 'admin' && host.dataset.predictionSource === 'current';
     const usesMhoLayout = role === 'mho' || role === 'admin';
     if (usesMhoLayout) host.classList.add('forecast-prediction-layout');
     const endpoint = '/api/' + role + '/operational-predictions';
@@ -91,16 +91,27 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
     const history = control('Version', [], () => load({ refresh: false }));
     const focusSource = () => (source.select.parentElement?.querySelector('.hi-select-trigger') || source.select).focus({ preventScroll: true });
     history.wrapper.hidden = true;
-    if (role === 'admin' && !isStudyPreview) {
+    if (role === 'admin' && !isAdminAnalytics) {
         source.select.id = 'admin-forecast-source';
         history.select.id = 'admin-forecast-version';
+        const sourceHelp = ['Operational predictions approved and published by Admin', 'Completed training runs available for review', 'Predictions from the study dataset'];
+        [...(source.select.options || source.select.children)].forEach((option, index) => {
+            if (!option.dataset) return;
+            option.dataset.title = option.textContent;
+            option.dataset.detail = sourceHelp[index];
+        });
         toolbar.append(source.wrapper, history.wrapper);
     }
+    const analyticsSource = control('Prediction source', [
+        ['published', 'Follow published predictions'],
+        ['demo', 'Current study preview'],
+    ], () => load({ refresh: false }));
+    if (isAdminAnalytics) toolbar.append(analyticsSource.wrapper);
     toolbar.append(meta);
     const pageHeading = usesMhoLayout ? host.querySelector?.('.mho-prediction-heading') : null;
     (pageHeading || host).append(toolbar);
     host.append(forecastBody);
-    if (role === 'admin' && !isStudyPreview) {
+    if (role === 'admin' && !isAdminAnalytics) {
         window.HealthIntelEncoding?.enhanceSelect(source.select);
         window.HealthIntelEncoding?.enhanceSelect(history.select, { allowEmpty: true });
     }
@@ -1249,7 +1260,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             (select?.parentElement.querySelector('.hi-select-trigger') || select)?.focus({ preventScroll: true });
         });
         forecastBody.replaceChildren(workspace);
-        if (role === 'admin' && !isStudyPreview && data.status !== 'demonstration') forecastBody.append(compare(data));
+        if (role === 'admin' && !isAdminAnalytics && data.status !== 'demonstration') forecastBody.append(compare(data));
         const resize = new ResizeObserver(entries => {
             const width = Math.floor(entries[0].contentRect.width);
             if (width === resize.width) return;
@@ -1294,24 +1305,29 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         meta.textContent = title;
     }
 
+    function isHiddenDraft(id) {
+        try { return window.localStorage.getItem('hi-hidden-prediction-draft:' + id) === '1'; }
+        catch { return false; }
+    }
+
     function showUnavailablePublication(selection, hasDrafts) {
         const draftView = selection === 'draft';
         const primary = !draftView && hasDrafts
             ? ['View latest draft', () => selectAdminSource('draft', true)]
             : ['Go to Model Training', () => window.HealthIntelAdminAnalytics.openTab('training')];
         adminStatusPanel(
-            draftView ? 'No saved drafts yet' : 'No predictions published yet',
-            draftView ? 'Completed training runs will appear here for Admin review.' :
+            draftView ? 'No visible saved drafts' : 'No predictions published yet',
+            draftView ? 'Completed training runs appear here. Restore hidden drafts in Training Results.' :
                 hasDrafts ? 'A saved draft is ready for Admin review. Published predictions will appear here after an operational version is approved.' :
                     'Complete reporting, then train and review an operational version in Model Training. Published versions will appear here.',
             primary,
-            ['View predictive preview', () => window.HealthIntelAdminAnalytics.openTab('predictive')]
+            ['View predictive preview', () => selectAdminSource('demo', true)]
         );
     }
 
     async function load({ refresh = true } = {}) {
         const token = ++sequence;
-        const selection = isStudyPreview ? 'demo' : role === 'admin' ? source.select.value : 'auto';
+        const selection = isAdminAnalytics ? analyticsSource.select.value : role === 'admin' ? source.select.value : 'auto';
         let hasDrafts = false;
         const keepView = refresh && usesMhoLayout && lastPredictionResponse !== null;
         if (!keepView) {
@@ -1325,13 +1341,13 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         host.setAttribute('aria-busy', 'true');
         try {
             const query = new URLSearchParams({ source: selection === 'draft' ? 'published' : selection });
-            if (role === 'admin' && !isStudyPreview && selection === 'demo') history.wrapper.hidden = true;
-            if (role === 'admin' && !isStudyPreview && selection !== 'demo') {
+            if (role === 'admin' && !isAdminAnalytics && selection === 'demo') history.wrapper.hidden = true;
+            if (role === 'admin' && !isAdminAnalytics && selection !== 'demo') {
                 const previous = history.select.value;
                 const { versions, active } = await request('/versions');
                 if (token !== sequence) return;
                 if (!Array.isArray(versions) || (active !== null && typeof active !== 'string')) throw Error('Invalid prediction versions.');
-                const drafts = versions.filter(version => version.status === 'ready');
+                const drafts = versions.filter(version => version.status === 'ready' && !isHiddenDraft(version.id));
                 hasDrafts = drafts.length > 0;
                 const choices = selection === 'draft' ? drafts : versions.filter(version => version.status === 'published' && version.id !== active);
                 const options = choices.map(version => {
@@ -1351,17 +1367,24 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 }
             }
             let data;
+            let usingStudyFallback = false;
             try {
                 data = await request('/overview?' + query);
             } catch (error) {
-                // Keep the open view if a background request fails temporarily.
-                if (keepView && error.code !== 'OPERATIONAL_PREDICTIONS_UNPUBLISHED' &&
-                    (!error.status || error.status >= 500)) return;
-                throw error;
+                if (isAdminAnalytics && selection === 'published' && error.code === 'OPERATIONAL_PREDICTIONS_UNPUBLISHED') {
+                    if (token !== sequence) return;
+                    data = await request('/overview?source=demo');
+                    usingStudyFallback = true;
+                } else {
+                    // Keep the open view if a background request fails temporarily.
+                    if (keepView && error.code !== 'OPERATIONAL_PREDICTIONS_UNPUBLISHED' &&
+                        (!error.status || error.status >= 500)) return;
+                    throw error;
+                }
             }
             if (!data) return;
             if (token !== sequence) return;
-            const response = usesMhoLayout ? JSON.stringify(data) : null;
+            const response = usesMhoLayout ? JSON.stringify({ data, usingStudyFallback }) : null;
             if (keepView && response === lastPredictionResponse) return;
             const isDemo = data.status === 'demonstration';
             const months = data.rows.flatMap(row => row.history.map(observation => observation.month)).sort();
@@ -1401,7 +1424,11 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     data.source === 'study dataset preview' ? historicalDataset :
                     data.source === 'uploaded preview' ? 'Uploaded dataset' : 'MHO case records from confirmed monthly reports'));
             }
-            if (selection === 'draft') items.push(element('p', 'Saved drafts show the prediction months calculated for each run. Open Current study preview to see the study forecast.', 'forecast-report-note'));
+            if (usingStudyFallback) items.push(element('p', 'No operational predictions have been published yet. Showing the study preview.', 'forecast-report-note'));
+            if (selection === 'draft') {
+                const note = data.source === 'operational' ? 'To publish the full three-month window, review this run in Training Results. Choosing a prediction month only changes the view.' : 'This draft is a preview. To publish a new three-month window, train on confirmed barangay reports and review the run in Training Results.';
+                items.push(element('p', note, 'forecast-report-note'));
+            }
             if (data.cutoff !== coverageEnd) items.push(entry('Last observed', formatMonth(data.cutoff)));
             if (data.missing && (role === 'admin' || !usesMhoLayout)) items.push(element('p', formatMonth(data.missing) + ' actual report unavailable in this predictive preview. Predictions use available historical patterns.', 'forecast-report-note'));
             if (data.next_update) {
@@ -1436,8 +1463,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 disposeDrawer();
                 forecastBody.replaceChildren();
             }
-            if (isStudyPreview) {
-                adminStatusPanel('Couldn’t load the predictive preview', 'Try again to refresh this view.', ['Retry', () => load()], null, true);
+            if (isAdminAnalytics) {
+                adminStatusPanel(selection === 'published' ? 'Couldn’t load predictions' : 'Couldn’t load the predictive preview', 'Try again to refresh this view.', ['Retry', () => load()], null, true);
             } else if (error.code === 'OPERATIONAL_PREDICTIONS_UNPUBLISHED') {
                 if (role === 'admin') showUnavailablePublication(selection, hasDrafts);
                 else meta.textContent = 'No operational predictions are published yet.';
@@ -1477,6 +1504,12 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
     const observer = new MutationObserver(onVisible);
     observer.observe(panel, { attributes: true, attributeFilter: ['class', 'hidden'] });
     if (view !== panel) observer.observe(view, { attributes: true, attributeFilter: ['class', 'hidden'] });
+    if (isAdminAnalytics) {
+        window.addEventListener?.('healthintel:predictions-published', () => {
+            analyticsSource.select.value = 'published';
+            if (visible) void load({ refresh: false });
+        });
+    }
     if (usesMhoLayout) {
         window.addEventListener?.('focus', () => {
             if (visible && !host.hasAttribute('aria-busy')) void load();

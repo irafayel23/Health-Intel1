@@ -975,6 +975,66 @@
     grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
     align-items: center;
 }
+[data-forecast-board="admin"] .forecast-control:has(#admin-forecast-source) {
+    width: min(15rem, 100%);
+}
+[data-forecast-board="admin"] .forecast-control:has(#admin-forecast-version) {
+    width: min(17.5rem, 100%);
+}
+.forecast-control .hi-select-trigger:is([aria-controls="admin-forecast-source-list"], [aria-controls="admin-forecast-version-list"]) {
+    justify-content: space-between !important;
+    text-align: start !important;
+    min-height: 42px;
+    padding: .5rem .7rem !important;
+    color: var(--fb-text) !important;
+    background: var(--fb-surface) !important;
+    border-color: var(--fb-border) !important;
+    border-radius: .55rem !important;
+}
+.forecast-control .hi-select-trigger:is([aria-controls="admin-forecast-source-list"], [aria-controls="admin-forecast-version-list"]):is(:focus-visible, [aria-expanded="true"]) {
+    border-color: var(--hi-form-accent) !important;
+}
+.forecast-control .hi-select-trigger:is([aria-controls="admin-forecast-source-list"], [aria-controls="admin-forecast-version-list"]) .hi-select-arrow {
+    background: transparent;
+    color: var(--fb-secondary);
+    width: 1rem;
+    height: 1rem;
+}
+.forecast-control .hi-select-trigger:is([aria-controls="admin-forecast-source-list"], [aria-controls="admin-forecast-version-list"]) > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.forecast-control .hi-select-trigger[aria-controls="admin-forecast-source-list"] > span:first-child > span + span {
+    display: none;
+}
+.hi-select-menu:has(:is(#admin-forecast-source-list, #admin-forecast-version-list)) {
+    padding: .25rem;
+    box-shadow: 0 8px 24px #0f172a24;
+}
+:is(#admin-forecast-source-list, #admin-forecast-version-list) .hi-select-option {
+    position: relative;
+    padding: .5rem 1.85rem .5rem .6rem;
+    overflow-wrap: anywhere;
+}
+#admin-forecast-source-list .hi-select-option > span + span {
+    margin-top: .1rem;
+    line-height: 1.3;
+}
+:is(#admin-forecast-source-list, #admin-forecast-version-list) .hi-select-option[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: .7rem .75rem auto auto;
+    width: .42rem;
+    height: .68rem;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+:is(#admin-forecast-source-list, #admin-forecast-version-list) .hi-select-option[data-active="true"] {
+    outline: 1px solid var(--hi-form-accent);
+    outline-offset: -1px;
+}
 .forecast-prediction-layout .prediction-model-info {
     width: 2.25rem;
     height: 2.25rem;

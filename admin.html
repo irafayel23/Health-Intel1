@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261115-comparison" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-map-shades" />
-    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-training-help" />
+    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-publication-drafts" />
     <link rel="stylesheet" href="assets/css/admin/admin-overview.css?v=1" />
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
       <script src="assets/js/shared/date-format.js"></script>
     <script defer src="assets/js/shared/daily-submissions.js?v=20261201-report-preview"></script>
-    <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261204-dialog-controls" />
+    <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261206-publication-drafts" />
   </head>
   <body class="hi-portal hi-role-readable">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
@@ -381,7 +381,7 @@
                     </section>
                   </div>
                   <div id="aa-panel-predictive" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-predictive" tabindex="0">
-                    <section class="forecast-board" data-forecast-board="admin" data-prediction-source="demo" aria-label="Monthly disease predictions">
+                    <section class="forecast-board" data-forecast-board="admin" data-prediction-source="current" aria-label="Monthly disease predictions">
                       <header class="forecast-page-heading mho-prediction-heading">
                         <div>
                           <h2 class="text-2xl font-bold tracking-tight text-foreground">Predictive Analytics</h2>
@@ -554,6 +554,11 @@
                         </div>
                         <div id="monthly-runs" class="admin-monthly-list"></div>
                         <div id="monthly-review" class="mt-4 space-y-3"></div>
+                        <details id="monthly-hidden-drafts" class="admin-monthly-past" hidden>
+                          <summary>Hidden drafts <span id="monthly-hidden-count"></span></summary>
+                          <p class="admin-monthly-run-context">Hidden on this browser. Restore a draft to show it here and in Saved drafts.</p>
+                          <div id="monthly-hidden-runs" class="admin-monthly-list"></div>
+                        </details>
                         <details id="monthly-past-attempts" class="admin-monthly-past" hidden>
                           <summary>Past attempts <span id="monthly-past-count"></span></summary>
                           <div id="monthly-past-runs" class="admin-monthly-list"></div>
@@ -692,7 +697,7 @@
     <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
     <script src="assets/js/shared/role-overview.js?v=20261206-training-tabs"></script>
     <script src="assets/js/admin/admin-shell.js?v=20261125-polish"></script>
-    <script src="assets/js/admin/operational-monthly.js?v=20261206-fresh-fit"></script>
+    <script src="assets/js/admin/operational-monthly.js?v=20261206-publication-drafts"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>
@@ -704,7 +709,7 @@
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261125-details"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261206-fresh-fit"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261206-publication-drafts"></script>
   </body>
 </html>
 

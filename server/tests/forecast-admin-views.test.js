@@ -10,8 +10,8 @@ const current = { id: '22222222-2222-4222-8222-222222222222', status: 'published
 const earlier = { id: '33333333-3333-4333-8333-333333333333', status: 'published', cutoff: '2026-08' };
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-function workspace(role, response, predictionSource) {
-    const calls = [], navigation = [];
+function workspace(role, response, predictionSource, hidden = new Set()) {
+    const calls = [], navigation = [], events = {};
     class Element {
         constructor(tag = 'div') {
             Object.assign(this, { tag, children: [], handlers: {}, dataset: {}, value: '', hidden: false, classes: new Set() });
@@ -31,7 +31,11 @@ function workspace(role, response, predictionSource) {
     host.dataset.forecastBoard = role;
     if (predictionSource) host.dataset.predictionSource = predictionSource;
     vm.runInNewContext(board, {
-        window: { HealthIntelAdminAnalytics: { openTab: tab => navigation.push(tab) } },
+        window: {
+            addEventListener: (name, fn) => { events[name] = fn; },
+            localStorage: { getItem: key => hidden.has(key.split(':').at(-1)) ? '1' : null },
+            HealthIntelAdminAnalytics: { openTab: tab => navigation.push(tab) }
+        },
         document: { querySelectorAll: () => [host], createElement: tag => new Element(tag) },
         Option: function(text, value) { return { text, value }; },
         MutationObserver: class { observe() {} }, URLSearchParams, AbortSignal,
@@ -43,7 +47,7 @@ function workspace(role, response, predictionSource) {
         }
     });
     return {
-        calls, navigation,
+        calls, navigation, events,
         source: () => host.children[0].children[0].children[0],
         version: () => host.children[0].children[1],
         meta: () => host.children[0].children.at(-1),
@@ -78,21 +82,45 @@ test('without saved drafts Admin can open training or the explicitly labelled de
     assert.deepEqual(view.actions().map(action => action.textContent), ['Go to Model Training', 'View predictive preview']);
     view.actions()[0].handlers.click();
     assert.deepEqual(view.navigation, ['training']);
-    view.actions()[1].handlers.click();
-    assert.deepEqual(view.navigation, ['training', 'predictive']);
-    assert.equal(view.calls.length, 1, 'the published tab only links to the separate preview');
+    await view.actions()[1].handlers.click();
+    assert.equal(view.source().value, 'demo');
+    assert.equal(view.calls.at(-1).searchParams.get('source'), 'demo');
 });
 
-test('the Admin Predictive Analytics tab requests the study preview directly and can retry', async () => {
-    const view = workspace('admin', () => ({ success: false, error: 'Fixture boundary', status: 503 }), 'demo');
+test('main Admin analytics follows publication and uses the study only before the first release', async () => {
+    let published = false;
+    const view = workspace('admin', url => {
+        if (url.searchParams.get('source') === 'published' && !published)
+            return { success: false, error: 'Unpublished', code: 'OPERATIONAL_PREDICTIONS_UNPUBLISHED', status: 409 };
+        return { success: false, error: 'Fixture boundary', status: 503 };
+    }, 'current');
     await settle();
-    assert.equal(view.calls.length, 1);
-    assert.equal(view.calls[0].pathname, '/api/admin/operational-predictions/overview');
-    assert.equal(view.calls[0].searchParams.toString(), 'source=demo');
-    assert.equal(view.panel().children[0].textContent, 'Couldn’t load the predictive preview');
-    await view.actions()[0].handlers.click();
-    assert.equal(view.calls.length, 2);
-    assert.equal(view.calls[1].searchParams.toString(), 'source=demo');
+    assert.deepEqual(view.calls.map(url => url.searchParams.get('source')), ['published', 'demo']);
+    view.source().value = 'demo';
+    view.source().handlers.change();
+    await settle();
+    published = true;
+    view.events['healthintel:predictions-published']();
+    await settle();
+    assert.equal(view.source().value, 'published');
+    assert.deepEqual(view.calls.map(url => url.searchParams.get('source')), ['published', 'demo', 'demo', 'published']);
+});
+
+test('a hidden draft stays out of the dropdown while published versions remain available', async () => {
+    const hidden = new Set([draft.id, earlier.id]);
+    const view = workspace('admin', url => url.pathname.endsWith('/versions')
+        ? { success: true, data: { active: current.id, versions: [draft, current, earlier] } }
+        : { success: false, error: 'Fixture boundary', status: 503 }, undefined, hidden);
+    await settle();
+    assert.deepEqual(view.version().children[0].children.map(item => item.value), ['', earlier.id]);
+    view.source().value = 'draft';
+    view.source().handlers.change();
+    await settle();
+    assert.equal(view.panel().children[0].textContent, 'No visible saved drafts');
+    hidden.delete(draft.id);
+    view.source().handlers.change();
+    await settle();
+    assert.equal(view.calls.at(-1).searchParams.get('version'), draft.id);
 });
 
 test('Published Predictions can open the current study preview directly without changing a saved version', async () => {
