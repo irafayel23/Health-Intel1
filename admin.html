@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261115-comparison" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-map-shades" />
-    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-csv-validation" />
+    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-csv-dialog" />
     <link rel="stylesheet" href="assets/css/admin/admin-overview.css?v=1" />
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -368,18 +368,14 @@
                         <div class="aa-actions"><button type="button" class="aa-primary" id="aa-export"><i data-lucide="download" aria-hidden="true"></i> Download historical CSV</button><button type="button" id="aa-template"><i data-lucide="file-text" aria-hidden="true"></i> CSV template</button></div>
                       </section>
                       <section class="aa-panel aa-upload-card" aria-labelledby="aa-upload-title">
-                        <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="upload"></i></span><div><h3 id="aa-upload-title">Upload dataset</h3><p>Check the CSV before saving a new version.</p></div></header>
-                        <form id="aa-upload-form" class="aa-upload">
-                          <div class="aa-file-field">
-                            <label for="aa-upload-file">Monthly case CSV</label>
-                            <p id="aa-upload-hint">Use the CSV template. Upload one .csv file, up to 250 KB.</p>
-                            <input id="aa-upload-file" type="file" accept=".csv,text/csv" aria-describedby="aa-upload-hint aa-upload-status" required>
-                            <div id="aa-upload-errors" class="aa-upload-errors" role="alert" hidden></div>
-                          </div>
-                          <div class="aa-actions"><button type="submit" id="aa-preview"><i data-lucide="scan-line" aria-hidden="true"></i> Preview CSV</button><button type="button" class="aa-primary" id="aa-save" disabled><i data-lucide="save" aria-hidden="true"></i> Save version</button></div>
-                        </form>
+                        <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="upload"></i></span><div><h3 id="aa-upload-title">Import monthly dataset</h3><p>Review the case counts before saving a dataset version.</p></div></header>
+                        <div class="aa-file-field aa-upload">
+                          <button type="button" class="aa-primary" id="aa-upload" aria-describedby="aa-upload-hint"><i data-lucide="upload" aria-hidden="true"></i> Upload CSV</button>
+                          <input id="aa-upload-file" type="file" accept=".csv,text/csv" hidden>
+                          <p id="aa-upload-hint">Use the CSV template. One .csv file, up to 250 KB.</p>
+                        </div>
                         <p id="aa-upload-status" class="aa-status aa-feedback" role="status"></p>
-                        <div id="aa-upload-sample" aria-label="Validated CSV preview" tabindex="-1" hidden></div>
+                        <div id="aa-upload-errors" class="aa-upload-errors" role="alert" hidden></div>
                       </section>
                     </div>
                     <section class="aa-panel" aria-labelledby="aa-versions-title">
@@ -623,6 +619,29 @@
     <!-- ============================================== -->
     <!-- MODALS -->
     <!-- ============================================== -->
+    <dialog id="aa-upload-dialog" class="admin-analytics aa-workspace aa-preview-dialog" aria-labelledby="aa-preview-title" aria-describedby="aa-preview-file">
+      <div class="aa-preview-layout">
+        <header class="aa-preview-header">
+          <div class="aa-card-heading">
+            <span class="aa-card-icon" aria-hidden="true"><i data-lucide="file-check"></i></span>
+            <div><h2 id="aa-preview-title" tabindex="-1" autofocus>CSV preview</h2><p id="aa-preview-file"></p></div>
+          </div>
+          <button type="button" id="aa-preview-close" class="aa-preview-close" aria-label="Close CSV preview">×</button>
+        </header>
+        <div class="aa-preview-body">
+          <p id="aa-preview-totals" class="aa-preview-totals"></p>
+          <p id="aa-preview-coverage" class="aa-preview-coverage"></p>
+          <p id="aa-preview-sample-note" class="aa-preview-sample-note"></p>
+          <div id="aa-upload-sample"></div>
+          <p id="aa-preview-status" class="aa-status aa-feedback" role="status"></p>
+        </div>
+        <footer class="aa-preview-footer">
+          <button type="button" id="aa-preview-cancel">Cancel</button>
+          <button type="button" class="aa-primary" id="aa-save" disabled><i data-lucide="save" aria-hidden="true"></i> Save version</button>
+        </footer>
+      </div>
+    </dialog>
+
     <div id="diseaseModal" role="dialog" aria-modal="true" aria-labelledby="disease-modal-title" tabindex="-1" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden">
       <div class="bg-white dark:bg-slate-900 rounded-xl shadow-xl w-full max-w-md overflow-hidden border border-slate-200 dark:border-slate-700">
         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-800">
@@ -657,7 +676,7 @@
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>
-    <script src="assets/js/admin/admin-analytics.js?v=20261206-csv-validation"></script>
+    <script src="assets/js/admin/admin-analytics.js?v=20261206-csv-dialog"></script>
     <script src="assets/js/shared/staff-access.js?v=4"></script>
     <script src="assets/js/admin/admin-records.js?v=20261204-admin-case-page-size"></script>
     <script src="assets/js/admin/admin-registry.js?v=20261107-dialog-actions"></script>
