@@ -32,7 +32,7 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="assets/js/shared/chart-theme.js?v=20261101-summary-cards"></script>
-    <link rel="stylesheet" href="assets/css/mho/mho-page.css?v=20261204-heading-size" />
+    <link rel="stylesheet" href="assets/css/mho/mho-page.css?v=20261206-archive-dialog" />
   
     <!-- Built with npm --prefix tools/styles run build:mho. -->
     <link rel="stylesheet" href="assets/css/mho/mho-utilities.css?v=20261113-dataset" />
@@ -435,7 +435,7 @@
           </div>
           <div id="walkin-tabs" class="mb-6 flex flex-wrap items-center justify-between gap-3">
             <button id="walkin-record-tab" type="button" aria-haspopup="dialog" aria-controls="walkin-record-panel" class="mho-walkin-icon mho-walkin-add"><i data-lucide="plus" class="h-5 w-5" aria-hidden="true"></i><span>Add Patient</span></button>
-            <div class="walkin-list-actions"><button id="walkin-archive-tab" type="button" class="mho-walkin-icon" aria-label="View archived cases" data-mho-hint="View archived cases" aria-pressed="false" aria-controls="walkin-recent-panel"><i data-lucide="archive" class="h-4 w-4" aria-hidden="true"></i></button>
+            <div class="walkin-list-actions"><button id="walkin-archive-tab" type="button" class="mho-walkin-icon" aria-label="View archived cases" data-mho-hint="View archived cases" aria-haspopup="dialog" aria-controls="walkin-archive-panel"><i data-lucide="archive" class="h-4 w-4" aria-hidden="true"></i></button>
             <button id="walkin-recent-tab" type="button" aria-label="Refresh assessments" data-mho-hint="Refresh assessments" class="mho-walkin-icon"><i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i></button></div>
           </div>
           <div id="walkin-recent-panel" class="walkin-panel walkin-card walkin-recent" aria-label="Your recent assessments" tabindex="0">
@@ -490,6 +490,25 @@
       </div>
     </main>
 
+    <div id="walkin-archive-panel" class="walkin-entry-overlay walkin-archive-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="walkin-archive-heading" tabindex="-1">
+      <section class="walkin-card walkin-archive-card">
+        <header class="walkin-archive-header">
+          <div><h2 id="walkin-archive-heading" tabindex="-1" data-modal-initial-focus>Archived Walk-in cases</h2>
+          <p>Cases archived from your account. Select a patient to open their history.</p></div>
+          <button id="walkin-archive-close" type="button" class="mho-walkin-icon" aria-label="Close archived cases">×</button>
+        </header>
+        <div id="walkin-archive-scroll" class="walkin-archive-scroll">
+          <p id="walkin-archive-status" class="walkin-archive-status" role="status"></p>
+          <div class="mho-directory-table" role="region" aria-label="Archived case records" tabindex="0">
+            <table class="walkin-table"><thead><tr><th scope="col">Date / time</th><th scope="col">Patient</th><th scope="col">Barangay</th><th scope="col">Visit type</th><th scope="col">Disease / condition</th><th scope="col">Case status</th></tr></thead><tbody id="walkin-archive-body"></tbody></table>
+          </div>
+        </div>
+        <footer class="walkin-archive-footer">
+          <div id="walkin-archive-pager" class="mho-numbered-pages mho-numbered-pages--compact"></div>
+          <button id="walkin-archive-done" type="button" class="hi-vital-button">Close</button>
+        </footer>
+      </section>
+    </div>
     <div id="walkin-record-panel" class="walkin-entry-overlay" role="dialog" aria-modal="true" aria-labelledby="walkin-dialog-title" tabindex="-1" hidden>
       <div class="walkin-entry-window">
         <header class="walkin-entry-heading"><div><h2 id="walkin-dialog-title">Add walk-in patient</h2></div><button id="walkin-dialog-close" type="button" aria-label="Close patient entry">×</button></header>
@@ -560,7 +579,7 @@
     <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>
     <script src="assets/js/mho/mho-insights.js?v=20261118-month-any-year"></script>
     <script src="assets/js/shared/patient-referrals.js?v=20261201-summary-widget"></script>
-    <script src="assets/js/mho/mho-walkins.js?v=20261204-rows-per-page"></script>
+    <script src="assets/js/mho/mho-walkins.js?v=20261206-archive-dialog"></script>
     <div id="mho-cursor-tooltip" aria-hidden="true"></div>
     <script src="assets/js/mho/mho-disease-review.js?v=20261115-review-refresh"></script>
     <script src="assets/js/shared/patient-case-download.js?v=20261120-placeholder"></script>

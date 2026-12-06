@@ -122,3 +122,42 @@
 #mho-walkin-form .walkin-required { color: #b91c1c; }
 .dark #mho-walkin-form .walkin-required { color: #fca5a5; }
 #walkin-referral-fields:has(#walkin-referral-reason[readonly]) #walkin-referral-reason-label .walkin-required { display: none; }
+
+.walkin-archive-overlay {
+    position:fixed;
+    inset:0;
+    z-index:1050;
+    align-items:center;
+    justify-content:center;
+    padding:clamp(.6rem, 3vw, 1.5rem);
+    background:rgb(15 23 42 / 50%);
+}
+.walkin-archive-overlay.hidden { display:none; }
+.walkin-archive-card {
+    display:grid;
+    grid-template-rows:auto minmax(0,1fr) auto;
+    width:min(100%, 67rem);
+    max-height:calc(100dvh - 2rem);
+    overflow:hidden;
+    color:hsl(var(--foreground));
+    box-shadow:0 20px 65px rgb(15 23 42 / 25%);
+}
+.walkin-archive-header, .walkin-archive-footer {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:.65rem;
+    padding:.95rem 1.1rem;
+}
+.walkin-archive-header { border-bottom:1px solid hsl(var(--border)); }
+.walkin-archive-header h2 { margin:0; font-size:1.12rem; font-weight:750; }
+.walkin-archive-header p, .walkin-archive-status { margin:.25rem 0 0; color:hsl(var(--muted-foreground)); font-size:.83rem; }
+.walkin-archive-header .mho-walkin-icon { flex:none; font-size:1.35rem; }
+.walkin-archive-scroll { overflow:auto; overscroll-behavior:contain; }
+.walkin-archive-status { padding:.55rem 1.1rem; }
+.walkin-archive-status:empty { display:none; }
+.walkin-archive-scroll .mho-directory-table { overflow-x:auto; }
+.walkin-archive-footer { border-top:1px solid hsl(var(--border)); flex-wrap:wrap; }
+.walkin-archive-footer .mho-numbered-pages { flex:1 1 25rem; margin:0; padding:0; }
+.walkin-archive-footer .hi-vital-button { margin-inline-start:auto; }
+.walkin-archive-footer .mho-numbered-pages:empty { display:none; }

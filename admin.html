@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261115-comparison" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-map-shades" />
-    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261130-shared-heatmap" />
+    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-csv-validation" />
     <link rel="stylesheet" href="assets/css/admin/admin-overview.css?v=1" />
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -372,13 +372,14 @@
                         <form id="aa-upload-form" class="aa-upload">
                           <div class="aa-file-field">
                             <label for="aa-upload-file">Monthly case CSV</label>
-                            <p id="aa-upload-hint">One CSV file, up to 250 KB.</p>
-                            <input id="aa-upload-file" type="file" accept=".csv,text/csv" aria-describedby="aa-upload-hint" required>
+                            <p id="aa-upload-hint">Use the CSV template. Upload one .csv file, up to 250 KB.</p>
+                            <input id="aa-upload-file" type="file" accept=".csv,text/csv" aria-describedby="aa-upload-hint aa-upload-status" required>
+                            <div id="aa-upload-errors" class="aa-upload-errors" role="alert" hidden></div>
                           </div>
                           <div class="aa-actions"><button type="submit" id="aa-preview"><i data-lucide="scan-line" aria-hidden="true"></i> Preview CSV</button><button type="button" class="aa-primary" id="aa-save" disabled><i data-lucide="save" aria-hidden="true"></i> Save version</button></div>
                         </form>
                         <p id="aa-upload-status" class="aa-status aa-feedback" role="status"></p>
-                        <div id="aa-upload-sample" hidden></div>
+                        <div id="aa-upload-sample" aria-label="Validated CSV preview" tabindex="-1" hidden></div>
                       </section>
                     </div>
                     <section class="aa-panel" aria-labelledby="aa-versions-title">
@@ -656,7 +657,7 @@
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>
-    <script src="assets/js/admin/admin-analytics.js?v=20261204-admin-datasets"></script>
+    <script src="assets/js/admin/admin-analytics.js?v=20261206-csv-validation"></script>
     <script src="assets/js/shared/staff-access.js?v=4"></script>
     <script src="assets/js/admin/admin-records.js?v=20261204-admin-case-page-size"></script>
     <script src="assets/js/admin/admin-registry.js?v=20261107-dialog-actions"></script>

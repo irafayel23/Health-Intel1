@@ -60,6 +60,10 @@ test('Admin preview and export keep historical, confirmed, incomplete and missin
 
         const raw = csv([october]);
         const preview = api.preview(raw);
+        const invalid = csv(['2026-10,Alegria,Cough,ten', '2026-10,Other,Cough,1']);
+        const errors = /CSV line 2: Cases: use a whole case count[^\n]+\nCSV line 3: Barangay: Unknown barangay/;
+        assert.throws(() => api.preview(invalid), errors);
+        await assert.rejects(api.save(invalid, preview.id, {system_id:'ADM-TEST',role:'admin'}), errors);
         assert.equal((await api.datasets()).versions.length,0);
         await assert.rejects(api.save(raw, 'wrong', {system_id:'ADM-TEST',role:'admin'}),/changed/);
         const saved = await api.save(raw,preview.id,{system_id:'ADM-TEST',role:'admin'});

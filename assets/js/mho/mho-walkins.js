@@ -1,8 +1,11 @@
 (() => {
     const api='http://localhost:3000',field=id=>document.getElementById(id),value=id=>field(id).value.trim();
     const todayInManila=()=>HealthIntelDate.todayInManila();
-    let categories=[],matches=[],optionsReady=false,isSaving=false,matchTimer,matchRequest,matchVersion=0,recentVersion=0,returnCase=null,openVersion=0;
-    let recentRows=[],viewingArchive=false,recentPageSize;
+    let categories=[],matches=[],optionsReady=false,isSaving=false,matchTimer,matchRequest,matchVersion=0,returnCase=null,openVersion=0;
+    const assessments = {
+        recent: { rows:[], version:0, archived:false, label:'Recent assessment pages' },
+        archive: { rows:[], version:0, archived:true, label:'Archived case pages' }
+    };
     const returning=()=>returnCase!==null||['New admission','Follow-up visit'].includes(value('walkin-nature'));
     let step=0,patientPicker,activeReferral=null,draftEdited=false;
     const stepLabels=['Patient','Assessment','Measurements','Condition & remarks'];
@@ -188,16 +191,16 @@
             blood_pressure:value('walkin-bp'),temperature_c:value('walkin-temperature'),height_cm:value('walkin-height'),weight_kg:value('walkin-weight')},
             condition};
     }
-    function renderRecent(page=1) {
-        const body=field('walkin-recent-body'),pager=field('walkin-recent-pager');
-        const pageSize=recentPageSize??mhoDefaultPageSize;
+    function renderAssessments(key, page=1) {
+        const { rows, archived, label, size = mhoDefaultPageSize } = assessments[key];
+        const body=field('walkin-'+key+'-body'),pager=field('walkin-'+key+'-pager');
         body.replaceChildren();
-        if(!recentRows.length){
+        if(!rows.length){
             const cell=body.insertRow().insertCell();
-            cell.colSpan=6;cell.textContent=viewingArchive?'No archived cases entered by this account.':'No assessments or older cases entered by this account yet.';
+            cell.colSpan=6;cell.textContent=archived?'No archived cases entered by this account.':'No assessments or older cases entered by this account yet.';
             pager.replaceChildren();return;
         }
-        for(const {item,isVisit} of recentRows.slice((page-1)*pageSize,page*pageSize)){
+        for(const {item,isVisit} of rows.slice((page-1)*size,page*size)){
             const row=body.insertRow(),date=HealthIntelDate.formatCaseDate(isVisit?item.consultation_date:item.date_recorded);
             const caseId=isVisit?item.case_id:item.id;
             const id=Number(item.resident_id ?? caseId),kind=item.resident_id==null?'legacy':'resident';
@@ -240,27 +243,38 @@
             badge.textContent = status;
             row.insertCell().append(badge);
         }
-        renderMhoPages(pager,page,Math.ceil(recentRows.length/pageSize),'Recent assessment pages',pageSize);
+        renderMhoPages(pager,page,Math.ceil(rows.length/size),label,size);
     }
 
-    async function loadRecent() {
-        const version=++recentVersion,body=field('walkin-recent-body');
-        field('walkin-archive-tab').setAttribute('aria-pressed',String(viewingArchive));
-        const archiveLabel=viewingArchive?'Back to recent assessments':'View archived cases';
-        field('walkin-archive-tab').setAttribute('aria-label',archiveLabel);
-        field('walkin-archive-tab').dataset.mhoHint=archiveLabel;
-        field('walkin-list-heading').textContent=viewingArchive?'Your archived cases':'Your recent assessments';
-        field('walkin-list-help').textContent=viewingArchive?'Cases entered by your account that have been archived. Select a patient name to review the history.':'Recent visits saved by your account and older case entries. Select a patient name to open the case.';
-        recentRows=[];body.replaceChildren();field('walkin-recent-pager').replaceChildren();
-        const loading=body.insertRow().insertCell();loading.colSpan=6;loading.textContent='Loading recent assessments…';
+    const loadRecent = () => loadAssessments('recent');
+
+    async function loadAssessments(key) {
+        const state = assessments[key], version = ++state.version;
+        const body = field('walkin-'+key+'-body'), pager = field('walkin-'+key+'-pager');
+        const status = state.archived ? field('walkin-archive-status') : null;
+        const label = state.archived ? 'archived cases' : 'recent assessments';
+        state.rows = [];
+        pager.replaceChildren();
+        const message = text => {
+            body.replaceChildren();
+            const cell = body.insertRow().insertCell();
+            cell.colSpan = 6;
+            cell.textContent = text;
+            if (status) status.textContent = text;
+        };
+        message('Loading '+label+'…');
         try {
-            const response=await fetch(`${api}/api/mho/walk-in-cases${viewingArchive ? "?archived=true" : ""}`),result=await response.json();
-            if(version!==recentVersion)return;
-            if(!response.ok||!result.success)throw Error(result.error||'Recent assessments could not be loaded.');
-            recentRows=[...(result.visits||[]).map(item=>({item,isVisit:true})),
-                ...result.data.filter(row=>viewingArchive||!row.has_visits).map(item=>({item,isVisit:false}))];
-            renderRecent();
-        }catch(error){if(version!==recentVersion)return;body.replaceChildren();const cell=body.insertRow().insertCell();cell.colSpan=6;cell.textContent=error.message||'Recent assessments could not be loaded.';}
+            const response = await fetch(api+'/api/mho/walk-in-cases'+(state.archived ? '?archived=true' : ''));
+            const result = await response.json();
+            if (version !== state.version) return;
+            if (!response.ok || !result.success) throw Error(result.error || 'Could not load '+label+'.');
+            state.rows = [...(result.visits || []).map(item => ({item,isVisit:true})),
+                ...result.data.filter(row => state.archived || !row.has_visits).map(item => ({item,isVisit:false}))];
+            if (status) status.textContent = state.rows.length === 1 ? '1 archived case' : state.rows.length+' archived cases';
+            renderAssessments(key);
+        } catch(error) {
+            if (version === state.version) message(error.message || 'Could not load '+label+'.');
+        }
     }
     function closeEntry(){
         if(isSaving)return;
@@ -286,26 +300,40 @@
         const modal=field('walkin-record-panel');
         field('walkin-record-tab').addEventListener('click',()=>openWalkIn(modal));
         field('walkin-recent-tab').addEventListener('click',loadRecent);
-        field('walkin-archive-tab').addEventListener('click',()=>{viewingArchive=!viewingArchive;loadRecent();});
-        window.addEventListener('health-intel:cases-changed',loadRecent);
-        field('walkin-recent-body').addEventListener('click',event=>{
-            const row=event.target.closest('[data-history-id]');
-            if(row)window.HealthIntelMhoPatients.open(row.dataset.historyKind, Number(row.dataset.historyId), { walkInCaseId: Number(row.dataset.caseId) });
+        const archive = field('walkin-archive-panel');
+        field('walkin-archive-tab').addEventListener('click', () => {
+            HealthIntelModal.open(archive);
+            void loadAssessments('archive');
         });
-        field('walkin-recent-pager').addEventListener('change',event=>{
-            if(!event.target.hasAttribute('data-mho-page-size'))return;
-            const selected=Number(event.target.value);
-            if(!mhoPageSizes.includes(selected))return;
-            recentPageSize=selected;
-            renderRecent();
-            field('walkin-recent-pager').querySelector('[data-mho-page-size]')?.focus({preventScroll:true});
+        for (const id of ['walkin-archive-close','walkin-archive-done']) {
+            field(id).addEventListener('click', () => HealthIntelModal.close(archive));
+        }
+        window.addEventListener('health-intel:cases-changed', () => {
+            void loadRecent();
+            if (!archive.classList.contains('hidden')) void loadAssessments('archive');
         });
-        field('walkin-recent-pager').addEventListener('click',event=>{
-            const button=event.target.closest('[data-mho-page]');
-            if(!button || button.disabled || button.getAttribute('aria-current')==='page')return;
-            renderRecent(Number(button.dataset.mhoPage));
-            globalThis.HealthIntelPagination?.showStart('walkin-recent-body');
-        });
+        for (const key of ['recent','archive']) {
+            const body = field('walkin-'+key+'-body'), pager = field('walkin-'+key+'-pager');
+            body.addEventListener('click', event => {
+                const row = event.target.closest('[data-history-id]');
+                if (row) window.HealthIntelMhoPatients.open(row.dataset.historyKind, Number(row.dataset.historyId),
+                    { walkInCaseId:Number(row.dataset.caseId) });
+            });
+            pager.addEventListener('change', event => {
+                if (!event.target.hasAttribute('data-mho-page-size')) return;
+                const size = Number(event.target.value);
+                if (!mhoPageSizes.includes(size)) return;
+                assessments[key].size = size;
+                renderAssessments(key);
+                pager.querySelector('[data-mho-page-size]')?.focus({preventScroll:true});
+            });
+            pager.addEventListener('click', event => {
+                const button = event.target.closest('[data-mho-page]');
+                if (!button || button.disabled || button.getAttribute('aria-current') === 'page') return;
+                renderAssessments(key, Number(button.dataset.mhoPage));
+                globalThis.HealthIntelPagination?.showStart(body, key === 'archive' ? field('walkin-archive-scroll') : undefined);
+            });
+        }
         field('walkin-dialog-close').addEventListener('click',closeEntry);
         field('walkin-cancel').addEventListener('click',closeEntry);
     }

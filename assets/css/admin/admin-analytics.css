@@ -346,3 +346,18 @@
 .admin-monthly-results:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 
 .aa-coverage > span { display: block; }
+
+.aa-workspace .aa-upload-errors {
+    margin-top:.75rem;
+    padding:.7rem .85rem;
+    border:1px solid color-mix(in srgb,var(--aa-danger) 28%,transparent);
+    border-radius:.65rem;
+    color:var(--aa-danger);
+    background:var(--aa-danger-bg);
+    font-size:.86rem;
+    overflow-wrap:anywhere;
+}
+.aa-workspace .aa-upload-errors ul { margin:.35rem 0 0; padding-inline-start:1.15rem; list-style:disc; }
+.aa-workspace .aa-upload-errors li + li { margin-top:.3rem; }
+.aa-workspace #aa-upload-sample { margin-top:1rem; }
+.aa-workspace #aa-upload-sample h4 { margin:0; font-size:.94rem; font-weight:700; }

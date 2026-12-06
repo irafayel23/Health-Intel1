@@ -3,7 +3,7 @@
     if (!$('tabs')) return;
     const endpoint = () => (window.HealthIntel?.apiOrigin || 'http://localhost:3000') + '/api/admin/analytics';
     const fmt = value => value == null ? '—' : Number(value).toLocaleString('en-PH', {maximumFractionDigits: 1});
-    let metadata, dataRequest, upload, preview;
+    let metadata, dataRequest, preview, checkingUpload = false, savingUpload = false;
 
     function node(tag, value) {
         const element = document.createElement(tag);
@@ -107,51 +107,85 @@
             finally {button.disabled = false;}
         };
     }
+    function syncUploadButtons() {
+        $('preview').disabled = checkingUpload || savingUpload;
+        $('save').disabled = !preview || checkingUpload || savingUpload;
+    }
     function invalidatePreview() {
         preview = null;
-        $('save').disabled = true;
+        $('upload-sample').replaceChildren();
         $('upload-sample').hidden = true;
+        $('upload-errors').replaceChildren();
+        $('upload-errors').hidden = true;
+        $('upload-file').removeAttribute('aria-invalid');
+        $('upload-file').setAttribute('aria-describedby', 'aa-upload-hint aa-upload-status');
+        status('upload-status','');
+        syncUploadButtons();
+    }
+    function showUploadError(message) {
+        const issues = $('upload-errors');
+        const list = node('ul');
+        for (const line of message.split('\n').filter(Boolean)) list.append(node('li', line));
+        issues.replaceChildren(node('strong', 'CSV could not be saved'), list);
+        issues.hidden = false;
+        $('upload-file').setAttribute('aria-invalid', 'true');
+        $('upload-file').setAttribute('aria-describedby', 'aa-upload-hint aa-upload-errors');
         status('upload-status','');
     }
-    $('upload-file').addEventListener('change',invalidatePreview);
-    $('upload-form').addEventListener('submit',busy($('preview'),'upload-status',async () => {
+    $('upload-file').addEventListener('change', invalidatePreview);
+    $('upload-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        if (checkingUpload || savingUpload) return;
         invalidatePreview();
         const file = $('upload-file').files[0];
-        if (!file || file.size > 256000) throw Error('Choose a CSV file up to 250 KB.');
-        status('upload-status','Checking CSV…');
-        const text = await file.text();
-        const result = await request('/datasets/preview',{method:'POST',headers:{'Content-Type':'text/csv'},body:text});
-        if ($('upload-file').files[0] !== file) return;
-        upload = text;
-        preview = result;
-        const sampleTable = table(['Month','Barangay','Disease','Cases'], result.sample.map(r=>[r.Date,r.Barangay,r.Disease,fmt(r.Cases)]));
-        const sampleNote = result.sample.length < result.rows ?
-            'Showing the first ' + fmt(result.sample.length) + ' rows. The whole file was checked.' :
-            'Showing all ' + fmt(result.rows) + ' rows.';
-        const note = node('p', sampleNote);
-        note.className = 'aa-status aa-training-note';
-        $('upload-sample').replaceChildren(note, sampleTable);
-        $('upload-sample').hidden = false;
-        $('save').disabled = false;
-        status('upload-status', 'Valid CSV · ' + fmt(result.rows) + ' rows · ' + fmt(result.cases) + ' cases. ' + [coverageLine(result),
-            result.trainingRange ? 'Eligible for a SARIMA preview.' : 'Training needs 45 complete months in a row.'
-        ].filter(Boolean).join(' · '));
-    }));
-    $('save').addEventListener('click',async () => {
-        if (!preview) return;
-        const id = preview.id;
-        const text = upload;
-        const decision = await Swal.fire({icon:'question',title:'Save this dataset version?',text:'This keeps the existing datasets and published predictions.',showCancelButton:true,focusCancel:true,confirmButtonText:'Save version'});
-        if (!decision.isConfirmed || preview?.id !== id) return;
-        $('save').disabled = true;
+        checkingUpload = true;
+        syncUploadButtons();
         try {
-            const saved = await request('/datasets/save?preview=' + id,{method:'POST',headers:{'Content-Type':'text/csv'},body:text});
-            if (preview?.id === id) invalidatePreview();
-            status('upload-status',saved.label + ' is saved.');
-            await getData(true);
-        } catch (error) {
-            $('save').disabled = !preview;
-            status('upload-status',error.message,true);
+            if (!file || !/\.csv$/i.test(file.name)) throw Error('Choose a file with a .csv extension.');
+            if (!file.size) throw Error('The CSV file is empty.');
+            if (file.size > 256000) throw Error('This CSV is larger than 250 KB. Choose a smaller file.');
+            status('upload-status','Checking the entire CSV…');
+            const text = await file.text();
+            if ($('upload-file').files[0] !== file) return;
+            const result = await request('/datasets/preview',{method:'POST',headers:{'Content-Type':'text/csv'},body:text});
+            if ($('upload-file').files[0] !== file) return;
+            const sampleTable = table(['Month','Barangay','Disease','Cases'],result.sample.map(row=>[row.Date,row.Barangay,row.Disease,fmt(row.Cases)]));
+            const title = node('h4','CSV preview');
+            const note = node('p',result.sample.length < result.rows ? 'Showing the first '+fmt(result.sample.length)+' validated rows.' : 'Showing all '+fmt(result.rows)+' validated rows.');
+            note.className = 'aa-status aa-training-note';
+            $('upload-sample').replaceChildren(title, note, sampleTable);
+            $('upload-sample').hidden = false;
+            preview = { id:result.id, file, text };
+            status('upload-status','Ready to save · '+fmt(result.rows)+' rows · '+fmt(result.cases)+' cases. '+[coverageLine(result),
+                result.trainingRange ? 'Eligible for a SARIMA preview.' : 'Training needs 45 complete months in a row.'
+            ].filter(Boolean).join(' · '));
+        } catch(error) {
+            if ($('upload-file').files[0] === file) showUploadError(error.message);
+        } finally {
+            checkingUpload = false;
+            syncUploadButtons();
+        }
+    });
+    $('save').addEventListener('click', async () => {
+        if (!preview || checkingUpload || savingUpload) return;
+        const checked = preview;
+        savingUpload = true;
+        syncUploadButtons();
+        try {
+            const decision = await Swal.fire({icon:'question',title:'Save this dataset version?',text:'Save the validated CSV as a new dataset version.',showCancelButton:true,focusCancel:true,confirmButtonText:'Save version'});
+            if (!decision.isConfirmed || preview !== checked || $('upload-file').files[0] !== checked.file) return;
+            $('upload-file').disabled = true;
+            const saved = await request('/datasets/save?preview='+encodeURIComponent(checked.id),{method:'POST',headers:{'Content-Type':'text/csv'},body:checked.text});
+            invalidatePreview();
+            status('upload-status',saved.label+' is saved.');
+            void getData(true).catch(error => status('versions-status',error.message,true));
+        } catch(error) {
+            invalidatePreview();
+            showUploadError(error.message);
+        } finally {
+            savingUpload = false;
+            $('upload-file').disabled = false;
+            syncUploadButtons();
         }
     });
     for (const [id, path, name] of [['export','/historical.csv','health-intel-historical-cases.csv'],['template','/template.csv','health-intel-dataset-template.csv']]) {

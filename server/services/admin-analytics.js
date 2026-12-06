@@ -22,13 +22,14 @@ const dateRange = (start, end) => {
 };
 
 function readUpload(text, latest = currentMonth()) {
-    if (typeof text !== 'string' || !text.trim() || Buffer.byteLength(text) > maxBytes) {
+    if (typeof text !== 'string' || !text.trim()) throw fail('The CSV file is empty.');
+    if (Buffer.byteLength(text) > maxBytes) {
         throw fail('Choose a CSV file up to 250 KB.');
     }
     let rows;
     try {
         rows = parse(text, {
-            bom: true, skip_empty_lines: true, trim: true, max_record_size: 512,
+            bom: true, skip_empty_lines: true, trim: true, max_record_size: 512, info: true,
             columns: header => {
                 if (![4, 5].includes(header.length) || header.some((value, index) => value !== acceptedHeaders[index])) {
                     throw fail('Use these CSV headers: Date, Barangay, Disease, Cases, and optional Source.');
@@ -38,22 +39,39 @@ function readUpload(text, latest = currentMonth()) {
         });
     } catch (error) {
         if (error.status) throw error;
-        throw fail('Could not read the CSV. Check its columns and quoting.');
+        const at = Number.isSafeInteger(error.lines) ? ' at line ' + error.lines : '';
+        throw fail('Could not read the CSV' + at + '. Check the number of columns and quotation marks.');
     }
     if (!rows.length) throw fail('The CSV has no case-count rows.');
-    const seen = new Set();
-    return rows.map((row, index) => {
+    const seen = new Set(), validRows = [], issues = [];
+    let invalidRows = 0;
+    for (const { record:row, info } of rows) {
         const key = keyFor(row);
-        const prefix = 'Data row ' + (index + 1) + ': ';
-        if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(row.Date) || row.Date < '2023-01' || row.Date >= latest) throw fail(prefix + 'Use a completed month from January 2023 onward (YYYY-MM).');
-        if (!BARANGAYS.includes(row.Barangay)) throw fail(prefix + 'Unknown barangay.');
-        if (!DISEASES.includes(row.Disease)) throw fail(prefix + 'Unknown disease category.');
-        if (!/^\d+$/.test(row.Cases) || !Number.isSafeInteger(Number(row.Cases)) || Number(row.Cases) > 1000000) throw fail(prefix + 'Use a whole case count from 0 to 1,000,000.');
-        if (seen.has(key)) throw fail(prefix + 'Duplicate month, barangay and disease.');
+        const problems = [];
+        if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(row.Date) || row.Date < '2023-01' || row.Date >= latest) {
+            problems.push('Date: use a completed month from January 2023 onward (YYYY-MM).');
+        }
+        if (!BARANGAYS.includes(row.Barangay)) problems.push('Barangay: Unknown barangay. Use a name from the template.');
+        if (!DISEASES.includes(row.Disease)) problems.push('Disease: Unknown disease category. Use a category from the template.');
+        if (!/^\d+$/.test(row.Cases) || !Number.isSafeInteger(Number(row.Cases)) || Number(row.Cases) > 1000000) {
+            problems.push('Cases: use a whole case count from 0 to 1,000,000.');
+        }
+        if (seen.has(key)) problems.push('Duplicate month, barangay and disease. Keep one row for each combination.');
         seen.add(key);
+        if (problems.length) {
+            invalidRows++;
+            if (issues.length < 8) issues.push('CSV line ' + info.lines + ': ' + problems.join(' '));
+            continue;
+        }
         const source = row.Source === 'Synthetic demonstration' ? row.Source : 'Uploaded, unverified';
-        return { Date: row.Date, Barangay: row.Barangay, Disease: row.Disease, Cases: Number(row.Cases), Source: source };
-    }).sort(compare);
+        validRows.push({ Date:row.Date, Barangay:row.Barangay, Disease:row.Disease, Cases:Number(row.Cases), Source:source });
+    }
+    if (invalidRows) {
+        const remainder = invalidRows - issues.length;
+        if (remainder) issues.push(remainder + (remainder === 1 ? ' more row needs correction.' : ' more rows need correction.'));
+        throw fail(issues.join('\n'));
+    }
+    return validRows.sort(compare);
 }
 
 function coverage(rows, first, last) {
