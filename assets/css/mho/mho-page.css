@@ -151,12 +151,16 @@
 }
 .walkin-archive-header { border-bottom:1px solid hsl(var(--border)); }
 .walkin-archive-header h2 { margin:0; font-size:1.12rem; font-weight:750; }
+.walkin-archive-header h2:focus { outline:none; }
 .walkin-archive-header p, .walkin-archive-status { margin:.25rem 0 0; color:hsl(var(--muted-foreground)); font-size:.83rem; }
 .walkin-archive-header .mho-walkin-icon { flex:none; font-size:1.35rem; }
 .walkin-archive-scroll { overflow:auto; overscroll-behavior:contain; }
 .walkin-archive-status { padding:.55rem 1.1rem; }
 .walkin-archive-status:empty { display:none; }
 .walkin-archive-scroll .mho-directory-table { overflow-x:auto; }
+#walkin-archive-body small { display:block; margin-top:2px; color:hsl(var(--muted-foreground)); }
+#walkin-archive-body .mho-patient-open { color:#1d4ed8; text-decoration:underline; text-underline-offset:3px; }
+.dark #walkin-archive-body .mho-patient-open { color:#93c5fd; }
 .walkin-archive-footer { border-top:1px solid hsl(var(--border)); flex-wrap:wrap; }
 .walkin-archive-footer .mho-numbered-pages { flex:1 1 25rem; margin:0; padding:0; }
 .walkin-archive-footer .hi-vital-button { margin-inline-start:auto; }
