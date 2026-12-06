@@ -289,3 +289,12 @@ test('15-minute idle policy warns, renews via Stay signed in, and returns to sig
     assert.equal(storage.has("health_intel_token"), false);
     assert.equal(body.children.length, 0);
 });
+
+test('a signed-in forecast request keeps the unpublished code without ending the Admin session', async () => {
+ const p = portal('admin');
+ await settle();
+ p.setResponse(async () => new Response(JSON.stringify({code:'OPERATIONAL_PREDICTIONS_UNPUBLISHED',error:'No operational predictions yet.'}), {status:409}));
+ await assert.rejects(p.sandbox.window.fetch('http://localhost:3000/api/admin/operational-predictions/overview?source=published'),
+   {status:409,code:'OPERATIONAL_PREDICTIONS_UNPUBLISHED'});
+ assert.equal(p.locked(), false);
+});

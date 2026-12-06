@@ -234,7 +234,7 @@
                 if (pageRole) lockPortal(detail.code === 'SESSION_INACTIVE' ? 'IDLE_TIMEOUT' : detail.reason);
                 else if (sessionStorage.getItem(tokenKey) === token) signInAgain();
             }
-            throw Object.assign(new Error(detail.error || `Request failed (${response.status}). Please try again.`), { status: response.status });
+            throw Object.assign(new Error(detail.error || `Request failed (${response.status}). Please try again.`), { status: response.status, code: typeof detail.code === 'string' ? detail.code : undefined });
         }
         return response;
     };

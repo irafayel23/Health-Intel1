@@ -8348,3 +8348,7 @@ Added server/services/operational-cmp.js, server/forecasting/conditional-cmp/fro
 2026-12-06T17:30:44+08:00 | Identity unconfirmed | REMOVE-ADMIN-PREDICTION-SOURCE | In progress. Remove the source dropdown from the main Admin Predictive Analytics view and preserve operational publication behavior.
 
 2026-12-06T17:37:02+08:00 | Identity unconfirmed | REMOVE-ADMIN-PREDICTION-SOURCE | Removed the source switch from main Admin Predictive Analytics. Both main prediction pages follow the active operational version and check for a new version every 30 seconds while open. Training Results publishes eligible new versions and switches to eligible previous publications. Study preview stays available in Published Predictions. Passed 34 focused tests. No live publication was attempted. Writer released.
+
+2026-12-06T17:40:41+08:00 | Identity unconfirmed | PREDICTION-FALLBACK-AZURE | Preserve structured API error codes in the authenticated fetch wrapper so Admin Predictive Analytics can handle an unpublished forecast. Added authenticated request regression coverage. In progress.
+
+PREDICTION-FALLBACK-AZURE completed in the release checkout. 47 tests passed, including authenticated error propagation and forecast fallback. Writer released.
