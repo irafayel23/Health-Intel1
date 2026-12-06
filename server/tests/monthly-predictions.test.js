@@ -139,14 +139,13 @@ test('operational workflow: completeness, frozen run, honest publication, outcom
  async function expectPublication(version){
   const m=await request('mho','prediction?disease=Cough&barangay=Salvacion');
   const b=await request('bhw','prediction?disease=Cough');
-  for(const r of [m,b]){
+  assert.equal(b.status,403);
+  for(const r of [m]){
    assert.equal(r.status,200);assert.equal(r.data.provenance.version,version);
    assert.equal(r.data.context.main_target,'2026-10');
    assert.equal(r.data.experimental_probability.status,version===alternate?'available':'unavailable');
    if(version===alternate)assert.equal(r.data.experimental_probability.binding.sarima_version,alternate);
   }
-  assert.deepEqual(b.data.view,m.data.view);
-  assert.deepEqual(b.data.experimental_probability,m.data.experimental_probability);
   assert.equal((await request('bhw','prediction?disease=Cough&barangay=Caliban')).status,400);
   assert.equal((await request('bhw','prediction?disease=Cough&run_id='+waiting.id)).status,400);
  }

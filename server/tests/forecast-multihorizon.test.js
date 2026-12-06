@@ -68,17 +68,18 @@ test('planning rules use the selected forecast month and leave missing compariso
     assert.deepEqual(prediction(view, null, undefined, '2026-12'), []);
 });
 
-test('all BHW assignments restrict the resulting history, forecasts and scoped probabilities', () => {
+test('internal demo scoping remains intact and predictive endpoints authorize Admin and MHO only', () => {
     for (const barangay of D.BARANGAYS) {
         const board = sample('delayed', barangay);
         assert.equal(board.barangay, barangay);
         assert.equal(board.rows.length, 10);
         assert.ok(board.rows.every(row => row.barangay===barangay));
     }
-    for (const role of ['admin','mho','bhw']) {
+    for (const role of ['admin','mho']) {
         const url='/'+role+'/operational-predictions/overview';
         assert.deepEqual(access.rules.find(([method, regex]) => method==='GET'&&regex.test(url))[2],[role]);
     }
+    assert.equal(access.rules.some(([method, pattern])=>method==='GET'&&pattern.test('/bhw/operational-predictions/overview')),false);
 });
 
 test('target-month comparisons require complete reports and preserve the original issued estimate', () => {
@@ -149,10 +150,7 @@ test('automatic viewer selection replays the demo only with an opt-in and no pub
         assert.equal(mho.rows.length, 70);
         assert.equal(mho.rows.flatMap(row => row.estimates).filter(estimate =>
             Number.isFinite(estimate.mean) && Array.isArray(estimate.probability?.distribution)).length, 210);
-        const bhw = (await load('bhw')).data;
-        assert.equal(bhw.status, 'demonstration');
-        assert.equal(bhw.barangay, 'Alegria');
-        assert.ok(bhw.rows.every(row => row.barangay === 'Alegria'));
+        assert.equal((await load('bhw')).success,false);
 
         const mhoStudy = (await load('mho')).data;
         const adminStudy = (await load('admin', 'demo')).data;
@@ -179,9 +177,9 @@ test('automatic viewer selection replays the demo only with an opt-in and no pub
         assert.deepEqual(local.data.rows, mho.rows);
 
         result = published;
-        for (const role of ['mho','bhw']) {
-            assert.equal((await load(role)).data.status, 'published');
-            assert.deepEqual((await load(role)).data.targets.map(row => row.target), ['2026-11','2026-12','2027-01']);
+        for (const role of ['mho','admin']) {
+            assert.equal((await load(role,role==='admin'?'published':'auto')).data.status, 'published');
+            assert.deepEqual((await load(role,role==='admin'?'published':'auto')).data.targets.map(row => row.target), ['2026-11','2026-12','2027-01']);
         }
         result = broken;
         assert.equal((await load('mho')).success, false);
@@ -207,4 +205,14 @@ test('April preview requires a later completed cutoff and fits within four month
     assert.throws(()=>previewPredictionStart('2026-11',MIXED,'2027-02'),/one or two months/);
     assert.throws(()=>previewPredictionStart(cutoff,'operational','2027-02'),/preview prediction window/);
     assert.equal(previewPredictionStart(cutoff,MIXED,'2027-01'),undefined);
+});
+
+test('issued COM-Poisson scores use only observations with saved distributions',()=>{
+    const {scoreOutcomes}=require('../services/operational-cmp');
+    const row={disease:'Cough',barangay:'Alegria',horizon:2,positive:.75,range80:[0,2],range95:[0,2],probabilities:[.25,.5,.25]};
+    const outcome={disease:'Cough',barangay:'Alegria',actual:1};
+    const result=scoreOutcomes({rows:[row]},2,[outcome,{...outcome,barangay:'Minoyan'}]);
+    assert.deepEqual(result,{count:1,brier_positive:.0625,log_loss:Math.log(2),zero_probability:0,rps:.125,coverage80:1,coverage95:1});
+    assert.equal(scoreOutcomes({rows:[row]},1,[outcome]),null);
+    assert.equal(scoreOutcomes({rows:[row]},2,[{...outcome,actual:4}]).zero_probability,1);
 });

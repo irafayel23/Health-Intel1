@@ -422,7 +422,7 @@
 
                       <section class="admin-monthly-card admin-monthly-prepare-card" aria-labelledby="monthly-prepare-title">
                         <div class="aa-help-heading"><h3 id="monthly-prepare-title">Model Training</h3><button type="button" class="aa-help-button" data-aa-help="training" aria-label="About model training" aria-haspopup="dialog">i</button></div>
-                        <p>Train and test SARIMA for a new forecast window.</p>
+                        <p>Train SARIMA for a new forecast window. Eligible COM-Poisson calibration follows automatically.</p>
                         <fieldset class="monthly-mode">
                           <legend>What do you want to train? <button type="button" class="aa-help-button" data-aa-help="source" aria-label="About training data" aria-haspopup="dialog">i</button></legend>
                           <label class="monthly-mode-choice"><input type="radio" name="monthly-training-mode" id="monthly-mode-official" checked> Confirmed reports</label>
@@ -476,9 +476,11 @@
                           <span id="monthly-report-count" class="admin-monthly-badge" role="status" hidden></span>
                         </header>
                         <div class="admin-monthly-fields">
-                          <label for="monthly-report-month">Reporting month<input id="monthly-report-month" type="month" required></label>
+                          <label for="monthly-report-month">Reporting month<input id="monthly-report-month" type="month" aria-describedby="monthly-report-calendar" required></label>
                           <button id="monthly-load-reports" type="button" class="admin-monthly-button" aria-label="Refresh barangay reports" title="Refresh barangay reports"><i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i></button>
+                          <button id="monthly-latest-report-month" type="button" class="admin-monthly-button">Use latest completed month</button>
                         </div>
+                        <p id="monthly-report-calendar" class="admin-monthly-report-summary"></p>
                         <p id="monthly-report-summary" class="admin-monthly-report-summary" role="status">Loading barangay reports…</p>
                         <div id="monthly-report-grid" class="admin-monthly-report-grid" hidden>
                           <table>
@@ -709,7 +711,7 @@
     <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
     <script src="assets/js/shared/role-overview.js?v=20261206-training-tabs"></script>
     <script src="assets/js/admin/admin-shell.js?v=20261125-polish"></script>
-    <script src="assets/js/admin/operational-monthly.js?v=20261206-close-review"></script>
+    <script src="assets/js/admin/operational-monthly.js?v=20261206-reporting-month"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>
@@ -721,7 +723,7 @@
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261125-details"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261206-forecast-versions"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261206-monthly-workflow"></script>
   </body>
 </html>
 

@@ -10,38 +10,10 @@ function registerBalancedSarimaRoutes(app,service=createLowCountSarimaDemo(),pro
  app.get('/api/mho/sarima-demo',respond(req=>probability.augment(service.forecast(req.query))));
 }
 
-function registerBhwSarimaRoutes(app, db, service = createLowCountSarimaDemo(), probability = createConditionalCmp()) {
-    const handle = work => async (req, res) => {
-        res.set('Cache-Control', 'no-store');
-        if (req.user?.role !== 'bhw' || !req.user.barangay_id) {
-            return res.status(403).json({ success: false, error: 'A BHW account with an assigned barangay is required.' });
-        }
-        try {
-            const [rows] = await db.execute('SELECT name FROM barangays WHERE id=?', [req.user.barangay_id]);
-            const barangay = rows[0]?.name;
-            const options = service.options();
-            if (!options.barangays.includes(barangay)) {
-                return res.status(404).json({ success: false, error: 'Saved predictions are unavailable for your assigned barangay.' });
-            }
-            res.json({ success: true, data: work(req, barangay, options) });
-        } catch (error) {
-            res.status(error.status || 503).json({
-                success: false,
-                error: error.status ? error.message : 'Saved predictions are temporarily unavailable.'
-            });
-        }
-    };
-    const base = '/api/bhw/sarima-demo';
-    app.get(base + '/options', handle((_req, barangay, options) => ({ barangay, diseases: options.diseases, ...(probability.enabled ? { experimental_probability_enabled: true } : {}) })));
-    app.get(base, handle((req, barangay) => {
-        if (Object.keys(req.query).some(key => !['disease', 'barangay_id'].includes(key))) {
-            throw Object.assign(new Error('Select a study disease. The barangay is set by your account.'), { status: 400 });
-        }
-        const saved = service.forecast({ disease: req.query.disease, barangay });
-        const { context, view } = saved;
-        if (!probability.enabled) return { context: { cutoff: context.cutoff }, view };
-        return probability.augment({ context: { cutoff: context.cutoff, source_sha256: context.source_sha256 }, view, provenance: saved.provenance });
-    }));
+function registerBhwSarimaRoutes(app) {
+    const deny = (_req, res) => res.status(403).json({ success: false, error: 'Predictive Analytics is available to Admin and MHO only.' });
+    app.get('/api/bhw/sarima-demo', deny);
+    app.get('/api/bhw/sarima-demo/options', deny);
 }
 
 module.exports={registerBalancedSarimaRoutes,registerBhwSarimaRoutes};

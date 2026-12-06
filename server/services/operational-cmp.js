@@ -100,7 +100,44 @@ async function calculate(python, scopes) {
 }
 
 function summary(packet) {
-    return packet ? { status: 'prepared', available: packet.rows.filter(row => !row.reason).length, sha256: D.hash(packet), ...(packet.schema === 2 ? { by_horizon: Object.fromEntries(H.HORIZONS.map(h => [h, packet.rows.filter(row => row.horizon === h && !row.reason).length])) } : {}) } : { status: 'unavailable' };
+    if (!packet) return { status: 'unavailable' };
+    const available = packet.rows.filter(row => !row.reason);
+    const reasons = {};
+    for (const row of packet.rows) {
+        if (row.reason) reasons[row.reason] = (reasons[row.reason] || 0) + 1;
+    }
+    return { status: available.length ? 'prepared' : 'ineligible', available: available.length, reasons,
+        sha256: D.hash(packet), ...(packet.schema === 2 ? {
+            by_horizon: Object.fromEntries(H.HORIZONS.map(h => [h, available.filter(row => row.horizon === h).length]))
+        } : {}) };
+}
+
+function scoreOutcomes(packet, horizon, outcomes) {
+    if (!packet || !outcomes.length) return null;
+    const byScope = new Map(packet.rows.filter(row => (row.horizon ?? 1) === horizon && !row.reason)
+        .map(row => [H.keyFor(row.disease,row.barangay),row]));
+    let count = 0, brier = 0, logLoss = 0, rps = 0, coverage80 = 0, coverage95 = 0, zeroProbability = 0;
+    for (const outcome of outcomes) {
+        const row = byScope.get(H.keyFor(outcome.disease,outcome.barangay));
+        if (!row) continue;
+        const actual = outcome.actual;
+        const probabilities = row.probabilities;
+        count++;
+        brier += (row.positive - Number(actual > 0)) ** 2;
+        const observed = probabilities[actual] || 0;
+        if (observed > 0) logLoss -= Math.log(observed);
+        else zeroProbability++;
+        let cdf = 0;
+        for (let threshold = 0; threshold < probabilities.length; threshold++) {
+            cdf += probabilities[threshold];
+            rps += (Math.min(1,cdf) - Number(actual <= threshold)) ** 2;
+        }
+        rps += Math.max(0,actual-probabilities.length);
+        coverage80 += Number(actual >= row.range80[0] && actual <= row.range80[1]);
+        coverage95 += Number(actual >= row.range95[0] && actual <= row.range95[1]);
+    }
+    return count ? { count, brier_positive: brier/count, log_loss: zeroProbability ? null : logLoss/count,
+        zero_probability: zeroProbability, rps: rps/count, coverage80: coverage80/count, coverage95: coverage95/count } : null;
 }
 
 async function publishedDigest(db, run) {
@@ -114,4 +151,4 @@ async function publishedDigest(db, run) {
     return /^[a-f0-9]{64}$/.test(digest || '') ? digest : null;
 }
 
-module.exports = { earlierPairs, binding, validatePacket, calculate, summary, unavailable, publishedDigest };
+module.exports = { earlierPairs, binding, validatePacket, calculate, summary, scoreOutcomes, unavailable, publishedDigest };

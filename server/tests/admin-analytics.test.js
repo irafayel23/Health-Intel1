@@ -102,7 +102,7 @@ test('Admin-only routes and the existing MHO and BHW boundaries stay separate', 
         assert.equal(permitted('POST','/mho/operational-predictions/' + action), undefined);
     }
     assert.deepEqual(permitted('GET','/mho/operational-predictions/prediction'), ['mho']);
-    assert.deepEqual(permitted('GET','/bhw/operational-predictions/prediction'), ['bhw']);
+    assert.equal(permitted('GET','/bhw/operational-predictions/prediction'),undefined);
 });
 
 test('Admin and MHO heatmaps expose identical filtered aggregates through their own read-only routes', async () => {
@@ -179,7 +179,8 @@ test('only Admin can confirm reports, start runs, prepare probabilities and publ
     };
     const calls = [];
     const service = Object.fromEntries(['confirm','start','prepareProbability','publish'].map(action => [action, (...args) => {
-        calls.push({ action, role: args.at(-1).role });
+        calls.push({ action, role: (action==='start'?args[1]:args.at(-1)).role });
+        if(action==='start')assert.deepEqual(args[2],{managed:true});
         return { action };
     }]));
     registerMonthlyPredictionRoutes(app, {}, service);

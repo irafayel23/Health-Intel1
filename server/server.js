@@ -49,7 +49,7 @@ registerDiseaseReviewRoutes(app, db);
 registerAnalyticsRoutes(app, db);
 registerBalancedSarimaRoutes(app);
 registerBhwSarimaRoutes(app, db);
-registerMonthlyPredictionRoutes(app, db);
+const monthlyPredictions = registerMonthlyPredictionRoutes(app, db);
 registerMhoReportRoutes(app, db);
 require('./services/case-reporting').registerCaseReportingDecision(app, db);
 registerDailyReportRoutes(app, db);
@@ -59,8 +59,13 @@ registerFollowupTracking(app, db);
 registerBackupRoutes(app, db, dbConfig);
 
 if (require.main === module) {
+    let stopCalibrationRecovery;
     const listener = app.listen(deployment.port, deployment.host, () => {
         console.log('HEALTH-INTEL server is ready.');
+        if (!stopping) {
+            try { stopCalibrationRecovery = monthlyPredictions.startCalibrationRecovery(); }
+            catch { console.error('Could not initialize monthly calibration recovery.'); }
+        }
     });
     let stopping = false;
     const stop = () => {
@@ -69,7 +74,7 @@ if (require.main === module) {
         const deadline = setTimeout(() => process.exit(1), 30000);
         deadline.unref();
         listener.close(async () => {
-            try { await db.end(); clearTimeout(deadline); process.exit(0); }
+            try { await stopCalibrationRecovery?.(); await db.end(); clearTimeout(deadline); process.exit(0); }
             catch { process.exit(1); }
         });
     };

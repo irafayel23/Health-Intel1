@@ -16,6 +16,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
     let visible = false;
     let lastPredictionResponse = null;
     let displayedPublication = null;
+    let displayedCalendarMonth = null;
     let checkingPublication = false;
     let readPredictionSelection = () => ({});
 
@@ -286,10 +287,19 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     const label = monthLabel(target.target, 'long') + ' · H' + target.horizon;
                     const statuses = { month_open: 'Reporting month still open', awaiting_confirmation: 'Awaiting complete confirmation', no_prior_issue: 'No eligible issue date', unavailable: 'No forecast saved for this horizon' };
                     if (statuses[target.status]) output.append(element('p', label + ' · ' + statuses[target.status], 'forecast-info'));
-                    else output.append(disclosure(label + (target.status === 'issued_during_target' ? ' · issued during target month' : ' · issued before target month'),
-                        table(['Disease', 'Barangay', 'Issued estimate', 'Actual', 'Absolute error', 'Within tolerance'],
+                    else {
+                        const details = element('div');
+                        if (target.benchmark) {
+                            const { matched, sarima_mae, baseline_mae } = target.benchmark;
+                            details.append(element('p', 'Average absolute error across ' + matched +
+                                ' matched disease and barangay results. SARIMA: ' + number(sarima_mae, 2) +
+                                ' cases. Same month last year: ' + number(baseline_mae, 2) + ' cases.', 'forecast-info'));
+                        }
+                        details.append(table(['Disease', 'Barangay', 'Issued estimate', 'Actual', 'Absolute error', 'Within tolerance'],
                             target.rows.map(r => [r.disease, r.barangay, number(r.prediction, 4), number(r.actual), number(r.absolute_error, 4), r.within_tolerance == null ? 'Unavailable' : r.within_tolerance ? 'Yes' : 'No']),
-                            { scroll: 'Issued forecasts and confirmed counts' }).wrap));
+                            { scroll: 'Issued forecasts and confirmed counts' }).wrap);
+                        output.append(disclosure(label + (target.status === 'issued_during_target' ? ' (issued during target month)' : ' (issued before target month)'), details));
+                    }
                 }
             } catch (error) { output.textContent = error.message; }
             finally { button.disabled = false; }
@@ -1454,6 +1464,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             render(data, modelInfo);
             lastPredictionResponse = response;
             displayedPublication = data.status === 'published' ? data.model_version : null;
+            displayedCalendarMonth = data.calendar_month ?? null;
         } catch (error) {
             if (token !== sequence) return;
             if (keepView) {
@@ -1487,7 +1498,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         try {
             const status = await request(isAdminAnalytics ? '/versions' : '/publication');
             const active = isAdminAnalytics ? status.active : status.publication?.run_id ?? null;
-            if (visible && !host.hasAttribute('aria-busy') && active !== displayedPublication) await load();
+            const monthChanged = active && status.calendar_month && status.calendar_month !== displayedCalendarMonth;
+            if (visible && !host.hasAttribute('aria-busy') && (active !== displayedPublication || monthChanged)) await load();
         } catch {
             // Leave the current result visible and retry on the next check.
         } finally {

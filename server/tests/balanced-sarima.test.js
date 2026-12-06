@@ -29,7 +29,7 @@ test('saved SARIMA deployment requires explicit boolean opt-in while preserving 
 });
 
 
-test('BHW predictions use the authenticated assignment and reject other scopes', async t => {
+test('BHW demonstration predictions reject every assignment', async t => {
     const {registerBhwSarimaRoutes}=require('../routes/balanced-sarima-routes');
     const {createLowCountSarimaDemo}=require('../services/seasonal6200-sarima-demo');
     const demo=createLowCountSarimaDemo({environment:'test'});
@@ -54,27 +54,12 @@ test('BHW predictions use the authenticated assignment and reject other scopes',
     const token=jwt.sign({system_id:user.system_id,password_version:sessionVersion(user.password_hash,secret),session_epoch:0},secret,{expiresIn:'5m'});
     const get=suffix=>fetch(endpoint+suffix,{headers:{Authorization:'Bearer '+token}});
     assert.equal((await fetch(endpoint+'/options')).status,401);
-    for(const [index,barangay] of options.barangays.entries()){
+    for (let index=0;index<options.barangays.length;index++){
         user.barangay_id=index+1;
-        const selected=await (await get('/options')).json();
-        assert.deepEqual(selected.data,{barangay,diseases:options.diseases});
-        assert.equal(selected.data.diseases.length,10);
-        for(const disease of options.diseases){
-            const response=await get('?'+new URLSearchParams({disease}));
-            assert.equal(response.status,200);
-            const {data}=await response.json();
-            assert.equal(data.view.barangay,barangay);
-            assert.equal(data.view.disease,disease);
-            assert.equal(data.overall,undefined);
+        for (const suffix of ['/options','?disease=Cough','?disease=Cough&barangay=Salvacion']){
+            const response=await get(suffix);
+            assert.equal(response.status,403);
+            assert.equal((await response.json()).data,undefined);
         }
     }
-    assert.equal((await get('?disease=Cough&barangay=Salvacion')).status,400);
-    assert.equal((await get('?disease=Cough&barangay_id=1')).status,403);
-    assert.equal((await get('?disease=ALL')).status,400);
-    user.barangay_id=0;
-    assert.equal((await get('/options')).status,403);
-    user.barangay_id=99;
-    assert.equal((await get('/options')).status,404);
-    user.role='mho';
-    assert.equal((await get('/options')).status,403);
 });

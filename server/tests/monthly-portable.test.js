@@ -21,11 +21,14 @@ test('failed preparation and incomplete worker cannot replace published pointer'
 test('preflight failure returns actionable error before touching database',async()=>{const s=createMonthlyPredictions({},{probe:async()=>({ready:false,message:'Insufficient available memory: need at least 1024 MiB'})});await assert.rejects(s.start({},{}),/1024/);});
 test('missing executable is detected without a shell or database access',async()=>{const r=await probeWorker(path.join(os.tmpdir(),'missing-health-intel-python-QA'));assert.equal(r.ready,false);assert.match(r.message,/not found/);});
 test('operational result cannot acquire frozen demonstration COM-Poisson attachment',async()=>{const f=fixture();try{const result=await f.s.forecast({disease:'Cough',barangay:'Salvacion'}),cmp=createConditionalCmp({env:{HOST:'127.0.0.1',NODE_ENV:'test',ENABLE_EXPERIMENTAL_CMP:'true'}});assert.equal(cmp.augment(result).experimental_probability.status,'unavailable');assert.equal(result.provenance.version,f.id);}finally{f.cleanup();}});
-test('MHO and BHW read identical version and mean; BHW cannot select another barangay',async()=>{const f=fixture();try{const routes=new Map();registerMonthlyPredictionRoutes({get:(p,h)=>routes.set(p,h),post(){}},f.db,f.s);async function request(url,role,query={}){let status=200,body;await routes.get(url)({user:{role,barangay_id:1},query},{set(){return this;},status(s){status=s;return this;},json(b){body=b;return this;}});return {status,body};}
- const b=await request('/api/bhw/operational-predictions/prediction','bhw',{disease:'Cough'}),m=await f.s.forecast({disease:'Cough',barangay:'Salvacion'});assert.equal(b.status,200);assert.equal(b.body.data.provenance.version,m.provenance.version);assert.equal(b.body.data.view.production['1'].prediction,m.view.production['1'].prediction);
- assert.equal((await request('/api/bhw/operational-predictions/prediction','bhw',{disease:'Cough',barangay:'Caliban'})).status,400);
- for(const role of ['mho','admin','superadmin'])assert.equal((await request('/api/bhw/operational-predictions/options',role)).status,403);
- const o=await request('/api/bhw/operational-predictions/options','bhw');assert.deepEqual(o.body.data.barangays,['Salvacion']);assert.equal(o.body.data.experimental_probability_enabled,undefined);assert.equal(o.body.data.overall,undefined);assert.equal(o.body.data.context.cases,undefined);assert.equal(b.body.data.overall,undefined);assert.equal(b.body.data.context.cases,undefined);
+test('MHO reads the active version and all retired BHW endpoints deny access',async()=>{const f=fixture();try{const routes=new Map();registerMonthlyPredictionRoutes({get:(p,h)=>routes.set(p,h),post(){}},f.db,f.s);async function request(url,role,query={}){let status=200,body;await routes.get(url)({user:{role,barangay_id:1},query},{set(){return this;},status(s){status=s;return this;},json(b){body=b;return this;}});return {status,body};}
+ const m=await request('/api/mho/operational-predictions/prediction','mho',{disease:'Cough',barangay:'Salvacion'});
+ assert.equal(m.status,200);assert.equal(m.body.data.provenance.version,f.id);
+ for(const endpoint of ['status','options','prediction','overview']){
+  const response=await request('/api/bhw/operational-predictions/'+endpoint,'bhw');
+  assert.equal(response.status,403);assert.equal(response.body.data,undefined);
+ }
+
  }finally{f.cleanup();}});
 
 test('ordinary prediction reads reject an unpublished or failed row even if referenced by the publication pointer',async()=>{

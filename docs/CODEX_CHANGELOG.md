@@ -1618,3 +1618,6 @@ ADMIN-TRAINING-DRAFT-ARCHIVE | Replaced Hidden drafts with a browser-local archi
 2026-12-06T17:59:34+08:00 | Identity unconfirmed | ADMIN-FORECAST-VERSIONS-NAME | Renamed Published Predictions to Forecast Versions and linked the unpublished state to Training Results when drafts are available. 34 focused tests passed. Writer released.
 
 2026-12-06T18:00:28+08:00 | Identity unconfirmed | CLOSE-TRAINING-VERSION-REVIEW | Added a Close review control to the results panel and kept dismissed results closed after async refreshes. Passed 34 focused tests. Writer released.
+
+
+> 2026-12-06T20:31:58+08:00 | Identity unconfirmed | FORECAST-PRODUCTION-RELEASE | User authorized release of Admin-started monthly SARIMA, automatic eligible COM-Poisson with recovery, shared active Admin and MHO forecast, and the manual latest-completed reporting month control. Forecast screens show the three months after the current Philippine month. BHW prediction access was retired. All 51 targeted release tests passed. The frozen Q1 chart artifact retains its existing Git bytes and uses LF in working copies. The separate study-window extension remains local. This source release requires no patient-data migration, new model fit, dependency install, or publication change.

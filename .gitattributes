@@ -3,3 +3,5 @@ server/forecasting/policy-a/** -text
 server/forecasting/policy-a-portable/* text eol=lf
 datasets/combined_historical_cases.csv text eol=lf
 datasets/synthetic_group_b.csv text eol=lf
+
+server/data/mho-study-predictions-2027-q1.json text eol=lf

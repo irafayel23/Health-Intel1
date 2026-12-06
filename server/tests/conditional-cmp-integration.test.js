@@ -45,14 +45,15 @@ test('MHO route returns matching attachments and rejects other roles',async()=>{
  for(const row of rows){r=await request(map,'/api/mho/sarima-demo',{query:{disease:row.disease,barangay:row.barangay}});assert.equal(r.status,200);assert.equal(validate(r.body.data).exact,row.exact);}
  assert.equal((await request(map,'/api/mho/sarima-demo',{role:'bhw'})).status,403);
 });
-test('seven BHW assignments expose exactly ten own scopes; tampered barangay inputs cannot cross scope',async()=>{
+test('seven BHW assignments are denied demonstration probabilities',async()=>{
  const map=routes('bhw');
  for(let id=1;id<=7;id++){
-  const opts=await request(map,'/api/bhw/sarima-demo/options',{role:'bhw',id});assert.equal(opts.body.data.barangay,BARANGAYS[id-1]);assert.deepEqual(opts.body.data.diseases,DISEASES);
-  for(const disease of DISEASES){const r=await request(map,'/api/bhw/sarima-demo',{role:'bhw',id,query:{disease,barangay_id:'999'}});assert.equal(r.status,200);const a=validate(r.body.data);assert.equal(a.barangay,BARANGAYS[id-1]);assert.equal(Object.hasOwn(r.body.data,'overall'),false);}
-  assert.equal((await request(map,'/api/bhw/sarima-demo',{role:'bhw',id,query:{disease:'Cough',barangay:'Salvacion'}})).status,400);
+  for(const endpoint of ['/api/bhw/sarima-demo','/api/bhw/sarima-demo/options']){
+   const response=await request(map,endpoint,{role:'bhw',id,query:{disease:'Cough'}});
+   assert.equal(response.status,403);
+   assert.equal(response.body.data,undefined);
+  }
  }
- assert.equal((await request(map,'/api/bhw/sarima-demo',{role:'admin'})).status,403);assert.equal((await request(map,'/api/bhw/sarima-demo',{role:'bhw',id:null})).status,403);
 });
 test('unavailable historical outputs and selected denominators remain unchanged',()=>{const r=cmp.augment(forecast('Influenza','Caliban'));const m=r.view.protocols['80_20']['1'].metrics;assert.equal(m.available,5);assert.equal(m.unavailable,4);assert.equal(m.attempted,9);assert.equal(r.overall['80_20']['1'].available,626);assert.equal(r.overall['80_20']['1'].within_tolerance_hits,563);});
 
