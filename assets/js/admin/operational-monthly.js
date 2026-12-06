@@ -268,7 +268,7 @@
     $('monthly-dataset-summary').hidden=!mixed||Boolean(upload);
     $('monthly-history-description').hidden=mixed&&!upload;
     if($('monthly-report-card'))$('monthly-report-card').hidden=Boolean(upload);
-    message(upload?'· '+csvPreviewLabel(upload.id):mixed?'· Dataset-backed preview':'· Operational reports','monthly-target-source');
+    message(upload?csvPreviewLabel(upload.id):mixed?'Dataset-backed preview':'Operational run · Review before publishing','monthly-target-source');
     renderSteps();
     $('monthly-use-range').hidden=mixed;
     message(mixed?'History starts':'First confirmed month','monthly-start-label');

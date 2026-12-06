@@ -85,10 +85,11 @@
         $('coverage').replaceChildren(...coverage.map(line => node('span', line)));
         rows($('versions'), data.versions.map(v => [v.label, monthSpan(v.first, v.last), fmt(v.cases), v.trainingRange ? v.trainingRange.months + ' complete months' : 'Needs 45 complete months in a row', new Date(v.created_at).toLocaleString('en-PH', {timeZone:'Asia/Manila'})]));
         $('versions-table').hidden = !data.versions.length;
-        status('versions-status', data.versions.length ? '' : 'No uploads yet. Preview a CSV and save it to create a version.');
+        status('versions-status', data.versions.length ? '' : 'No uploads yet. Choose Upload CSV to get started.');
     }
     async function getData(force = false) {
         if (metadata && !force) return metadata;
+        if (force && dataRequest) await dataRequest.catch(() => {});
         if (!dataRequest) dataRequest = request('/datasets').then(value => {
             metadata = value;
             renderDatasets(value);
@@ -112,6 +113,7 @@
     const uploadInput = $('upload-file');
     const uploadErrors = $('upload-errors');
     const saveButton = $('save');
+    const useUpload = $('use-upload');
 
     function syncPreviewButtons() {
         saveButton.disabled = !preview || savingUpload;
@@ -132,6 +134,8 @@
         uploadInput.value = '';
         if (!file || uploadButton.disabled || uploadDialog.open) return;
 
+        useUpload.hidden = true;
+        delete useUpload.dataset.version;
         uploadErrors.hidden = true;
         uploadErrors.replaceChildren();
         uploadButton.disabled = true;
@@ -198,7 +202,16 @@
             });
             dismissPreview();
             status('upload-status', saved.label+' is saved.');
-            void getData(true).catch(error => status('versions-status', error.message, true));
+            void getData(true).then(data => {
+                const version = data.versions.find(item => item.id === saved.id);
+                if (uploadButton.disabled || uploadDialog.open || $('upload-status').textContent !== saved.label+' is saved.') return;
+                if (version?.trainingRange) {
+                    useUpload.dataset.version = version.id;
+                    useUpload.hidden = false;
+                } else if (version) {
+                    status('upload-status', saved.label+' is saved. Training needs 45 complete months in a row.');
+                }
+            }).catch(error => status('versions-status', error.message, true));
         } catch (error) {
             status('preview-status', error.message+' Close the preview and select the file again to retry.', true);
         } finally {
@@ -207,6 +220,15 @@
             syncPreviewButtons();
         }
     });
+    useUpload.addEventListener('click', () => {
+        const trainingSource = document.getElementById('monthly-history-source');
+        const value = 'upload:'+useUpload.dataset.version;
+        if (![...trainingSource.options].some(option => option.value === value)) return;
+        trainingSource.value = value;
+        trainingSource.dispatchEvent(new Event('change', {bubbles:true}));
+        trainingSource.focus();
+    });
+
     for (const [id, path, name] of [['export','/historical.csv','health-intel-historical-cases.csv'],['template','/template.csv','health-intel-dataset-template.csv']]) {
         $(id).addEventListener('click',busy($(id),'coverage',async () => {
             await window.HealthIntel.download(endpoint() + path, {}, name);
@@ -287,11 +309,16 @@
     });
     window.HealthIntelAdminAnalytics = {
         openTab(name, period) {
-            const tab = $('tab-' + name);
+            const tab = $('tab-' + (name === 'datasets' ? 'training' : name));
             selectAnalyticsTab(tab);
             const panel = document.getElementById(tab.getAttribute('aria-controls'));
-            if (name === 'training') window.HealthIntelMonthlyUpdates?.openReports(period);
-            panel.focus();
+            if (name === 'training' && period) {
+                window.HealthIntelMonthlyUpdates?.openReports(period);
+                document.getElementById('monthly-report-card').open = true;
+                document.getElementById('monthly-reports-title').focus();
+            } else {
+                panel.focus();
+            }
         },
         activate(view) {
             const analytics = view === 'view-admin-analytics';
