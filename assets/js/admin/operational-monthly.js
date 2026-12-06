@@ -223,7 +223,7 @@
  const isStudyDataset=id=>Boolean(id)&&id===studyDataset?.id;
  const csvPreviewLabel=id=>isStudyDataset(id)?'Study dataset preview':(uploadedVersions.get(id)?.label||'Dataset '+id.slice(0,8))+' preview';
  const previewMode=()=>$('monthly-mode-preview').checked;
- const hasTrainingSource=()=>!previewMode()||$('monthly-history-source').value===mixedMode||uploadedVersions.has(uploadId());
+ const hasTrainingSource=()=>!previewMode()||uploadedVersions.has(uploadId());
  const syncStartButton=()=>$('monthly-create').disabled=!canPrepare||preparing||!hasTrainingSource();
  const uploadId=()=>{
     const source=$('monthly-history-source').value;
@@ -238,17 +238,16 @@
     for(const option of [...source.options]){
         if(option.value.startsWith('upload:'))option.remove();
     }
-    for(const version of [studyDataset,...versions]){
+    for(const version of versions){
         if(!version?.trainingRange)continue;
         uploadedVersions.set(version.id,version);
         const {start,cutoff}=version.trainingRange;
-        const label=isStudyDataset(version.id)?'Current study dataset':version.label.replace(/^Upload /,'Saved CSV ');
+        const label=version.label.replace(/^Upload /,'Saved CSV ');
         source.add(new Option(label+' · '+monthLabel(start)+' – '+monthLabel(cutoff),'upload:'+version.id));
     }
     source.value=selected.startsWith('upload:')&&!uploadedVersions.has(selected.slice(7))?'':selected;
     updateRange();
  }
- const datasetStart='2023-01',firstReport='2026-10';
  const monthIndex=value=>Number(value.slice(0,4))*12+Number(value.slice(5))-1;
  const shiftMonth=(month,delta)=>{
     const index=monthIndex(month)+delta;
@@ -278,41 +277,33 @@
     if(!ready){renderSteps();return;}
     const upload=uploadedVersions.get(uploadId());
     const start=$('monthly-start'),cutoffField=$('monthly-cutoff'),cutoff=cutoffField.value;
-    const mixed=trainingMode()===mixedMode;
     const predictionStart=$('monthly-prediction-start');
-    $('monthly-prediction-start-field').hidden=!mixed;
-    if(!mixed)predictionStart.value='1';
-    cutoffField.min=upload?shiftMonth(upload.trainingRange.start,44):mixed?firstReport:'1903-09';
-    cutoffField.max=upload?upload.trainingRange.cutoff:mixed&&shiftMonth(datasetStart,119)<latestCompletedMonth?shiftMonth(datasetStart,119):latestCompletedMonth;
-    start.readOnly=mixed;
-    $('monthly-start-field').hidden=mixed;
-    $('monthly-dataset-summary').hidden=!mixed||Boolean(upload);
-    $('monthly-history-description').hidden=mixed&&!upload;
-    message(upload?csvPreviewLabel(upload.id):mixed?'Study baseline + confirmed reports · Preview':'Official forecast · Review before publishing','monthly-target-source');
+    $('monthly-prediction-start-field').hidden=!upload;
+    if(!upload)predictionStart.value='1';
+    cutoffField.min=upload?shiftMonth(upload.trainingRange.start,44):'1903-09';
+    cutoffField.max=upload?upload.trainingRange.cutoff:latestCompletedMonth;
+    start.readOnly=Boolean(upload);
+    $('monthly-start-field').hidden=Boolean(upload);
+    message(upload?csvPreviewLabel(upload.id):'Official forecast · Review before publishing','monthly-target-source');
     renderSteps();
-    $('monthly-use-range').hidden=mixed;
-    message(mixed?'History starts':'First confirmed month','monthly-start-label');
-    message(isStudyDataset(upload?.id)?'Use the current study dataset through '+monthLabel(upload.trainingRange.cutoff)+' for preview training. This study history includes generated counts.':
-        upload?'This run uses the saved CSV. Review the preview in Training Results.':mixed?'The dataset supplies January 2023 through September 2026. Confirm all seven barangays for each month you add, starting in October 2026.':'Use at least 45 consecutive months of confirmed reports from all seven barangays (3 years and 9 months).','monthly-history-description');
+    $('monthly-use-range').hidden=Boolean(upload);
+    message(upload?'This run previews estimates from the selected CSV.':'Use at least 45 consecutive months of confirmed reports from all seven barangays (3 years and 9 months).','monthly-history-description');
     if(upload){
         start.value=upload.trainingRange.start;
         start.min=start.max=start.value;
-    }else if(mixed){
-        start.value=datasetStart;start.min=datasetStart;start.max=datasetStart;
     }
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(cutoff)||cutoff>cutoffField.max||cutoff<cutoffField.min){
         $('monthly-use-range').disabled=true;
         predictionStart.disabled=true;
         message('—','monthly-forecast-month');
-        message('—','monthly-new-reports');
         message('Choose a valid last completed month.','monthly-range-help');
         return;
     }
     $('monthly-use-range').disabled=false;
-    predictionStart.disabled=!mixed;
+    predictionStart.disabled=!upload;
     message(monthLabel(shiftMonth(cutoff,1)),'monthly-prediction-next');
     message(monthLabel(shiftMonth(cutoff,2)),'monthly-prediction-later');
-    if(!mixed){
+    if(!upload){
         start.min=shiftMonth(cutoff,-119);
         if(start.min<'1900-01')start.min='1900-01';
         start.max=shiftMonth(cutoff,-44);
@@ -321,8 +312,7 @@
     const picked=count===null?'':count<1?'The first month must come before the last month. ':count+' months selected. ';
     const first=firstPredictionMonth(cutoff);
     message('Prediction period · '+monthLabel(first)+' – '+monthLabel(shiftMonth(first,2)),'monthly-forecast-month');
-    if(mixed&&!upload)message(cutoff===firstReport?monthLabel(firstReport):monthLabel(firstReport)+' – '+monthLabel(cutoff),'monthly-new-reports');
-    message(upload?picked+'Training uses all seven barangays and ten disease categories.':mixed?picked+'Includes '+(monthIndex(cutoff)-monthIndex(firstReport)+1)+' new report month(s). Review the results in Training Results.':
+    message(upload?picked+'Training uses all seven barangays and ten disease categories.':
         picked+'A 45-month range ending '+monthLabel(cutoff)+' starts in '+monthLabel(start.max)+'.','monthly-range-help');
  }
  async function review(run,focus=false){clearTimeout(probabilityTimer);reviewedRun=run;const data=await request('/runs/'+run),host=$('monthly-review');if(!host||reviewedRun!==run)return;host.replaceChildren();const mixed=data.mode===mixedMode;
@@ -596,7 +586,7 @@
         const first=firstPredictionMonth(cutoff), prediction_start=first===shiftMonth(cutoff,1)?undefined:first;
         const count=monthIndex(cutoff)-monthIndex(start)+1;
         if(count<45||count>120){tell('Choose 45 to 120 months in a row. Use the 45-month range button for the minimum.');return;}
-        if(!dataset_id&&loadedReportMonth>=(mode===mixedMode?firstReport:start)&&loadedReportMonth<=cutoff&&!reportComplete){
+        if(!dataset_id&&loadedReportMonth>=start&&loadedReportMonth<=cutoff&&!reportComplete){
             tell('Finish confirming all seven reports for '+loadedReportMonth+' before preparing this update.');
             return;
         }
@@ -604,7 +594,7 @@
         b.disabled=true;
         tell('');
         try{
-            const description=dataset_id?'Train and test SARIMA with the selected dataset. Review this preview in Training Results.':mode===mixedMode?'Train with the historical dataset and newer confirmed reports. Review this preview in Training Results.':'The system checks all selected months for complete reports before starting. Your current predictions stay available while the update runs.';
+            const description=dataset_id?'Train and test SARIMA with the selected dataset. Review this preview in Training Results.':'The system checks all selected months for complete reports before starting. Your current predictions stay available while the update runs.';
             if(!await approval('Prepare a new SARIMA update?',description))return;
             if(!hasTrainingSource()||start!==$('monthly-start').value||cutoff!==$('monthly-cutoff').value||mode!==trainingMode()||dataset_id!==uploadId()||first!==firstPredictionMonth(cutoff))return;
             const run=await request('/runs',{start,cutoff,mode,...(dataset_id?{dataset_id}:{}),...(prediction_start?{prediction_start}:{})});

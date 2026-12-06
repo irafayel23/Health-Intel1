@@ -309,14 +309,7 @@ test('saved CSV versions train previews using only the verified upload and canno
     await fs.writeFile(stored,JSON.stringify(payload));
     assert.equal((await service.review(run.id)).current_data_matches,false);
     await assert.rejects(service.start(selection,user),/saved CSV version could not be verified/);
-    const currentStudy = await service.start({...selection,cutoff:'2026-11',dataset_id:STUDY_DATASET_HASH,prediction_start:'2027-01'},user);
-    assert.equal(frozen.prediction_start,'2027-01');
-    assert.equal(currentStudy.cutoff,'2026-11');
-    assert.equal(frozen.mode,D.MIXED);
-    assert.equal(frozen.uploaded_dataset_sha256,STUDY_DATASET_HASH);
-    assert.deepEqual(frozen.report_digests,[]);
-    assert.equal(frozen.scopes.length,70);
-    assert.ok(frozen.scopes.every(scope=>scope.history.length===47));
-    assert.equal(frozen.scopes.reduce((sum,scope)=>sum+scope.history[45],0),132);
-    assert.equal(frozen.scopes.reduce((sum,scope)=>sum+scope.history[46],0),118);
+    await assert.rejects(service.start({...selection,cutoff:'2026-11',dataset_id:STUDY_DATASET_HASH},user),/confirmed reports or an uploaded CSV/);
+    await assert.rejects(service.start({...selection,cutoff:'2026-11',dataset_id:undefined},user),/confirmed reports or an uploaded CSV/);
+    assert.equal(launches,2);
 });

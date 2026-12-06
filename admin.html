@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261115-comparison" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-map-shades" />
-    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-training-source" />
+    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-uploaded-training" />
     <link rel="stylesheet" href="assets/css/admin/admin-overview.css?v=1" />
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -424,21 +424,16 @@
                         <p>Train and test SARIMA for a new forecast window.</p>
                         <fieldset class="monthly-mode">
                           <legend>What do you want to train?</legend>
-                          <label class="monthly-mode-choice"><input type="radio" name="monthly-training-mode" id="monthly-mode-official" checked> Official forecast</label>
-                          <label class="monthly-mode-choice"><input type="radio" name="monthly-training-mode" id="monthly-mode-preview"> Dataset preview</label>
+                          <label class="monthly-mode-choice"><input type="radio" name="monthly-training-mode" id="monthly-mode-official" checked> Confirmed reports</label>
+                          <label class="monthly-mode-choice"><input type="radio" name="monthly-training-mode" id="monthly-mode-preview"> Uploaded CSV</label>
                         </fieldset>
                         <div id="monthly-official-source" class="monthly-source-note">
                           <span>Data for this run</span><strong>Confirmed barangay reports</strong>
                         </div>
-                        <label id="monthly-preview-source" class="admin-monthly-source" hidden>Dataset for this preview<select id="monthly-history-source" disabled>
-                          <option value="" disabled selected>Choose a dataset for preview</option>
-                          <option value="dataset_plus_reports">Study baseline through Sep 2026 + confirmed reports</option>
+                        <label id="monthly-preview-source" class="admin-monthly-source" hidden>Uploaded dataset<select id="monthly-history-source" disabled>
+                          <option value="" disabled selected>Choose an uploaded dataset</option>
                         </select></label>
                         <div id="monthly-schedule" class="monthly-schedule">
-                          <dl id="monthly-dataset-summary" class="admin-monthly-data">
-                            <div><dt>Baseline dataset</dt><dd>January 2023 – September 2026</dd></div>
-                            <div><dt>New report months</dt><dd id="monthly-new-reports">—</dd></div>
-                          </dl>
                           <p id="monthly-history-description" hidden></p>
                           <div class="admin-monthly-fields">
                             <label for="monthly-start" id="monthly-start-field" hidden><span id="monthly-start-label">History starts</span><input id="monthly-start" type="month" aria-describedby="monthly-range-help" required></label>
@@ -466,7 +461,7 @@
                       </section>
 
                       <section class="aa-panel aa-saved-uploads" aria-labelledby="aa-versions-title">
-                        <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="layers"></i></span><div><h3 id="aa-versions-title">Saved uploads</h3><p>Eligible files appear under Dataset preview.</p></div></header>
+                        <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="layers"></i></span><div><h3 id="aa-versions-title">Saved uploads</h3><p>Eligible files appear under Uploaded CSV.</p></div></header>
                         <p id="aa-versions-status" class="aa-status aa-empty" role="status">Loading saved uploads…</p>
                         <div id="aa-versions-table" class="aa-table" role="region" aria-labelledby="aa-versions-title" tabindex="0" hidden><table><caption class="sr-only">Dataset versions</caption><thead><tr><th scope="col">Version</th><th scope="col">Coverage</th><th scope="col">Cases</th><th scope="col">Training</th><th scope="col">Saved</th></tr></thead><tbody id="aa-versions"></tbody></table></div>
                       </section>
@@ -692,11 +687,11 @@
     <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
     <script src="assets/js/shared/role-overview.js?v=20261206-training-tabs"></script>
     <script src="assets/js/admin/admin-shell.js?v=20261125-polish"></script>
-    <script src="assets/js/admin/operational-monthly.js?v=20261206-training-source"></script>
+    <script src="assets/js/admin/operational-monthly.js?v=20261206-uploaded-training"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>
-    <script src="assets/js/admin/admin-analytics.js?v=20261206-training-source"></script>
+    <script src="assets/js/admin/admin-analytics.js?v=20261206-uploaded-training"></script>
     <script src="assets/js/shared/staff-access.js?v=4"></script>
     <script src="assets/js/admin/admin-records.js?v=20261204-admin-case-page-size"></script>
     <script src="assets/js/admin/admin-registry.js?v=20261107-dialog-actions"></script>

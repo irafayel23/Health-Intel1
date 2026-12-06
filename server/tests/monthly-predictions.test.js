@@ -55,41 +55,41 @@ test('bulk confirmation is atomic, verifies reviewed digests, and keeps one audi
  }
 });
 
-test('dataset-backed forecast reads October confirmations and preserves the operational publication',async()=>{
+test('a stored study baseline preview can still be reviewed after new study runs are disabled',async()=>{
  const user={system_id:'MHO-FIXTURE',role:'mho'};
- let inputRead;
- const service=createMonthlyPredictions(db,{directory,python:process.execPath,now:()=>new Date('2026-11-03T00:00:00Z'),probe:async()=>({ready:true}),launch:(_python,args)=>{
-  inputRead=JSON.parse(fs.readFileSync(args[4]));
-  const scopes=inputRead.scopes.map((scope,index)=>{
+ const service=createMonthlyPredictions(db,{directory,python:process.execPath,now:()=>new Date('2026-11-03T00:00:00Z'),probe:async()=>({ready:true})});
+ const range={mode:D.MIXED,start:'2023-01',cutoff:'2026-10'};
+ await assert.rejects(service.start(range,user),/confirmed reports or an uploaded CSV/);
+ try{
+  for(const barangay of D.BARANGAYS)await service.confirm({month:'2026-10',barangay,complete:true},user);
+  const reports=await service.reports('2026-10');
+  const {SOURCE_HASH}=require('../services/dataset-analytics');
+  const savedInput={
+   ...range,target:'2026-11',policy_sha256:policyHash,historical_dataset_sha256:SOURCE_HASH,
+   report_digests:[{month:'2026-10',barangays:reports.map(({barangay,digest})=>({barangay,digest}))}],
+   scopes:snapshot.scopes.map(({disease,barangay,history})=>({disease,barangay,history:[...history,reports.find(row=>row.barangay===barangay).counts[disease]]})),
+  };
+  const scopes=savedInput.scopes.map((scope,index)=>{
    const old=snapshot.scopes[index].outputs,latest=old.at(-1);
    return {...scope,outputs:[
     ...old.slice(0,-1),{...latest,actual:scope.history[45]},
     {...latest,n:46,target:'2026-11',actual:null,training_digest:D.hash(scope.history),sarima:{...latest.sarima,input_n:46}}
    ]};
   });
-  fs.writeFileSync(args[5],JSON.stringify({input_sha256:D.hash(inputRead),policy_sha256:policyHash,scopes}));
-  fs.writeFileSync(args[6],JSON.stringify({state:'complete',completed:70}));
-  const child=new EventEmitter();child.pid=process.pid;child.exitCode=0;return child;
- }});
- const range={mode:D.MIXED,start:'2023-01',cutoff:'2026-10'};
- await assert.rejects(service.start(range,user),/for 2026-10/);
- assert.equal(inputRead,undefined);
- try{
-  for(const barangay of D.BARANGAYS)await service.confirm({month:'2026-10',barangay,complete:true},user);
-  const run=await service.start(range,user);
-  assert.equal(inputRead.target,'2026-11');
-  assert.deepEqual(inputRead.report_digests.map(row=>row.month),['2026-10']);
-  for(let index=0;index<70;index++){
-   assert.deepEqual(inputRead.scopes[index].history.slice(0,45),snapshot.scopes[index].history);
-   assert.equal(inputRead.scopes[index].history[45],0);
-  }
+  const savedOutput={input_sha256:D.hash(savedInput),policy_sha256:policyHash,scopes};
+  const run=crypto.randomUUID(),runDir=path.join(directory,run);
+  fs.mkdirSync(runDir);
+  fs.writeFileSync(path.join(runDir,'input.json'),JSON.stringify(savedInput));
+  fs.writeFileSync(path.join(runDir,'output.json'),JSON.stringify(savedOutput));
+  fs.writeFileSync(path.join(runDir,'progress.json'),JSON.stringify({state:'complete',completed:70}));
+  await db.execute("INSERT INTO prediction_runs(id,start_month,cutoff,status,input_hash,output_hash,created_by) VALUES(?,?,?,'ready',?,?,?)",[run,range.start,range.cutoff,D.hash(savedInput),D.hash(savedOutput),user.system_id]);
   assert((await service.reports('2023-03')).every(row=>!row.confirmed));
-  const review=await service.review(run.id);
+  const review=await service.review(run);
   assert.equal(review.mode,D.MIXED);assert.equal(review.current_data_matches,true);
   assert.equal(review.context.main_target,'2026-11');assert.equal(review.context.records,46*70);
   assert.equal(review.scopes.length,70);
-  await assert.rejects(service.publish({run_id:run.id,acknowledged:true},user),/cannot be published/);
-  await assert.rejects(service.prepareProbability(run.id,{genuine_history_reviewed:true,outcomes_unknown:true},user),/genuine reported history/);
+  await assert.rejects(service.publish({run_id:run,acknowledged:true},user),/cannot be published/);
+  await assert.rejects(service.prepareProbability(run,{genuine_history_reviewed:true,outcomes_unknown:true},user),/genuine reported history/);
   assert.equal((await service.publicationStatus()).publication,null);
  }finally{
   for(const barangay of D.BARANGAYS)await service.confirm({month:'2026-10',barangay,complete:false},user);
