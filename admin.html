@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261115-comparison" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-map-shades" />
-    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-datasets-training-release" />
+    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-training-tabs" />
     <link rel="stylesheet" href="assets/css/admin/admin-overview.css?v=1" />
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -354,10 +354,13 @@
               <div class="admin-list-body">
                 <div id="aa-tabs" class="sub-tabs admin-list-tabs" role="tablist" aria-label="Data and predictions">
                   <button type="button" id="aa-tab-predictive" class="sub-tab-btn active" role="tab" aria-controls="aa-panel-predictive" aria-selected="true">Predictive Analytics</button>
-                  <button type="button" id="aa-tab-training" class="sub-tab-btn" role="tab" aria-controls="view-admin-training" aria-selected="false" tabindex="-1">Datasets &amp; Training</button>
+                  <button type="button" id="aa-tab-training" class="sub-tab-btn" role="tab" aria-controls="view-admin-training" aria-selected="false" tabindex="-1">Datasets &amp; Model Training</button>
+                  <button type="button" id="aa-tab-reports" class="sub-tab-btn" role="tab" aria-controls="aa-panel-reports" aria-selected="false" tabindex="-1">Barangay Reports</button>
+                  <button type="button" id="aa-tab-results" class="sub-tab-btn" role="tab" aria-controls="aa-panel-results" aria-selected="false" tabindex="-1">Training Results</button>
                   <button type="button" id="aa-tab-predictions" class="sub-tab-btn" role="tab" aria-controls="aa-panel-predictions" aria-selected="false" tabindex="-1">Published Predictions</button>
                 </div>
                 <div class="admin-analytics aa-workspace">
+                  <p id="monthly-message" role="status" aria-live="polite" class="admin-monthly-message"></p>
                   <div id="aa-panel-predictions" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-predictions" tabindex="0" hidden>
                     <section class="forecast-board" data-forecast-board="admin" aria-label="Published predictions and saved drafts"></section>
                     <section class="aa-panel" aria-labelledby="aa-published-title" hidden>
@@ -390,10 +393,9 @@
                     <section id="monthly-updates" class="admin-monthly">
                       <header class="admin-monthly-intro">
                         <div class="admin-monthly-titlebar">
-                          <h2>Datasets &amp; Training</h2>
+                          <h2>Datasets &amp; Model Training</h2>
                           <p id="monthly-publication" class="admin-monthly-badge" role="status">Checking published version…</p>
                         </div>
-                        <p id="monthly-message" role="status" aria-live="polite" class="admin-monthly-message"></p>
                       </header>
 
                       <div class="aa-training-inputs">
@@ -409,56 +411,11 @@
                           <div id="aa-upload-errors" class="aa-upload-errors" role="alert" hidden></div>
                         </section>
 
-                        <details id="monthly-report-card" class="admin-monthly-card admin-monthly-report-card">
-                          <summary id="monthly-reports-title" class="admin-monthly-report-toggle">
-                            <span>Barangay reports</span>
-                            <span id="monthly-report-count" class="admin-monthly-badge" role="status" hidden></span>
-                          </summary>
-                          <div class="admin-monthly-fields">
-                            <label for="monthly-report-month">Reporting month<input id="monthly-report-month" type="month" required></label>
-                            <button id="monthly-load-reports" type="button" class="admin-monthly-button" aria-label="Refresh barangay reports" title="Refresh barangay reports"><i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i></button>
-                          </div>
-                          <p id="monthly-report-summary" class="admin-monthly-report-summary" role="status">Loading barangay reports…</p>
-                          <div id="monthly-report-grid" class="admin-monthly-report-grid" hidden>
-                            <table>
-                              <caption class="sr-only">Monthly case counts and confirmation by barangay</caption>
-                              <thead><tr>
-                                <th scope="col"><label class="admin-monthly-checkbox"><input id="monthly-report-all" type="checkbox" aria-label="Select all reports available for confirmation"></label></th>
-                                <th scope="col">Barangay</th><th scope="col">Eligible cases</th><th scope="col">Status</th>
-                              </tr></thead>
-                              <tbody id="monthly-reports"></tbody>
-                            </table>
-                            <div id="monthly-report-actions" class="admin-monthly-report-actions">
-                              <span id="monthly-report-selection" role="status">Select reports you’ve reviewed.</span>
-                              <button id="monthly-report-review" type="button" class="admin-monthly-button admin-monthly-primary" disabled>Review selected</button>
-                            </div>
-                          </div>
-                          <p id="monthly-report-feedback" class="admin-monthly-message" role="status"></p>
-                          <dialog id="monthly-report-dialog" class="admin-monthly-dialog" aria-labelledby="monthly-report-dialog-title">
-                            <h3 id="monthly-report-dialog-title">Confirm barangay reports</h3>
-                            <p id="monthly-report-dialog-summary"></p>
-                            <ul id="monthly-report-dialog-list"></ul>
-                            <label class="admin-monthly-report-ack"><input id="monthly-report-ack" type="checkbox"><span>I verified that reporting is complete for every selected barangay, including any with zero eligible cases.</span></label>
-                            <div class="admin-monthly-dialog-actions">
-                              <button id="monthly-report-cancel" type="button" class="admin-monthly-button" autofocus>Back to reports</button>
-                              <button id="monthly-report-confirm" type="button" class="admin-monthly-button admin-monthly-primary" disabled>Confirm reports</button>
-                            </div>
-                          </dialog>
-                          <dialog id="monthly-report-detail" class="admin-monthly-dialog" aria-labelledby="monthly-report-detail-title">
-                            <h3 id="monthly-report-detail-title">Barangay report</h3>
-                            <p id="monthly-report-detail-month"></p>
-                            <dl id="monthly-report-detail-values"></dl>
-                            <div class="admin-monthly-dialog-actions">
-                              <button id="monthly-report-detail-close" type="button" class="admin-monthly-button" autofocus>Close</button>
-                              <button id="monthly-report-reopen" type="button" class="admin-monthly-button" hidden>Reopen report</button>
-                            </div>
-                          </dialog>
-                        </details>
                       </div>
 
                       <section class="admin-monthly-card admin-monthly-prepare-card" aria-labelledby="monthly-prepare-title">
-                        <h3 id="monthly-prepare-title">Train and test SARIMA</h3>
-                        <p>Choose which monthly case counts SARIMA uses. Uploaded CSVs produce a preview.</p>
+                        <h3 id="monthly-prepare-title">Model Training</h3>
+                        <p>Train and test SARIMA on the selected source. Uploaded CSVs produce a preview.</p>
                         <label class="admin-monthly-source">Training source<select id="monthly-history-source">
                           <option value="operational">Confirmed operational reports</option>
                           <option value="dataset_plus_reports">September 2026 baseline + confirmed reports (preview)</option>
@@ -492,6 +449,75 @@
                         <p id="monthly-prepare-message" class="admin-monthly-message" role="status"></p>
                       </section>
 
+                      <details class="aa-training-library">
+                        <summary>Historical dataset and saved uploads</summary>
+                        <div class="aa-columns aa-training-datasets" id="aa-panel-datasets">
+                          <section class="aa-panel aa-dataset-card" aria-labelledby="aa-dataset-title">
+                            <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="database"></i></span><div><h3 id="aa-dataset-title">Historical dataset</h3><p>Monthly case counts by barangay and disease. The bundled history includes synthetic counts.</p></div></header>
+                            <dl id="aa-dataset-summary" class="aa-summary"></dl>
+                            <p id="aa-coverage" class="aa-status aa-coverage" role="status"></p>
+                            <div class="aa-actions"><button type="button" class="aa-primary" id="aa-export"><i data-lucide="download" aria-hidden="true"></i> Download historical CSV</button></div>
+                          </section>
+                        <section class="aa-panel" aria-labelledby="aa-versions-title">
+                          <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="layers"></i></span><div><h3 id="aa-versions-title">Saved uploads</h3><p>Eligible versions appear in Training source.</p></div></header>
+                          <p id="aa-versions-status" class="aa-status aa-empty" role="status">Loading saved uploads…</p>
+                          <div id="aa-versions-table" class="aa-table" hidden><table><caption class="sr-only">Dataset versions</caption><thead><tr><th scope="col">Version</th><th scope="col">Coverage</th><th scope="col">Cases</th><th scope="col">Training</th><th scope="col">Saved</th></tr></thead><tbody id="aa-versions"></tbody></table></div>
+                        </section>
+                        </div>
+                      </details>
+                    </section>
+                  </div>
+                  <div id="aa-panel-reports" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-reports" tabindex="0" hidden>
+                    <div class="admin-monthly aa-monthly-reports">
+                      <section id="monthly-report-card" class="admin-monthly-card admin-monthly-report-card" aria-labelledby="monthly-reports-title">
+                        <header class="admin-monthly-report-heading">
+                          <h2 id="monthly-reports-title" tabindex="-1">Barangay reports</h2>
+                          <span id="monthly-report-count" class="admin-monthly-badge" role="status" hidden></span>
+                        </header>
+                        <div class="admin-monthly-fields">
+                          <label for="monthly-report-month">Reporting month<input id="monthly-report-month" type="month" required></label>
+                          <button id="monthly-load-reports" type="button" class="admin-monthly-button" aria-label="Refresh barangay reports" title="Refresh barangay reports"><i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i></button>
+                        </div>
+                        <p id="monthly-report-summary" class="admin-monthly-report-summary" role="status">Loading barangay reports…</p>
+                        <div id="monthly-report-grid" class="admin-monthly-report-grid" hidden>
+                          <table>
+                            <caption class="sr-only">Monthly case counts and confirmation by barangay</caption>
+                            <thead><tr>
+                              <th scope="col"><label class="admin-monthly-checkbox"><input id="monthly-report-all" type="checkbox" aria-label="Select all reports available for confirmation"></label></th>
+                              <th scope="col">Barangay</th><th scope="col">Eligible cases</th><th scope="col">Status</th>
+                            </tr></thead>
+                            <tbody id="monthly-reports"></tbody>
+                          </table>
+                          <div id="monthly-report-actions" class="admin-monthly-report-actions">
+                            <span id="monthly-report-selection" role="status">Select reports you’ve reviewed.</span>
+                            <button id="monthly-report-review" type="button" class="admin-monthly-button admin-monthly-primary" disabled>Review selected</button>
+                          </div>
+                        </div>
+                        <p id="monthly-report-feedback" class="admin-monthly-message" role="status"></p>
+                        <dialog id="monthly-report-dialog" class="admin-monthly-dialog" aria-labelledby="monthly-report-dialog-title">
+                          <h3 id="monthly-report-dialog-title">Confirm barangay reports</h3>
+                          <p id="monthly-report-dialog-summary"></p>
+                          <ul id="monthly-report-dialog-list"></ul>
+                          <label class="admin-monthly-report-ack"><input id="monthly-report-ack" type="checkbox"><span>I verified that reporting is complete for every selected barangay, including any with zero eligible cases.</span></label>
+                          <div class="admin-monthly-dialog-actions">
+                            <button id="monthly-report-cancel" type="button" class="admin-monthly-button" autofocus>Back to reports</button>
+                            <button id="monthly-report-confirm" type="button" class="admin-monthly-button admin-monthly-primary" disabled>Confirm reports</button>
+                          </div>
+                        </dialog>
+                        <dialog id="monthly-report-detail" class="admin-monthly-dialog" aria-labelledby="monthly-report-detail-title">
+                          <h3 id="monthly-report-detail-title">Barangay report</h3>
+                          <p id="monthly-report-detail-month"></p>
+                          <dl id="monthly-report-detail-values"></dl>
+                          <div class="admin-monthly-dialog-actions">
+                            <button id="monthly-report-detail-close" type="button" class="admin-monthly-button" autofocus>Close</button>
+                            <button id="monthly-report-reopen" type="button" class="admin-monthly-button" hidden>Reopen report</button>
+                          </div>
+                        </dialog>
+                      </section>
+                    </div>
+                  </div>
+                  <div id="aa-panel-results" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-results" tabindex="0" hidden>
+                    <div class="admin-monthly aa-monthly-results">
                       <section class="admin-monthly-card admin-monthly-training-card" aria-labelledby="monthly-progress-title">
                         <div class="admin-monthly-titlebar">
                           <div>
@@ -520,20 +546,6 @@
                         <li id="monthly-step-review"><span id="monthly-step-review-label">Review &amp; publish</span><small id="monthly-step-review-status">Awaiting results</small></li>
                       </ol>
 
-                      <div class="aa-columns aa-training-datasets" id="aa-panel-datasets">
-                        <section class="aa-panel aa-dataset-card" aria-labelledby="aa-dataset-title">
-                          <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="database"></i></span><div><h3 id="aa-dataset-title">Historical dataset</h3><p>Monthly case counts by barangay and disease. The bundled history includes synthetic counts.</p></div></header>
-                          <dl id="aa-dataset-summary" class="aa-summary"></dl>
-                          <p id="aa-coverage" class="aa-status aa-coverage" role="status"></p>
-                          <div class="aa-actions"><button type="button" class="aa-primary" id="aa-export"><i data-lucide="download" aria-hidden="true"></i> Download historical CSV</button></div>
-                        </section>
-                      <section class="aa-panel" aria-labelledby="aa-versions-title">
-                        <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="layers"></i></span><div><h3 id="aa-versions-title">Saved uploads</h3><p>Eligible versions appear in Training source.</p></div></header>
-                        <p id="aa-versions-status" class="aa-status aa-empty" role="status">Loading saved uploads…</p>
-                        <div id="aa-versions-table" class="aa-table" hidden><table><caption class="sr-only">Dataset versions</caption><thead><tr><th scope="col">Version</th><th scope="col">Coverage</th><th scope="col">Cases</th><th scope="col">Training</th><th scope="col">Saved</th></tr></thead><tbody id="aa-versions"></tbody></table></div>
-                      </section>
-                      </div>
-
                       <section class="admin-monthly-card admin-monthly-versions-card" aria-labelledby="monthly-versions-title">
                         <div class="admin-monthly-titlebar">
                           <h3 id="monthly-versions-title">Training results and versions</h3>
@@ -546,7 +558,7 @@
                           <div id="monthly-past-runs" class="admin-monthly-list"></div>
                         </details>
                       </section>
-                    </section>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -673,13 +685,13 @@
     <!-- ============================================== -->
     <div id="admin-row-tooltip" aria-hidden="true">Click to see details</div>
     <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
-    <script src="assets/js/shared/role-overview.js?v=20261125-admin"></script>
+    <script src="assets/js/shared/role-overview.js?v=20261206-training-tabs"></script>
     <script src="assets/js/admin/admin-shell.js?v=20261125-polish"></script>
-    <script src="assets/js/admin/operational-monthly.js?v=20261206-datasets-training-release"></script>
+    <script src="assets/js/admin/operational-monthly.js?v=20261206-training-tabs"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>
-    <script src="assets/js/admin/admin-analytics.js?v=20261206-datasets-training-release"></script>
+    <script src="assets/js/admin/admin-analytics.js?v=20261206-training-tabs"></script>
     <script src="assets/js/shared/staff-access.js?v=4"></script>
     <script src="assets/js/admin/admin-records.js?v=20261204-admin-case-page-size"></script>
     <script src="assets/js/admin/admin-registry.js?v=20261107-dialog-actions"></script>

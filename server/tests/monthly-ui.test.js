@@ -382,7 +382,7 @@ test('dataset mode submits an updated preview after the latest month closes and 
  await settle();
  assert.equal(a.els['monthly-start'].readOnly,true);
  assert.equal(a.els['monthly-start'].value,'2023-01');
- assert.equal(a.els['monthly-report-month'].min,'2026-10');
+ assert.equal(a.els['monthly-report-month'].min,'1900-01');
  assert.equal(a.els['monthly-use-range'].hidden,true);
  assert.equal(a.els['monthly-cutoff'].max,'2026-11');
  assert.equal(a.els['monthly-cutoff'].value,'2026-11');
@@ -412,8 +412,12 @@ test('Admin selects an eligible saved CSV and submits its immutable version for 
  await source.fire('change');
  assert.equal(a.els['monthly-start'].value,'2023-01');
  assert.equal(a.els['monthly-cutoff'].value,'2026-09');
- assert.equal(a.els['monthly-report-card'].hidden,true);
+ assert.equal(a.els['monthly-report-card'].hidden,false);
  assert.equal(a.els['monthly-step-review-label'].textContent,'Review results');
+ await a.context.window.HealthIntelMonthlyUpdates.openReports('2026-08');
+ assert.equal(source.value,'upload:'+id);
+ assert.equal(a.els['monthly-report-month'].value,'2026-08');
+ assert.ok(a.calls.some(call=>call.url.endsWith('/reports?month=2026-08')));
  await a.els['monthly-create'].fire('click');
  const posted=a.calls.find(call=>call.url.endsWith('/runs')&&call.options?.method==='POST');
  assert.deepEqual(JSON.parse(posted.options.body),{start:'2023-01',cutoff:'2026-09',mode:'dataset_plus_reports',dataset_id:id});
@@ -422,7 +426,7 @@ test('Admin selects an eligible saved CSV and submits its immutable version for 
  assert.equal(a.els['monthly-cutoff'].value,'2026-11');
  assert.equal(a.els['monthly-history-description'].hidden,false);
  assert.match(a.els['monthly-history-description'].textContent,/current study dataset through November 2026/);
- assert.equal(a.els['monthly-report-card'].hidden,true);
+ assert.equal(a.els['monthly-report-card'].hidden,false);
  await a.els['monthly-create'].fire('click');
  const training=a.calls.filter(call=>call.url.endsWith('/runs')&&call.options?.method==='POST');
  assert.deepEqual(JSON.parse(training.at(-1).options.body),{start:'2023-01',cutoff:'2026-11',mode:'dataset_plus_reports',dataset_id:study});

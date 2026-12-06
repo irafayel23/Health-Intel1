@@ -298,20 +298,17 @@
 .admin-monthly-badge[data-state="failed"] { color: #991b1b; background: #fee2e2; }
 .dark .admin-monthly-badge[data-state="failed"] { color: #fecaca; background: #641d28; }
 .aa-training-inputs { display: grid; gap: .75rem; min-width: 0; }
-.admin-monthly .admin-monthly-report-card { padding: 0; }
-.admin-monthly-report-toggle {
-  display: flex; align-items: center; gap: .5rem; min-height: 44px;
-  padding: .65rem .85rem; list-style: none; font-weight: 700; cursor: pointer;
-}
-.admin-monthly-report-toggle::-webkit-details-marker { display: none; }
-.admin-monthly-report-toggle::after {
-  content: ""; width: .45rem; height: .45rem; margin: 0 .2rem .18rem auto;
-  flex: none; border: solid hsl(var(--muted-foreground)); border-width: 0 2px 2px 0; transform: rotate(45deg);
-}
-.admin-monthly-report-card[open] .admin-monthly-report-toggle::after { transform: rotate(225deg); margin-bottom: -.12rem; }
-.admin-monthly-report-card[open] .admin-monthly-report-toggle { border-bottom: 1px solid hsl(var(--border)); }
-.admin-monthly-report-card > :is(.admin-monthly-fields, p, .admin-monthly-report-grid) { margin-inline: .85rem; }
-.admin-monthly-report-card > .admin-monthly-report-grid { margin-block: .5rem .85rem; }
+.admin-monthly .admin-monthly-report-card { padding: .85rem; max-width: 44rem; width: 100%; }
+.admin-monthly-report-heading { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+.admin-monthly-report-heading h2 { font-size: 1rem; }
+.admin-monthly.aa-monthly-results { grid-template-columns: minmax(0, 1fr); max-width: 64rem; }
+.admin-monthly.aa-monthly-reports { grid-template-columns: minmax(0, 1fr); }
+.aa-training-library { border: 1px solid var(--aa-line); border-radius: 12px; padding: .65rem .85rem; }
+.aa-training-library summary { cursor: pointer; font-weight: 650; padding-block: .2rem; }
+.aa-training-library[open] .aa-training-datasets { margin-top: .75rem; }
+.aa-workspace > .admin-monthly-message { margin-bottom: .75rem; }
+.aa-workspace > .admin-monthly-message:empty { display: none; }
+.admin-monthly-report-card > .admin-monthly-report-grid { margin-top: .5rem; }
 .admin-monthly-report-card > .admin-monthly-fields { margin-block-start: .65rem; gap: .5rem; }
 .admin-monthly-report-card > .admin-monthly-fields :is(input, button) { min-height: 38px; padding: .35rem .55rem; }
 .admin-monthly-report-card > .admin-monthly-report-summary:not(:empty) { font-size: .8rem; font-weight: 500; margin-block: .55rem; }

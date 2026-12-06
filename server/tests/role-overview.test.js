@@ -37,7 +37,7 @@ test('Admin overview shows the last completed report period, confirmed count and
  assert.match(allText(f.els['overview-report-list']),/review again/);
  f.win.HealthIntelOverview.open('reports');
  f.win.HealthIntelOverview.open('datasets');
- assert.deepEqual(f.navigation,[['view-admin-analytics','nav-admin-analytics'],['training','2026-10'],['view-admin-analytics','nav-admin-analytics'],['datasets']]);
+ assert.deepEqual(f.navigation,[['view-admin-analytics','nav-admin-analytics'],['reports','2026-10'],['view-admin-analytics','nav-admin-analytics'],['datasets']]);
  assert.equal(f.els['role-overview'].attributes['aria-busy'],'false');
  assert.equal(f.els['overview-refresh'].disabled,false);
  assert.equal(f.calls.some(p=>/pending-users|active-users|denied-users/.test(p)),false);

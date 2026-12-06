@@ -278,8 +278,16 @@
             if (!metadata) status('versions-status','Saved uploads could not be loaded.',true);
         });
     }
-    function selectAnalyticsTab(next) {
-        if (next.getAttribute('aria-selected') === 'true') return;
+    function syncMonthlyActivity(tab, active) {
+        const reporting = tab === $('tab-reports');
+        const monthly = reporting || tab === $('tab-training') || tab === $('tab-results');
+        window.HealthIntelMonthlyUpdates?.setActive(active && monthly, !reporting);
+    }
+    function selectAnalyticsTab(next, period) {
+        if (next.getAttribute('aria-selected') === 'true') {
+            if (next === $('tab-reports') && period) window.HealthIntelMonthlyUpdates?.openReports(period);
+            return;
+        }
         for (const tab of tabs) {
             const selected = tab === next;
             tab.classList.toggle('active', selected);
@@ -288,8 +296,10 @@
             document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
         }
         const active = workspace.classList.contains('active');
-        window.HealthIntelMonthlyUpdates?.setActive(next === $('tab-training') && active);
-        if (active && next !== $('tab-predictive')) loadMetadata();
+        syncMonthlyActivity(next, active);
+        if (!active) return;
+        if (next === $('tab-reports')) window.HealthIntelMonthlyUpdates?.openReports(period);
+        if (next === $('tab-training') || next === $('tab-predictions')) loadMetadata();
     }
     tabs.forEach((tab, index) => {
         tab.addEventListener('click', () => selectAnalyticsTab(tab));
@@ -309,24 +319,20 @@
     });
     window.HealthIntelAdminAnalytics = {
         openTab(name, period) {
-            const tab = $('tab-' + (name === 'datasets' ? 'training' : name));
-            selectAnalyticsTab(tab);
-            const panel = document.getElementById(tab.getAttribute('aria-controls'));
-            if (name === 'training' && period) {
-                window.HealthIntelMonthlyUpdates?.openReports(period);
-                document.getElementById('monthly-report-card').open = true;
-                document.getElementById('monthly-reports-title').focus();
-            } else {
-                panel.focus();
-            }
+            const section = name === 'datasets' ? 'training' : name === 'training' && period ? 'reports' : name;
+            const tab = $('tab-' + section);
+            selectAnalyticsTab(tab, period);
+            document.getElementById(tab.getAttribute('aria-controls')).focus();
         },
         activate(view) {
             const analytics = view === 'view-admin-analytics';
-            window.HealthIntelMonthlyUpdates?.setActive(analytics && $('tab-training').getAttribute('aria-selected') === 'true');
+            const selected = tabs.find(tab => tab.getAttribute('aria-selected') === 'true');
+            syncMonthlyActivity(selected, analytics);
             if (!analytics && view !== 'view-admin-heatmap') return;
             workspace.closest('.admin-page-scroll')?.scrollTo(0, 0);
             if (!analytics) return;
-            if ($('tab-predictive').getAttribute('aria-selected') !== 'true') loadMetadata();
+            if (selected === $('tab-reports')) window.HealthIntelMonthlyUpdates?.openReports();
+            if (selected === $('tab-training') || selected === $('tab-predictions')) loadMetadata();
         }
     };
 })();

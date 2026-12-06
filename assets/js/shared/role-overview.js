@@ -87,7 +87,7 @@
             const target=map[destination];if(!target)return;
             win.switchMainView(...target);
             if(role==='admin'&&['reports','datasets'].includes(destination)){
-                win.HealthIntelAdminAnalytics?.openTab(destination==='reports'?'training':'datasets',destination==='reports'?reportPeriod:undefined);
+                win.HealthIntelAdminAnalytics?.openTab(destination==='reports'?'reports':'datasets',destination==='reports'?reportPeriod:undefined);
                 return;
             }
             if(role==='superadmin'&&target[0]==='view-users')win.selectAdminAccess(destination);
