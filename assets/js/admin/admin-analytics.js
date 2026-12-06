@@ -266,6 +266,60 @@
         showProbability(result.experimental_probability, source);
     }));
     const workspace = document.getElementById('view-admin-analytics');
+    const guides = {
+      "training": [
+        "Model training",
+        "Choose Confirmed reports to prepare an official forecast, or Uploaded CSV to test a saved dataset. Review the completed run in Training Results."
+      ],
+      "source": [
+        "Training data",
+        "Confirmed reports use monthly totals that Admin reviewed for all seven barangays. Uploaded CSV runs fit SARIMA from scratch and produce a preview."
+      ],
+      "upload": [
+        "Uploaded dataset",
+        "Choose a saved CSV with at least 45 consecutive complete months for all seven barangays and ten study diseases."
+      ],
+      "start": [
+        "History starts",
+        "This is the first month of case counts the model uses. Use 45-month range to fill the earliest month needed for the minimum range."
+      ],
+      "cutoff": [
+        "Last completed month",
+        "This is the final month of case counts included in training. For confirmed reports, the forecast starts the following month."
+      ],
+      "first": [
+        "First prediction month",
+        "For an uploaded CSV, choose one or two months after the cutoff. The preview displays three months starting at your chosen month."
+      ],
+      "period": [
+        "Prediction period",
+        "This is the three-month window the model will estimate. For example, a confirmed January cutoff produces February through April."
+      ],
+      "worker": [
+        "Training worker",
+        "Ready means the service can accept a run. The system checks the selected data and dates when you start training. Training Results shows progress."
+      ],
+      "reports": [
+        "Barangay reports",
+        "Choose a completed month. Review each barangay, resolve pending condition classifications, and confirm the totals, including genuine zero counts. Official training needs 45 consecutive complete months."
+      ],
+      "results": [
+        "Training results",
+        "Open Review version to see the forecast dates, case estimates and historical accuracy. 80/20 is the primary historical test. 70/30 is an additional test. Eligible official runs can also prepare COM-Poisson probabilities."
+      ],
+      "published": [
+        "Published predictions",
+        "Review and publish an eligible official run in Training Results. This page displays the published forecast, saved drafts and the study preview."
+      ]
+    };
+    workspace.addEventListener('click', event => {
+        const button = event.target.closest('[data-aa-help]');
+        if (!button) return;
+        const [title, copy] = guides[button.dataset.aaHelp];
+        $('help-title').textContent = title;
+        $('help-copy').textContent = copy;
+        $('help-dialog').showModal();
+    });
     const tabs = [...$('tabs').querySelectorAll('[role="tab"]')];
     function loadMetadata() {
         if (!metadata) status('coverage','Loading historical coverage…');

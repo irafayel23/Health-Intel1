@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261115-comparison" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-map-shades" />
-    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-uploaded-training" />
+    <link rel="stylesheet" href="assets/css/admin/admin-analytics.css?v=20261206-training-help" />
     <link rel="stylesheet" href="assets/css/admin/admin-overview.css?v=1" />
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -362,6 +362,7 @@
                 <div class="admin-analytics aa-workspace">
                   <p id="monthly-message" role="status" aria-live="polite" class="admin-monthly-message"></p>
                   <div id="aa-panel-predictions" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-predictions" tabindex="0" hidden>
+                    <div class="aa-help-heading"><h2>Published predictions</h2><button type="button" class="aa-help-button" data-aa-help="published" aria-label="About published predictions" aria-haspopup="dialog">i</button></div>
                     <section class="forecast-board" data-forecast-board="admin" aria-label="Published predictions and saved drafts"></section>
                     <section class="aa-panel" aria-labelledby="aa-published-title" hidden>
                       <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="search"></i></span><div><h3 id="aa-published-title">Prediction lookup</h3><p>Look up the one-month SARIMA estimate and any available COM-Poisson probabilities.</p></div></header>
@@ -420,37 +421,37 @@
                       </div>
 
                       <section class="admin-monthly-card admin-monthly-prepare-card" aria-labelledby="monthly-prepare-title">
-                        <h3 id="monthly-prepare-title">Model Training</h3>
+                        <div class="aa-help-heading"><h3 id="monthly-prepare-title">Model Training</h3><button type="button" class="aa-help-button" data-aa-help="training" aria-label="About model training" aria-haspopup="dialog">i</button></div>
                         <p>Train and test SARIMA for a new forecast window.</p>
                         <fieldset class="monthly-mode">
-                          <legend>What do you want to train?</legend>
+                          <legend>What do you want to train? <button type="button" class="aa-help-button" data-aa-help="source" aria-label="About training data" aria-haspopup="dialog">i</button></legend>
                           <label class="monthly-mode-choice"><input type="radio" name="monthly-training-mode" id="monthly-mode-official" checked> Confirmed reports</label>
                           <label class="monthly-mode-choice"><input type="radio" name="monthly-training-mode" id="monthly-mode-preview"> Uploaded CSV</label>
                         </fieldset>
                         <div id="monthly-official-source" class="monthly-source-note">
                           <span>Data for this run</span><strong>Confirmed barangay reports</strong>
                         </div>
-                        <label id="monthly-preview-source" class="admin-monthly-source" hidden>Uploaded dataset<select id="monthly-history-source" disabled>
+                        <div id="monthly-preview-source" class="admin-monthly-source" hidden><div class="aa-help-heading"><label for="monthly-history-source">Uploaded dataset</label><button type="button" class="aa-help-button" data-aa-help="upload" aria-label="About uploaded dataset" aria-haspopup="dialog">i</button></div><select id="monthly-history-source" disabled>
                           <option value="" disabled selected>Choose an uploaded dataset</option>
-                        </select></label>
+                        </select></div>
                         <div id="monthly-schedule" class="monthly-schedule">
                           <p id="monthly-history-description" hidden></p>
                           <div class="admin-monthly-fields">
-                            <label for="monthly-start" id="monthly-start-field" hidden><span id="monthly-start-label">History starts</span><input id="monthly-start" type="month" aria-describedby="monthly-range-help" required></label>
-                            <label for="monthly-cutoff">Last completed month<input id="monthly-cutoff" type="month" aria-describedby="monthly-range-help" required></label>
-                            <label id="monthly-prediction-start-field" for="monthly-prediction-start" hidden>First prediction month
+                            <div id="monthly-start-field" hidden><div class="aa-help-heading"><label for="monthly-start" id="monthly-start-label">History starts</label><button type="button" class="aa-help-button" data-aa-help="start" aria-label="About history starts" aria-haspopup="dialog">i</button></div><input id="monthly-start" type="month" aria-describedby="monthly-range-help" required></div>
+                            <div><div class="aa-help-heading"><label for="monthly-cutoff">Last completed month</label><button type="button" class="aa-help-button" data-aa-help="cutoff" aria-label="About last completed month" aria-haspopup="dialog">i</button></div><input id="monthly-cutoff" type="month" aria-describedby="monthly-range-help" required></div>
+                            <div id="monthly-prediction-start-field" hidden><div class="aa-help-heading"><label for="monthly-prediction-start">First prediction month</label><button type="button" class="aa-help-button" data-aa-help="first" aria-label="About first prediction month" aria-haspopup="dialog">i</button></div>
                               <select id="monthly-prediction-start" aria-describedby="monthly-range-help">
                                 <option id="monthly-prediction-next" value="1">One month after cutoff</option>
                                 <option id="monthly-prediction-later" value="2">Two months after cutoff</option>
                               </select>
-                            </label>
+                            </div>
                             <button id="monthly-use-range" type="button" class="admin-monthly-button">Use 45-month range</button>
                           </div>
                           <p id="monthly-range-help" role="status"></p>
-                          <p class="admin-monthly-forecast-window"><strong id="monthly-forecast-month" role="status">—</strong> <span id="monthly-target-source">Operational reports</span></p>
+                          <div class="admin-monthly-forecast-window aa-help-heading"><p><strong id="monthly-forecast-month" role="status">—</strong> <span id="monthly-target-source">Operational reports</span></p><button type="button" class="aa-help-button" data-aa-help="period" aria-label="About prediction period" aria-haspopup="dialog">i</button></div>
                         </div>
                         <div id="monthly-environment" class="admin-monthly-environment">
-                          <div role="status"><strong id="monthly-worker-title">Checking training status…</strong><p id="monthly-worker-message"></p></div>
+                          <div class="aa-help-heading"><div role="status"><strong id="monthly-worker-title">Checking training status…</strong><p id="monthly-worker-message"></p></div><button type="button" class="aa-help-button" data-aa-help="worker" aria-label="About training worker" aria-haspopup="dialog">i</button></div>
                           <details id="monthly-worker-details" hidden><summary>Technical details</summary><p id="monthly-worker-diagnostic"></p></details>
                         </div>
                         <div class="admin-monthly-fields">
@@ -471,7 +472,7 @@
                     <div class="admin-monthly aa-monthly-reports">
                       <section id="monthly-report-card" class="admin-monthly-card admin-monthly-report-card" aria-labelledby="monthly-reports-title">
                         <header class="admin-monthly-report-heading">
-                          <h2 id="monthly-reports-title" tabindex="-1">Barangay reports</h2>
+                          <div class="aa-help-heading"><h2 id="monthly-reports-title" tabindex="-1">Barangay reports</h2><button type="button" class="aa-help-button" data-aa-help="reports" aria-label="About barangay reports" aria-haspopup="dialog">i</button></div>
                           <span id="monthly-report-count" class="admin-monthly-badge" role="status" hidden></span>
                         </header>
                         <div class="admin-monthly-fields">
@@ -548,7 +549,7 @@
 
                       <section class="admin-monthly-card admin-monthly-versions-card" aria-labelledby="monthly-versions-title">
                         <div class="admin-monthly-titlebar">
-                          <h3 id="monthly-versions-title">Training results and versions</h3>
+                          <div class="aa-help-heading"><h3 id="monthly-versions-title">Training results and versions</h3><button type="button" class="aa-help-button" data-aa-help="results" aria-label="About training results" aria-haspopup="dialog">i</button></div>
                           <button id="monthly-refresh" type="button" class="admin-monthly-button" aria-label="Refresh update status" title="Refresh update status"><i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i></button>
                         </div>
                         <div id="monthly-runs" class="admin-monthly-list"></div>
@@ -634,6 +635,10 @@
     <!-- ============================================== -->
     <!-- MODALS -->
     <!-- ============================================== -->
+    <dialog id="aa-help-dialog" class="admin-analytics aa-workspace aa-preview-dialog" aria-labelledby="aa-help-title">
+      <header class="aa-preview-header"><h2 id="aa-help-title"></h2><form method="dialog"><button type="submit" class="aa-preview-close" aria-label="Close guide" autofocus>×</button></form></header>
+      <div id="aa-help-copy" class="aa-preview-body"></div>
+    </dialog>
     <dialog id="aa-upload-dialog" class="admin-analytics aa-workspace aa-preview-dialog" aria-labelledby="aa-preview-title" aria-describedby="aa-preview-file">
       <div class="aa-preview-layout">
         <header class="aa-preview-header">
@@ -691,7 +696,7 @@
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>
-    <script src="assets/js/admin/admin-analytics.js?v=20261206-fresh-fit"></script>
+    <script src="assets/js/admin/admin-analytics.js?v=20261206-training-help"></script>
     <script src="assets/js/shared/staff-access.js?v=4"></script>
     <script src="assets/js/admin/admin-records.js?v=20261204-admin-case-page-size"></script>
     <script src="assets/js/admin/admin-registry.js?v=20261107-dialog-actions"></script>
