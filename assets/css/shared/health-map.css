@@ -283,6 +283,69 @@
   background: var(--case-map-tint, #edf7f5);
 }
 .case-heatmap-canvas[hidden] { display: none; }
+.mho-page-scroll > #view-heatmap .mho-heatmap-heading { margin-block: -.16rem .65rem; }
+.mho-page-scroll > #view-heatmap .mho-heatmap-heading h1 {
+  font-size: clamp(1.65rem, 1.3rem + .75vw, 2rem);
+}
+[data-case-heatmap="mho"] .case-heatmap-body { padding: clamp(10px, 1.15vw, 16px); }
+[data-case-heatmap="mho"] .case-heatmap-filters {
+  grid-template-columns: minmax(0, .7fr) minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1.4fr);
+  max-width: 58rem;
+}
+[data-case-heatmap="mho"] .case-heatmap-filters select { min-height: 38px; padding-block: 5px; }
+[data-case-heatmap="mho"] .case-map-disease-legend { padding: 6px 12px 9px; }
+[data-case-heatmap="mho"] .case-heatmap-canvas.case-map-heat-mode { height: clamp(450px, 72vh, 850px); }
+@media (max-width: 680px) {
+  [data-case-heatmap="mho"] .case-heatmap-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-case-heatmap="mho"] .case-heatmap-canvas.case-map-heat-mode { height: clamp(390px, 64vh, 630px); }
+}
+.case-map-docked-details {
+  position: absolute;
+  z-index: 800;
+  inset: 56px 12px auto auto;
+  box-sizing: border-box;
+  display: block;
+  width: min(320px, calc(100% - 64px));
+  max-height: calc(100% - 92px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--case-map-line);
+  border-radius: 12px;
+  background: var(--case-map-surface);
+  color: var(--case-map-text);
+  box-shadow: 0 8px 24px #0005;
+}
+.case-map-docked-details .case-map-popup-heading p { margin: 2px 0; color: var(--case-map-help); }
+.case-map-docked-details .case-map-popup-heading .case-map-popup-total {
+  margin: 4px 0;
+  color: var(--case-map-accent);
+  font-size: 1.4rem;
+  font-weight: 750;
+}
+.case-map-docked-details .case-map-popup-threshold {
+  margin: 9px 12px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: var(--case-map-muted);
+}
+.case-map-docked-details .case-map-popup-list { overflow: visible; }
+.case-map-docked-details .case-map-disease-counts thead th { text-transform: uppercase; letter-spacing: .04em; }
+.case-map-docked-details .case-map-disease-counts tbody :is(th, td) { padding-block: 5px; }
+.case-map-details-close {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 40px;
+  height: 40px;
+  border-radius: 7px;
+  color: var(--case-map-text);
+  font-size: 1.4rem;
+}
+.case-map-details-close:hover { background: var(--case-map-surface); }
+.case-map-details-close:focus-visible { outline: 2px solid var(--case-map-accent); outline-offset: -2px; }
+@media (max-width: 680px) {
+  .case-map-docked-details { inset: auto 8px 24px; width: auto; max-height: 58%; }
+}
 .case-map-heat-mode {
   --case-map-popup-width: 282px;
   --case-map-surface: #0f172a;
@@ -337,6 +400,56 @@
 }
 .case-map-views button:focus-visible { outline: 2px solid var(--case-map-accent); outline-offset: 1px; }
 .case-map-views button:disabled { opacity: .65; }
+
+.case-map-threshold-trigger,
+.case-map-threshold-dialog button {
+  min-height: 42px;
+  padding: 6px 12px;
+  border: 1px solid var(--case-map-line);
+  border-radius: 8px;
+  background: var(--case-map-surface);
+  color: var(--case-map-accent);
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 700;
+}
+.case-map-threshold-trigger { margin: 12px 0 0 8px; vertical-align: middle; }
+.case-map-threshold-trigger:hover,
+.case-map-threshold-dialog button:hover { background: var(--case-map-tint); }
+.case-map-threshold-dialog {
+  width: min(680px, calc(100% - 24px));
+  max-height: 88vh;
+  margin: auto;
+  padding: clamp(12px, 2.5vw, 22px);
+  border: 1px solid var(--case-map-line);
+  border-radius: 14px;
+  background: var(--case-map-surface);
+  color: var(--case-map-text);
+  box-shadow: 0 18px 54px #0004;
+}
+.case-map-threshold-dialog::backdrop { background: #08162699; }
+.case-map-threshold-dialog header,
+.case-map-threshold-dialog footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.case-map-threshold-dialog h2 { margin: 0; font-size: 1.2rem; font-weight: 750; }
+.case-map-threshold-dialog header button { min-width: 42px; padding: 0; font-size: 1.35rem; }
+.case-map-threshold-dialog p { margin: 8px 0 12px; color: var(--case-map-help); font-size: .875rem; }
+.case-map-threshold-table-wrap { max-height: min(50vh, 28rem); overflow: auto; }
+.case-map-threshold-dialog table { width: 100%; border-collapse: collapse; font-size: .8rem; line-height: 1.35; }
+.case-map-threshold-dialog :is(th, td) { padding: 7px 8px; border-bottom: 1px solid var(--case-map-line); text-align: start; }
+.case-map-threshold-dialog thead th { position: sticky; top: 0; background: var(--case-map-muted); }
+.case-map-threshold-dialog tbody th { font-weight: 650; }
+.case-map-threshold-dialog tr[data-selected="true"] { background: var(--case-map-tint); }
+.case-map-threshold-dialog small { display: block; color: var(--case-map-help); font-size: .75rem; }
+.case-map-threshold-dialog footer { justify-content: flex-end; margin-top: 12px; }
+@media (max-width: 500px) {
+  .case-map-threshold-trigger { margin-inline-start: 0; }
+  .case-map-threshold-dialog :is(th, td) { padding: 6px 4px; }
+}
 .case-map-disease-legend {
   padding: 8px 10px;
   margin: 0 0 10px;
@@ -346,6 +459,47 @@
 }
 .case-map-disease-legend[hidden] { display: none; }
 .case-map-disease-legend p { margin: 0; color: var(--case-map-help); font-size: .8rem; }
+.case-map-threshold-trigger[hidden] { display: none; }
+.case-map-threshold-heading { display: flex; align-items: center; gap: 6px; }
+.case-map-threshold-info {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--case-map-accent);
+  cursor: pointer;
+}
+.case-map-threshold-info span {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border: 1px solid var(--case-map-line);
+  border-radius: 50%;
+  background: var(--case-map-surface);
+  font-size: .83rem;
+  font-weight: 750;
+  line-height: 1;
+}
+.case-map-threshold-info:hover span { background: var(--case-map-tint); border-color: currentColor; }
+.case-map-threshold-info:focus-visible { outline: 2px solid var(--case-map-accent); outline-offset: -3px; }
+.case-map-threshold-dialog--with-notes { width: min(880px, calc(100% - 24px)); }
+.case-map-threshold-dialog--with-notes table { min-width: 620px; }
+.case-map-threshold-dialog--with-notes :is(th, td) { padding: 9px 10px; }
+.case-map-threshold-dialog--with-notes td:last-child { max-width: 225px; }
+.case-map-threshold-column { display: flex; align-items: center; gap: 6px; }
+.case-map-threshold-key { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 7px 0; padding: 0; list-style: none; }
+.case-map-threshold-key li {
+  display: flex; align-items: center; gap: 5px;
+  padding: 3px 8px; border: 1px solid var(--case-map-line); border-radius: 6px;
+  background: var(--case-map-surface); font-size: .8rem;
+}
+.case-map-threshold-key li > span:last-child { color: var(--case-map-help); }
+.case-map-popup-threshold { display: flex; align-items: center; gap: 6px; color: var(--case-map-text); font-weight: 650; }
 .case-map-count-scale {
   width: min(100%, 510px);
   margin-top: 5px;

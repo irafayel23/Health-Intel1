@@ -8366,3 +8366,6 @@ ADMIN-TRAINING-DRAFT-ARCHIVE | Replaced Hidden drafts with a browser-local archi
 2026-12-06T17:59:34+08:00 | Identity unconfirmed | ADMIN-FORECAST-VERSIONS-NAME | Renamed Published Predictions to Forecast Versions and linked the unpublished state to Training Results when drafts are available. 34 focused tests passed. Writer released.
 
 2026-12-06T18:00:28+08:00 | Identity unconfirmed | CLOSE-TRAINING-VERSION-REVIEW | Added a Close review control to the results panel and kept dismissed results closed after async refreshes. Passed 34 focused tests. Writer released.
+
+
+> 2026-12-07T21:00:15+08:00 | Identity unconfirmed | MHO-HEAT-VIEW | MHO Heat View now uses the proposed monthly bands for each disease and the highest band in the all-disease view. The legend opens the full threshold guide. A larger map with compact filters and a keyboard-accessible docked detail panel replaces the Heat View popup. Changed mho.html, shared case-heatmap.js and health-map.css, and Admin shared asset references. All 17 map regressions and the focused DOM check passed. Main release requested. Azure delivery is verified separately. Writer released.

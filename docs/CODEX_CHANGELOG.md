@@ -1627,3 +1627,6 @@ ADMIN-TRAINING-DRAFT-ARCHIVE | Replaced Hidden drafts with a browser-local archi
 
 
 > 2026-12-07T10:09:49+08:00 | Identity unconfirmed | STAFF-ONBOARDING-CLEANUP | Retired the unused pending Admin API and directory query, removed the old shortcut styles and review table from the fresh-install schema, and updated the Admin overview and route-registration tests. The shared directory, verified roster, and activation still work. Existing database tables and audit history were preserved. All 27 focused tests passed, including the local disposable MariaDB staff fixture. Runtime and fresh-schema reference scan passed. Source-only GitHub release on forecast-production-release, based on ca02938. Writer released.
+
+
+> 2026-12-07T21:00:15+08:00 | Identity unconfirmed | MHO-HEAT-VIEW | MHO Heat View now uses the proposed monthly bands for each disease and the highest band in the all-disease view. The legend opens the full threshold guide. A larger map with compact filters and a keyboard-accessible docked detail panel replaces the Heat View popup. Changed mho.html, shared case-heatmap.js and health-map.css, and Admin shared asset references. All 17 map regressions and the focused DOM check passed. Main release requested. Azure delivery is verified separately. Writer released.

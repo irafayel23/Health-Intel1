@@ -3564,3 +3564,6 @@ Next releases must preserve the two reconciled Azure account guards and compare 
 - GitHub main has the 47-month aggregate CSVs and an installable local study package sourced from f16b81c. The repository root remains the Azure application source. The fresh-install schema is in local-study/schema.sql.example. Production database configuration and records are installation-specific.
 
 > 2026-12-02T19:40:57+08:00 — Use the original root combined and Group B CSVs for the 47-month study, and the frozen server CSV for historical PDFs.
+
+
+> 2026-12-07T21:00:15+08:00 | Identity unconfirmed | MHO-HEAT-VIEW | MHO Heat View now uses the proposed monthly bands for each disease and the highest band in the all-disease view. The legend opens the full threshold guide. A larger map with compact filters and a keyboard-accessible docked detail panel replaces the Heat View popup. Changed mho.html, shared case-heatmap.js and health-map.css, and Admin shared asset references. All 17 map regressions and the focused DOM check passed. Main release requested. Azure delivery is verified separately. Writer released.

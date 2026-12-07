@@ -25,7 +25,7 @@
     <title>Portal | HEALTH-INTEL</title>
     <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261204-rows-per-page" />
     <link rel="stylesheet" href="assets/css/mho/descriptive-analytics.css?v=20261202-barangay-highlights">
-    <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261202-map-shades" />
+    <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261207-heat-map-details" />
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
@@ -305,7 +305,7 @@
               <div id="mho-map-filters" class="case-heatmap-filters" role="group" aria-label="Filter case map">
                 <label>Year<select id="mho-map-year" data-map-filter="year" disabled></select></label>
                 <label>Month<select id="mho-map-month" data-map-filter="month" disabled></select></label>
-                <label>Disease<select id="mho-map-disease" data-map-filter="disease" disabled><option value="all">All study diseases</option></select></label>
+                <label>Disease<select id="mho-map-disease" data-map-filter="disease" disabled><option value="all">All 10 study diseases</option></select></label>
                 <label>Barangay<select id="mho-map-barangay" data-map-filter="barangay" disabled><option value="all">All barangays</option></select></label>
               </div>
               <div class="case-map-views" role="group" aria-label="Map display">
@@ -314,8 +314,12 @@
               </div>
               <p id="heatmap-status" class="case-heatmap-status" role="status" data-map-status>Loading recorded case counts…</p>
               <div class="case-map-disease-legend" data-map-disease-legend hidden>
+                <div class="case-map-threshold-heading">
+                  <strong data-map-threshold-heading>Monthly cutoffs</strong>
+                  <button type="button" class="case-map-threshold-info" data-map-threshold-info aria-haspopup="dialog" aria-label="View disease thresholds" title="View disease thresholds"><span aria-hidden="true">i</span></button>
+                </div>
+                <ul class="case-map-threshold-key" data-map-threshold-key aria-label="Map colors"></ul>
                 <p data-map-legend-note></p>
-                <table class="case-map-count-scale" aria-label="Case count shades by barangay"></table>
               </div>
               <div id="murciaMap" class="case-heatmap-canvas" role="region" aria-label="Map of recorded cases by barangay" hidden></div>
             </div>
@@ -576,7 +580,7 @@
     <script src="assets/js/shared/app.js"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
-    <script src="assets/js/shared/case-heatmap.js?v=20261202-history-wording"></script>
+    <script src="assets/js/shared/case-heatmap.js?v=20261207-heat-map-details"></script>
     <script src="assets/js/mho/mho-insights.js?v=20261118-month-any-year"></script>
     <script src="assets/js/shared/patient-referrals.js?v=20261201-summary-widget"></script>
     <script src="assets/js/mho/mho-walkins.js?v=20261206-archive-dialog"></script>

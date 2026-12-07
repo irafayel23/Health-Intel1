@@ -3,6 +3,8 @@
     if (!section) return;
 
     const role = section.dataset.caseHeatmap;
+    const usesThresholdColors = role === 'mho';
+    const allDiseasesLabel = usesThresholdColors ? 'All 10 study diseases' : 'All study diseases';
     const endpoint = (window.HealthIntel?.apiOrigin || 'http://localhost:3000') + '/api/' + role + '/analytics/heatmap';
     const container = section.querySelector('.case-heatmap-canvas');
     const output = section.querySelector('[data-map-status]');
@@ -41,6 +43,7 @@
     let options, map, layers, request, leafletRequest;
     let mode = 'summary';
     let summaryLayers, heatLayers, mapBounds;
+    let detailsPanel, detailsOpener;
     let hoverMarker;
     let hoverDismissed = false;
 
@@ -59,7 +62,14 @@
         return 'rgb(' + channels.join(', ') + ')';
     }
 
-    function heatStyle(row) {
+    function heatStyle(row, assessment) {
+        if (usesThresholdColors) {
+            const { color, index } = assessment.band;
+            return {
+                className:'case-map-heat-boundary', color, weight:2, opacity:1, fillColor:color,
+                fillOpacity:index < 0 ? .36 : .66, dashArray:index < 0 ? '5 4' : null
+            };
+        }
         const color = barangayColors.get(row.barangay);
         const outline = {className:'case-map-heat-boundary', color, weight:2, opacity:1};
         if (row.cases == null) return {...outline, color:'#64748b', fillColor:'#94a3b8', fillOpacity:.36, dashArray:'5 4'};
@@ -70,6 +80,10 @@
     }
 
     function renderLegend() {
+        if (usesThresholdColors) {
+            renderThresholdLegend();
+            return;
+        }
         const table = legend.querySelector('table');
         const header = table.createTHead().insertRow();
         for (const label of ['Barangay', 'Lighter', 'Darker']) {
@@ -99,12 +113,13 @@
         const heat = mode === 'heat';
         container.classList.toggle('case-map-heat-mode', heat);
         for (const button of views) button.setAttribute('aria-pressed', String(button.dataset.mapView === mode));
-        legend.hidden = !heat || container.hidden;
+        legend.hidden = !heat || container.hidden || !layers;
+        if (!heat) closeHeatDetails();
         if (!layers) return;
         layers.removeLayer(heat ? summaryLayers : heatLayers);
         layers.addLayer(heat ? heatLayers : summaryLayers);
         map.options.zoomSnap = heat ? .25 : 1;
-        if (mapBounds.isValid()) map.fitBounds(mapBounds, {padding:heat ? [20,24] : [32,40], maxZoom:14, animate:false});
+        if (mapBounds.isValid()) map.fitBounds(mapBounds, {padding:heat && usesThresholdColors ? [16,20] : heat ? [20,24] : [32,40], maxZoom:heat && usesThresholdColors ? 15 : 14, animate:false});
         else map.setView([10.612, 123.0483], 12);
     }
 
@@ -112,6 +127,153 @@
         const element = document.createElement(tag);
         if (text != null) element.textContent = text;
         return element;
+    }
+
+    const thresholdBands = [
+        ['Cough', [20, 40], [5, 10], 'Unusual respiratory clusters'],
+        ['All types of skin disease', [15, 30], [4, 8], 'Skin cases clustered in one purok'],
+        ['URTI', [25, 50], [6, 12], 'Upper respiratory cases at the barangay health station'],
+        ['Vertigo', [5, 12], [2, 4], 'Changes from usual vertigo counts'],
+        ['Infection all types', [20, 35], [5, 9], 'Changes in outpatient infection counts'],
+        ['Influenza', [5, 20], [2, 5], 'Influenza-like illness clusters and weekly patterns'],
+        ['ARI', [25, 50], [6, 12], 'Rises in acute respiratory cases'],
+        ['Fever unknown origin', [3, 12], [1, 3], 'Fever clusters for surveillance review'],
+        ['Hypertension', [20, 40], [5, 10], 'Routine PhilPEN hypertension counts'],
+        ['Acute Gastroenteritis', [5, 20], [2, 5], 'Acute watery or bloody diarrhea surveillance']
+    ];
+
+    const riskBands = [
+        { label:'Low', color:'#22c55e', index:0 },
+        { label:'Moderate', color:'#f59e0b', index:1 },
+        { label:'High', color:'#ef4444', index:2 }
+    ];
+    const noCountBand = { label:'Data unavailable', color:'#94a3b8', index:-1 };
+
+    function thresholdRanges([moderate, high]) {
+        return [
+            moderate === 1 ? '0' : '0–' + (moderate - 1),
+            moderate === high - 1 ? String(moderate) : moderate + '–' + (high - 1),
+            high + '+'
+        ];
+    }
+
+    function monthlyBand(cases, disease) {
+        const monthly = thresholdBands.find(([name]) => name === disease)?.[1];
+        if (!monthly || !Number.isSafeInteger(cases) || cases < 0) return noCountBand;
+        const [moderate, high] = monthly;
+        return riskBands[cases >= high ? 2 : cases >= moderate ? 1 : 0];
+    }
+
+    function heatAssessment(row, disease) {
+        if (disease !== 'all') return { band:monthlyBand(row.cases, disease), drivers:[disease] };
+        if (row.cases == null) return { band:noCountBand, drivers:[] };
+        const assessed = thresholdBands.map(([name]) => ({ name, band:monthlyBand(row.counts?.[name], name) }));
+        if (assessed.some(item => item.band === noCountBand)) return { band:noCountBand, drivers:[] };
+
+        const highest = Math.max(...assessed.map(item => item.band.index));
+        return { band:riskBands[highest], drivers:assessed.filter(item => item.band.index === highest).map(item => item.name) };
+    }
+
+    function renderThresholdLegend() {
+        const disease = filters.disease.value;
+        const monthly = thresholdBands.find(([name]) => name === disease)?.[1];
+        const key = legend.querySelector('[data-map-threshold-key]');
+        const note = legend.querySelector('[data-map-legend-note]');
+        const heading = legend.querySelector('[data-map-threshold-heading]');
+        heading.textContent = (monthly ? disease : allDiseasesLabel) + ' · Monthly cutoffs';
+        note.textContent = monthly
+            ? 'Colors use the selected disease’s monthly case count. Select a barangay to see its count and band.'
+            : 'Each disease has its own monthly cutoffs. The highest band sets the barangay’s color. Select a barangay to see which diseases set it.';
+        key.replaceChildren();
+        const ranges = monthly ? thresholdRanges(monthly) : null;
+        for (const { label, color, index } of [...riskBands, noCountBand]) {
+            const item = node('li');
+            item.append(swatch(color), node('strong', label));
+            if (ranges && index >= 0) item.append(node('span', ranges[index] + ' cases'));
+            key.append(item);
+        }
+    }
+
+    function addThresholdReference() {
+        const trigger = usesThresholdColors ? legend.querySelector('[data-map-threshold-info]') : node('button', 'View thresholds');
+        if (!usesThresholdColors) {
+            trigger.type = 'button';
+            trigger.className = 'case-map-threshold-trigger';
+            trigger.setAttribute('aria-haspopup', 'dialog');
+        }
+
+        const dialog = node('dialog');
+        dialog.id = 'case-map-threshold-dialog';
+        trigger.setAttribute('aria-controls', dialog.id);
+        dialog.className = 'case-map-threshold-dialog';
+        if (usesThresholdColors) dialog.classList.add('case-map-threshold-dialog--with-notes');
+        dialog.setAttribute('aria-labelledby', 'case-map-threshold-title');
+        const header = node('header');
+        const title = node('h2', 'Disease thresholds');
+        title.id = 'case-map-threshold-title';
+        const dismiss = node('button', '×');
+        dismiss.type = 'button';
+        dismiss.setAttribute('aria-label', 'Close thresholds');
+        dismiss.autofocus = true;
+        header.append(title, dismiss);
+
+        const introduction = node('p', usesThresholdColors
+            ? 'Heat View uses the proposed monthly case-count cutoffs. Weekly cutoffs are shown for reference.'
+            : 'Proposed case-count cutoffs for the ten study diseases. The higher band from the month or any week applies. Study history has monthly totals only.');
+        introduction.id = 'case-map-threshold-intro';
+        dialog.setAttribute('aria-describedby', introduction.id);
+        const scroll = node('div');
+        scroll.className = 'case-map-threshold-table-wrap';
+        scroll.tabIndex = 0;
+        scroll.setAttribute('role', 'region');
+        scroll.setAttribute('aria-label', 'Monthly and weekly thresholds');
+        const table = node('table');
+        const labels = ['Disease', 'Low risk', 'Moderate risk', 'High risk'];
+        if (usesThresholdColors) labels.push('Surveillance notes from the PDF');
+        const heading = node('tr');
+        labels.forEach((label, index) => {
+            const cell = node('th', label);
+            cell.scope = 'col';
+            const band = riskBands[index - 1];
+            if (usesThresholdColors && band) {
+                const group = node('span');
+                group.className = 'case-map-threshold-column';
+                group.append(swatch(band.color), node('span', label));
+                cell.replaceChildren(group);
+            }
+            heading.append(cell);
+        });
+        table.createTHead().append(heading);
+        const body = table.createTBody();
+        for (const [disease, monthly, weekly, context] of thresholdBands) {
+            const row = body.insertRow();
+            row.dataset.disease = disease;
+            const name = node('th', disease === 'Influenza' ? 'Influenza (ILI in the PDF)' : disease);
+            name.scope = 'row';
+            row.append(name);
+            const weeks = thresholdRanges(weekly);
+            thresholdRanges(monthly).forEach((month, index) => {
+                row.insertCell().append(node('strong', month + ' per month'), node('small', weeks[index] + ' per week'));
+            });
+            if (usesThresholdColors) row.insertCell().textContent = context;
+        }
+        scroll.append(table);
+
+        const footer = node('footer');
+        const close = node('button', 'Close');
+        close.type = 'button';
+        footer.append(close);
+        dialog.append(header, introduction, scroll);
+        dialog.append(footer);
+
+        trigger.addEventListener('click', () => {
+            for (const row of body.rows) row.dataset.selected = String(row.dataset.disease === filters.disease.value);
+            dialog.showModal();
+        });
+        for (const button of [dismiss, close]) button.addEventListener('click', () => dialog.close());
+        dialog.addEventListener('close', () => trigger.focus({preventScroll:true}));
+        if (usesThresholdColors) legend.after(dialog);
+        else views[0].parentElement.after(trigger, dialog);
     }
 
     function swatch(color) {
@@ -122,7 +284,7 @@
         return dot;
     }
 
-    function showDetails(marker, row, count, period, disease, bands) {
+    function buildDetails(row, count, period, disease, bands, assessment) {
         const panel = node('article');
         panel.className = 'case-map-popup-details';
         const header = node('header');
@@ -131,12 +293,29 @@
         total.className = 'case-map-popup-total';
         const scope = node('p');
         scope.className = 'case-map-popup-scope';
-        if (colors.has(disease)) scope.append(swatch(colors.get(disease)));
-        scope.append(node('span', disease === 'all' ? 'All study diseases' : disease));
+        if (!usesThresholdColors && colors.has(disease)) scope.append(swatch(colors.get(disease)));
+        scope.append(node('span', disease === 'all' ? allDiseasesLabel : disease));
         const status = node('span', row.status);
         status.className = 'case-map-popup-status';
         header.append(node('h2', row.barangay), node('p', period), scope, total, status);
         panel.append(header);
+        if (assessment) {
+            const { band, drivers } = assessment;
+            const badge = node('p');
+            badge.className = 'case-map-popup-threshold';
+            let message = band.label;
+            if (band === noCountBand && disease === 'all') {
+                message += ' · Counts for all ten diseases are needed';
+            } else if (band !== noCountBand) {
+                const monthly = thresholdBands.find(([name]) => name === disease)?.[1];
+                message += ' monthly band';
+                if (monthly) message += ' (' + thresholdRanges(monthly)[band.index] + ' cases)';
+                else if (band.index === 0) message += ' · All ten diseases';
+                else message += ' · ' + drivers.join(', ');
+            }
+            badge.append(swatch(band.color), node('span', message));
+            panel.append(badge);
+        }
 
         const zeroRows = row.cases == null ? [] : [...colors]
             .filter(([name]) => row.counts?.[name] === 0)
@@ -160,20 +339,59 @@
                 label.scope = 'row';
                 const name = node('span');
                 name.className = 'case-map-disease-name';
-                name.append(swatch(color), node('span', disease));
+                if (!usesThresholdColors || !assessment) name.append(swatch(color));
+                name.append(node('span', disease));
                 label.append(name);
                 entry.append(label, node('td', counts.format(cases)));
             }
             const list = node('div');
             list.className = 'case-map-popup-list';
             if (!bands.length) list.classList.add('case-map-summary-only');
-            list.tabIndex = 0;
+            if (!usesThresholdColors || !assessment) list.tabIndex = 0;
             list.setAttribute('role', 'region');
             list.setAttribute('aria-label', 'Disease breakdown');
             list.append(table);
             panel.append(list);
         }
-        marker.bindPopup(panel, {
+        return panel;
+    }
+
+    function closeHeatDetails(restoreFocus = false) {
+        detailsPanel?.remove();
+        detailsPanel = null;
+        if (restoreFocus) detailsOpener?.focus({preventScroll:true});
+        detailsOpener = null;
+    }
+
+    function showHeatDetails(row, count, period, disease, assessment, opener, focusPanel) {
+        closeHeatDetails();
+        detailsOpener = opener;
+        const panel = buildDetails(row, count, period, disease, diseaseBands(row), assessment);
+        panel.classList.add('case-map-docked-details');
+        const title = panel.querySelector('h2');
+        title.id = 'mho-heat-details-title';
+        panel.setAttribute('aria-labelledby', title.id);
+        const close = node('button', '×');
+        close.type = 'button';
+        close.className = 'case-map-details-close';
+        close.setAttribute('aria-label', 'Close barangay details');
+        close.addEventListener('click', () => closeHeatDetails(true));
+        panel.prepend(close);
+        panel.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                event.stopPropagation();
+                closeHeatDetails(true);
+            }
+        });
+        window.L.DomEvent.disableClickPropagation(panel);
+        window.L.DomEvent.disableScrollPropagation(panel);
+        container.append(panel);
+        detailsPanel = panel;
+        if (focusPanel) close.focus({preventScroll:true});
+    }
+
+    function showDetails(marker, row, count, period, disease, bands) {
+        marker.bindPopup(buildDetails(row, count, period, disease, bands), {
             className: 'case-map-popup',
             minWidth: 0,
             maxWidth: 282,
@@ -322,6 +540,9 @@
         const [year, month] = result.period.split('-').map(Number);
         const period = monthFormat.format(Date.UTC(year, month - 1, 1));
         const byPlace = new Map(result.rows.map(row => [row.barangay, row]));
+        const assessments = usesThresholdColors
+            ? new Map(result.rows.map(row => [row.barangay, heatAssessment(row, disease)]))
+            : new Map();
         const markers = L.layerGroup();
         const size = container.clientWidth < 600 ? 48 : 64;
         const boundaries = L.geoJSON(geo, {
@@ -346,23 +567,31 @@
         });
         heatLayers = L.geoJSON(geo, {
             filter: feature => byPlace.has(feature.properties.name),
-            style: feature => heatStyle(byPlace.get(feature.properties.name)),
+            style: feature => {
+                const place = feature.properties.name;
+                return heatStyle(byPlace.get(place), assessments.get(place));
+            },
             onEachFeature: (feature, layer) => {
                 const row = byPlace.get(feature.properties.name);
                 const count = row.cases == null ? 'No confirmed count' : counts.format(row.cases) + (row.cases === 1 ? ' case' : ' cases');
                 layer.bindTooltip(node('span', row.barangay), {
                     permanent:true, direction:'center', className:'case-heatmap-place case-map-heat-label'
                 });
-                showDetails(layer, row, count, period, disease, diseaseBands(row));
+                const assessment = assessments.get(row.barangay);
+                if (usesThresholdColors) {
+                    layer.on('click', () => showHeatDetails(row, count, period, disease, assessment, layer.getElement(), false));
+                } else showDetails(layer, row, count, period, disease, diseaseBands(row));
                 layer.on('add', () => {
                     const path = layer.getElement();
                     path.setAttribute('tabindex', '0');
                     path.setAttribute('role', 'button');
-                    path.setAttribute('aria-label', row.barangay + ': ' + count);
+                    const label = row.barangay + ': ' + count + (assessment ? ' · ' + assessment.band.label : '');
+                    path.setAttribute('aria-label', label);
                     path.onkeydown = event => {
                         if (event.key !== 'Enter' && event.key !== ' ') return;
                         event.preventDefault();
-                        layer.openPopup();
+                        if (usesThresholdColors) showHeatDetails(row, count, period, disease, assessment, path, true);
+                        else layer.openPopup();
                     };
                 });
             }
@@ -372,10 +601,12 @@
         layers = L.layerGroup().addTo(map);
         for (const button of views) button.disabled = false;
         map.invalidateSize({pan:false});
+        if (usesThresholdColors) renderThresholdLegend();
         updateView();
     }
 
     async function load() {
+        closeHeatDetails();
         request?.abort();
         const controller = new AbortController();
         request = controller;
@@ -395,7 +626,7 @@
                 if (signal.aborted) return;
                 options = data;
                 initializePeriods();
-                setOptions(filters.disease, [['all','All study diseases'], ...data.diseases.map(name => [name,name])]);
+                setOptions(filters.disease, [['all',allDiseasesLabel], ...data.diseases.map(name => [name,name])]);
                 setOptions(filters.barangay, [['all','All barangays'], ...data.barangays.map(name => [name,name])]);
             }
             const period = filters.year.value + '-' + filters.month.value;
@@ -436,6 +667,7 @@
         else request?.abort();
     }
     new MutationObserver(syncVisibility).observe(section, {attributes:true, attributeFilter:['class']});
+    addThresholdReference();
     renderLegend();
     syncVisibility();
 })();
