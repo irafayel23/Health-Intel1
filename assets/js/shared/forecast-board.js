@@ -149,11 +149,18 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         return box;
     }
 
-    function seasonalTable(history, target, mean, studyHistory) {
+    function seasonalTable(history, target, mean, studyHistory, calculation) {
         const month = target.slice(5);
         const matches = history.filter(r => r.month < target && r.month.slice(5) === month && Number.isFinite(r.cases));
         const box = element('div');
-        box.append(element('p', 'Use this table to compare the same calendar month across years. The model is fitted on the full monthly series.', 'forecast-info'));
+        box.append(element('p', matches.length
+            ? 'SARIMA used the historical counts below and the other months in the full training series to fit the model. This table shows the same calendar month across years.'
+            : 'SARIMA was fitted on the full monthly training series.', 'forecast-info'));
+        const annualInput = calculation?.lags.find(input => input.lag === 12 && matches.some(row => row.month === input.month));
+        if (annualInput) {
+            box.append(element('p', 'For this forecast, the calculation directly uses the count from ' +
+                monthLabel(annualInput.month, 'long') + ' as the 12-month input.', 'forecast-info'));
+        }
         if (!matches.length) box.append(element('p', 'No saved counts for the same calendar month.', 'forecast-info'));
         box.append(table(['Month', 'Cases'], [
             ...matches.map(r => [monthLabel(r.month, 'long') + (studyHistory ? ' · Study count' : ' · Recorded'), number(r.cases)]),
@@ -637,7 +644,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
               Number.isInteger(l.count) ? String(l.count) : fixed(l.count)
           ])).wrap);
           step(quick?'Historical inputs':'1 · Historical inputs',inputs);
-          if(!quick)body.append(seasonalTable(row.history,estimate.target,value,studyHistory));
+          if(!quick)body.append(seasonalTable(row.history, estimate.target, value, studyHistory, verified));
           if(model){
            const fit=element('div');
            if(!quick){const output=fitExplanation(model);fit.append(...Array.from(output.children).slice(0,3));}
@@ -1206,7 +1213,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             if (p !== all) {
                 const metric = row.performance.find(item => item.horizon === estimate.horizon)?.metrics;
                 if (metric) body.append(element('p', 'Historical MAE · ' + number(metric.MAE, 3) + ' cases', 'note'));
-                body.append(seasonalTable(row.history, estimate.target, value));
+                body.append(seasonalTable(row.history, estimate.target, value, studyHistory));
                 if (usesMhoLayout && view !== 'Recommended Actions') body.append(element('h3','Recommended actions'), recommendationList([row], i, false));
                 if (!usesMhoLayout) body.append(disclosure('Recommended actions', recommendationList([row], i, false)));
             }

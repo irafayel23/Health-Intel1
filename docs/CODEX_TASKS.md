@@ -8378,3 +8378,6 @@ ADMIN-TRAINING-DRAFT-ARCHIVE | Replaced Hidden drafts with a browser-local archi
 
 
 > 2026-12-07T22:04:33+08:00 | Identity unconfirmed | SARIMA-CALCULATION-DIALOG | Updated local MHO and Admin calculation dialogs to state study-history coverage, label study counts, and show a verified calculation for SARIMA(0,0,1)(1,0,0,12) after the first horizon when the annual input is observed. Matched all 30 eligible saved estimates including January Cough in Salvacion, 4.3421. Passed 16 forecast regression tests. Local assets served. Writer released.
+
+
+> 2026-12-07T22:46:12+08:00 | Identity unconfirmed | SARIMA-SAME-MONTH-TABLE | The Admin and MHO calculation dialog now states that the historical table rows and all other training months helped fit SARIMA. When a verified calculation directly uses a displayed annual input, the dialog names the month. Verified the saved Influenza and Sta. Rosa example and the generic fallback. All 16 forecast regression tests passed. Writer released.
