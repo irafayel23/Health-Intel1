@@ -1636,3 +1636,6 @@ ADMIN-TRAINING-DRAFT-ARCHIVE | Replaced Hidden drafts with a browser-local archi
 
 
 > 2026-12-07T21:52:40+08:00 | Identity unconfirmed | MOBILE-REPORT-PREVIEW | Rendered report pages inline with the pinned self-hosted Mozilla PDF.js distribution in Admin, MHO and BHW. Verified two pages and a successful PDF download at 390px, no embedded PDF viewer. Related suite returned 42 passed and one age-group fixture that expects 201 for a server request and receives 403. The mobile change affects frontend assets only. Writer released.
+
+
+> 2026-12-07T22:04:33+08:00 | Identity unconfirmed | SARIMA-CALCULATION-DIALOG | Updated local MHO and Admin calculation dialogs to state study-history coverage, label study counts, and show a verified calculation for SARIMA(0,0,1)(1,0,0,12) after the first horizon when the annual input is observed. Matched all 30 eligible saved estimates including January Cough in Salvacion, 4.3421. Passed 16 forecast regression tests. Local assets served. Writer released.

@@ -149,14 +149,14 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         return box;
     }
 
-    function seasonalTable(history, target, mean) {
+    function seasonalTable(history, target, mean, studyHistory) {
         const month = target.slice(5);
         const matches = history.filter(r => r.month < target && r.month.slice(5) === month && Number.isFinite(r.cases));
         const box = element('div');
-        box.append(element('p', 'These recorded counts show the seasonal pattern. SARIMA uses its fitted coefficients and historical inputs to calculate the estimate.', 'forecast-info'));
+        box.append(element('p', 'Use this table to compare the same calendar month across years. The model is fitted on the full monthly series.', 'forecast-info'));
         if (!matches.length) box.append(element('p', 'No saved counts for the same calendar month.', 'forecast-info'));
         box.append(table(['Month', 'Cases'], [
-            ...matches.map(r => [monthLabel(r.month, 'long') + ' · Actual', number(r.cases)]),
+            ...matches.map(r => [monthLabel(r.month, 'long') + (studyHistory ? ' · Study count' : ' · Recorded'), number(r.cases)]),
             [monthLabel(target, 'long') + ' · SARIMA estimate', number(mean, 4)]
         ]).wrap);
         if (!usesMhoLayout) return disclosure('Historical seasonal patterns', box);
@@ -202,13 +202,18 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         const seasonalAR = seasonalOrder.join(',') === '1,0,0,12';
         const combined = order.join(',') === '1,0,0';
         const pureAR = order.join(',') === '0,0,0' || combined;
+        // With one MA lag, the error term is zero in expectation beyond the first step.
+        // This shortcut needs an observed annual lag, so it applies through step 12.
+        const futureErrorIsZero = order.join(',') === '0,0,1' && selected.horizon > 1 &&
+            selected.horizon <= 12 && Number.isFinite(params['ma.L1']);
         const inputs = new Map(row.history.map(({month, cases}) => [month, cases]));
         const phi = params['ar.L1'];
         const seasonal = params['ar.S.L12'];
         const intercept = params.intercept;
         let calculation;
-        if (seasonalAR && pureAR && [intercept, seasonal, ...(combined ? [phi] : [])].every(Number.isFinite)) {
-            for (let n = 1; n <= selected.horizon; n++) {
+        if (seasonalAR && (pureAR || futureErrorIsZero) &&
+            [intercept, seasonal, ...(combined ? [phi] : [])].every(Number.isFinite)) {
+            for (let n = futureErrorIsZero ? selected.horizon : 1; n <= selected.horizon; n++) {
                 const target = shiftMonth(cutoff, n);
                 const terms = [[12, seasonal]];
                 if (combined) terms.unshift([1, phi]);
@@ -225,7 +230,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         const value = calculation?.value;
         if (calculation?.target === selected.target && Number.isFinite(value) &&
             Math.abs(Math.max(0, value) - selected.mean) <= 1e-9 * Math.max(1, Math.abs(selected.mean))) {
-            return { intercept, lags: calculation.lags, value };
+            return { intercept, lags: calculation.lags, value, futureErrorIsZero };
         }
         return null;
     }
@@ -605,8 +610,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
          const verified=model&&verifiedCalculation(row,estimate,data.cutoff);
          const step=(title,content)=>{const section=element('section');section.append(element('h4',title),content);body.append(section)};
          const params=model?Object.entries(model.params).filter(([key])=>key!=='sigma2'):null;
-         const parameterName=key=>({'intercept':'Model constant','ar.S.L12':'Seasonal AR coefficient','ar.L1':'AR coefficient (lag 1)'})[key]||key;
+         const parameterName=key=>({'intercept':'Model constant','ar.S.L12':'Seasonal AR coefficient','ar.L1':'AR coefficient (lag 1)','ma.L1':'Previous-month error coefficient'})[key]||key;
          body.append(element('p',d+' · '+p+' · '+monthLabel(estimate.target,'long')));
+         if (!quick) body.append(element('p', 'Health-Intel uses SARIMA to predict future disease case counts by learning seasonal and non-seasonal patterns from the full monthly history. The fitted model determines which patterns influence each prediction.', 'forecast-info'));
          if(!quick&&estimate.target===data.missing)body.append(element('small','Previous prediction · actual report unavailable'));
          if(municipal){
           step(quick?all:'1 · Inputs',element('p','This prediction combines the estimates across 7 barangays for this disease and month.'));
@@ -614,9 +620,24 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
           const aggregation=table(['Barangay','Expected cases'],group.map(r=>[r.barangay,fixed(r.estimates[i].mean)])).wrap;
           step(quick?'Calculation':'3 · Numerical calculation',quick?element('p','Sum of the seven unrounded barangay estimates ≈ '+fixed(value)):aggregation);
          }else{
-          const inputs=verified?table(['Input','Month','Cases'],verified.lags.map(l=>[l.month>data.cutoff?'Prior prediction · lag '+l.lag:'Recorded · lag '+l.lag,monthLabel(l.month),Number.isInteger(l.count)?String(l.count):fixed(l.count)])).wrap:element('p','The saved model used the monthly observations through '+monthLabel(data.cutoff,'long')+'. A short numerical reconstruction is unavailable for this selection.');
+          const inputs = element('div');
+          const firstMonth = row.history[0]?.month;
+          const cutoffLabel = monthLabel(data.cutoff, 'long');
+          const historyText = firstMonth
+              ? 'The model was fitted on all ' + row.history.length + ' months of ' + (studyHistory ? 'study history' : 'recorded history') +
+                  ' from ' + monthLabel(firstMonth, 'long') + ' through ' + cutoffLabel + '.'
+              : 'The saved training cutoff is ' + cutoffLabel + '.';
+          inputs.append(element('p', historyText + ' This prediction is ' + estimate.horizon +
+              (estimate.horizon === 1 ? ' month' : ' months') + ' after that cutoff.'));
+          if (studyHistory) inputs.append(element('p', 'The study history includes generated counts.'));
+          if (verified) inputs.append(table(['Input used in the calculation', 'Month', 'Cases'], verified.lags.map(l => [
+              (l.month > data.cutoff ? 'Prior prediction' : studyHistory ? 'Study count' : 'Recorded count') + ' · ' + l.lag +
+                  (l.lag === 1 ? ' month earlier' : ' months earlier'),
+              monthLabel(l.month),
+              Number.isInteger(l.count) ? String(l.count) : fixed(l.count)
+          ])).wrap);
           step(quick?'Historical inputs':'1 · Historical inputs',inputs);
-          if(!quick)body.append(seasonalTable(row.history,estimate.target,value));
+          if(!quick)body.append(seasonalTable(row.history,estimate.target,value,studyHistory));
           if(model){
            const fit=element('div');
            if(!quick){const output=fitExplanation(model);fit.append(...Array.from(output.children).slice(0,3));}
@@ -630,6 +651,11 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 '. It then propagates the final state ' + estimate.horizon + ' months forward and projects it to the expected count for this month.'
               : 'The saved version has no prediction for this month.';
           numerical.append(element('p',equation||stateSpace,equation?'mathFormula':''));
+          if (verified?.futureErrorIsZero) {
+              const previous = monthLabel(shiftMonth(estimate.target, -1), 'long');
+              numerical.append(element('p', 'The model has a previous-month error term. ' + previous +
+                  ' is after the cutoff, so its expected error is zero in this calculation.'));
+          }
           if(verified&&verified.value<0)numerical.append(element('p','The saved nonnegative prediction is zero.'));
           step(quick?'Calculation':'3 · Numerical calculation',numerical);
          }
