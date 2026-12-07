@@ -60,12 +60,16 @@ test('failed report reads show unavailable values and recover after refresh',asy
  assert.equal(f.els['overview-records'].textContent,'2');
  assert.equal(f.els['overview-confirmed'].textContent,'4 / 7');
 });
-test('Admin masks the signed-in identifier and keeps a separate access review shortcut',async()=>{
+test('Admin masks the signed-in identifier and omits the retired access review controls',async()=>{
  const f=fixture('admin',{session:'<img onerror=alert(1)>'});await f.flush();
  assert.equal(f.els['overview-account-id'].textContent,'ADM-***');
  const html=fs.readFileSync(path.join(__dirname,'../../admin.html'),'utf8');
  for(const item of ['nav-iam','view-iam','admin-users.js','Pending Approvals'])assert(!html.includes(item));
- assert(html.includes('HealthIntelStaffAccess.reviewAdminAccess()'));
+ const superadmin=fs.readFileSync(path.join(__dirname,'../../superadmin.html'),'utf8');
+ for (const page of [html,superadmin]) {
+    assert.doesNotMatch(page,/reviewAdminAccess|Admin access reviews/);
+ }
+ assert.match(superadmin,/Create staff account/);
 });
 test('empty Superadmin overview preserves the activation and activity empty states',async()=>{
  const f=fixture('superadmin',{empty:true});await f.flush();

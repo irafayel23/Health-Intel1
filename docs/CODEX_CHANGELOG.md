@@ -1624,3 +1624,6 @@ ADMIN-TRAINING-DRAFT-ARCHIVE | Replaced Hidden drafts with a browser-local archi
 
 
 > 2026-12-06T22:18:16+08:00 | Identity unconfirmed | STAFF-ONBOARDING | The Superadmin uses the verified roster and staff activation flow for Admin, MHO, and BHW. The separate Admin access review buttons, dialog, and routes are retired. Admin codes are handed over in person. MHO and BHW retain verified-email delivery. Existing approval records and audit history are preserved. All 21 targeted staff, registration, UI, and role tests passed, including a disposable database integration test. Writer released.
+
+
+> 2026-12-07T10:09:49+08:00 | Identity unconfirmed | STAFF-ONBOARDING-CLEANUP | Retired the unused pending Admin API and directory query, removed the old shortcut styles and review table from the fresh-install schema, and updated the Admin overview and route-registration tests. The shared directory, verified roster, and activation still work. Existing database tables and audit history were preserved. All 27 focused tests passed, including the local disposable MariaDB staff fixture. Runtime and fresh-schema reference scan passed. Source-only GitHub release on forecast-production-release, based on ca02938. Writer released.

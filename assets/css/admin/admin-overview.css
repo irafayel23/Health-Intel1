@@ -7,17 +7,16 @@
 .admin-overview-header, .admin-overview-panel > header, .admin-overview-meta { flex-wrap: wrap; }
 .admin-overview-actions { gap: 8px; }
 .admin-overview-body { display: grid; gap: 20px; }
-.admin-overview-button,
-.admin-overview-review {
+.admin-overview-button {
   display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 7px 12px;
   border: 1px solid var(--admin-list-line); border-radius: 8px; background: var(--admin-list-surface);
   color: var(--admin-list-text); font-size: .8125rem; font-weight: 650;
 }
 .admin-overview-primary { color: #fff; background: #1e40af; border-color: #1e40af; }
 .admin-overview-primary:hover { background: #1e3a8a; }
-.admin-overview-button:not(.admin-overview-primary):hover, .admin-overview-review:hover { background: var(--admin-list-muted); }
+.admin-overview-button:not(.admin-overview-primary):hover { background: var(--admin-list-muted); }
 .admin-overview button:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
-.admin-overview :is(.admin-overview-actions, .admin-overview-metric, .admin-overview-review) svg { width: 17px; height: 17px; flex: none; }
+.admin-overview :is(.admin-overview-actions, .admin-overview-metric) svg { width: 17px; height: 17px; flex: none; }
 .admin-overview-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
 .admin-overview-metric {
   min-width: 0; display: grid; gap: 9px; text-align: left; padding: 14px;

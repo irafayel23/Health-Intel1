@@ -31,7 +31,7 @@ const rules = [
     ['GET', /^\/admin\/audit-logs$/, ['admin', 'superadmin']],
     ['GET', /^\/admin\/cases\/\d+$/, ['admin']],
     ['POST', /^\/admin\/(approve-user|deny-user|undo-deny|suspend-user|restore-suspended)$/, ['superadmin']],
-    ['GET', /^\/superadmin\/(pending-admins|health|users|audit-logs|staff-barangays|staff-roster)$/, ['superadmin']],
+    ['GET', /^\/superadmin\/(health|users|audit-logs|staff-barangays|staff-roster)$/, ['superadmin']],
     ['GET', /^\/superadmin\/admins\/[^/]+\/history$/, ['superadmin']],
     ['POST', /^\/superadmin\/(backup|staff-roster|staff-reset|staff-transfer|staff-accounts(?:\/cancel)?)$/, ['superadmin']],
     ['GET', /^\/bhw\/context$/, ['bhw']],

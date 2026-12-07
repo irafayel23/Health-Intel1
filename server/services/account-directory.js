@@ -40,12 +40,6 @@ function createAccountDirectory(db) {
             return rows.map(({suspended_epoch, ...row}) => ({...row, suspended_at:auditDate(suspended_epoch)}));
         },
 
-        async pendingAdmins() {
-            const query = `SELECT system_id, email, first_name, last_name, employee_id, role, created_at FROM users WHERE status = 'pending' AND role = 'admin' ORDER BY created_at DESC`;
-            const [rows] = await db.execute(query);
-            return registrationHistory(db,rows);
-        },
-
         async users() {
             const query = `SELECT u.system_id, u.email, u.first_name, u.last_name, u.employee_id, u.role, u.status, u.created_at, b.name AS assigned_barangay
                 FROM users u LEFT JOIN barangays b ON u.barangay_id = b.id

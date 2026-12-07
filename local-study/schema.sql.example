@@ -350,14 +350,6 @@ CREATE TABLE `staff_activation_emails` (
   UNIQUE KEY `email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE `staff_admin_reviews` (
-  `employee_id` varchar(50) NOT NULL,
-  `requester` varchar(50) NOT NULL,
-  `reviewer` varchar(50) DEFAULT NULL,
-  `system_id` varchar(50) DEFAULT NULL,
-  PRIMARY KEY (`employee_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
 CREATE TABLE `staff_roster` (
   `employee_id` varchar(50) NOT NULL,
   `first_name` varchar(100) NOT NULL,

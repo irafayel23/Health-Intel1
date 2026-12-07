@@ -128,15 +128,6 @@ function registerIdentityRoutes(app, db, dbConfig, {notify=sendEmail,mailReady=e
     // ==========================================
     // 6. SUPERADMIN EXCLUSIVE APIs
     // ==========================================
-    app.get('/api/superadmin/pending-admins', async (req, res) => {
-        try {
-            const rows = await directory.pendingAdmins();
-            res.json({ success: true, data: rows });
-        } catch (error) {
-            res.status(500).json({ success: false, error: 'Failed to fetch pending admins.' });
-        }
-    });
-
     app.get('/api/superadmin/health', async (req, res) => {
         try {
             const { dbSize, userCount, patientCount, auditCount } = await directory.healthCounts(
