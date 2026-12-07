@@ -229,7 +229,7 @@
         scroll.setAttribute('aria-label', 'Monthly and weekly thresholds');
         const table = node('table');
         const labels = ['Disease', 'Low risk', 'Moderate risk', 'High risk'];
-        if (usesThresholdColors) labels.push('Surveillance notes from the PDF');
+        if (usesThresholdColors) labels.push('DOH / PIDSR Alignment');
         const heading = node('tr');
         labels.forEach((label, index) => {
             const cell = node('th', label);
@@ -264,6 +264,7 @@
         close.type = 'button';
         footer.append(close);
         dialog.append(header, introduction, scroll);
+        if (usesThresholdColors) dialog.append(node('p', 'Case-count cutoffs are from the Barangay-Level Top 10 Diseases Risk Thresholds matrix.'));
         dialog.append(footer);
 
         trigger.addEventListener('click', () => {

@@ -3567,3 +3567,6 @@ Next releases must preserve the two reconciled Azure account guards and compare 
 
 
 > 2026-12-07T21:00:15+08:00 | Identity unconfirmed | MHO-HEAT-VIEW | MHO Heat View now uses the proposed monthly bands for each disease and the highest band in the all-disease view. The legend opens the full threshold guide. A larger map with compact filters and a keyboard-accessible docked detail panel replaces the Heat View popup. Changed mho.html, shared case-heatmap.js and health-map.css, and Admin shared asset references. All 17 map regressions and the focused DOM check passed. Main release requested. Azure delivery is verified separately. Writer released.
+
+
+> 2026-12-07T21:15:28+08:00 | Identity unconfirmed | MHO-HEAT-VIEW-ATTRIBUTION | Matched the threshold matrix column heading and named the source matrix below the MHO guide. Verified the local served assets and all 17 map regressions. December uses operational counts after the November study cutoff. The local read-only check found no eligible December counts and no confirmed barangays. Azure delivery verified separately. Writer released.
