@@ -112,7 +112,23 @@
     min-height: 0;
     background: hsl(var(--muted));
     border-block: 1px solid hsl(var(--border));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 10px 12px;
 }
+.hi-report-preview-document canvas {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto 10px;
+    background: #fff;
+}
+.hi-report-preview-document [role="status"] {
+    margin: 0;
+    padding: 1rem;
+    text-align: center;
+}
+.hi-report-preview-document:focus-visible { outline: 2px solid #0d9488; outline-offset: -2px; }
 .hi-report-preview-footer {
     display: flex;
     flex-wrap: wrap;

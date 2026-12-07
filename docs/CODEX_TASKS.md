@@ -8372,3 +8372,6 @@ ADMIN-TRAINING-DRAFT-ARCHIVE | Replaced Hidden drafts with a browser-local archi
 
 
 > 2026-12-07T21:15:28+08:00 | Identity unconfirmed | MHO-HEAT-VIEW-ATTRIBUTION | Matched the threshold matrix column heading and named the source matrix below the MHO guide. Verified the local served assets and all 17 map regressions. December uses operational counts after the November study cutoff. The local read-only check found no eligible December counts and no confirmed barangays. Azure delivery verified separately. Writer released.
+
+
+> 2026-12-07T21:52:40+08:00 | Identity unconfirmed | MOBILE-REPORT-PREVIEW | Rendered report pages inline with the pinned self-hosted Mozilla PDF.js distribution in Admin, MHO and BHW. Verified two pages and a successful PDF download at 390px, no embedded PDF viewer. Related suite returned 42 passed and one age-group fixture that expects 201 for a server request and receives 403. The mobile change affects frontend assets only. Writer released.
