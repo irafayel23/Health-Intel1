@@ -1189,6 +1189,14 @@
     & .prediction-chart-dock { display:grid; grid-template-columns:minmax(0,1fr); gap:.48rem; align-items:start; }
     & .prediction-chart-main { min-width:0; }
     & .prediction-chart-main .legend { margin-top:.45rem; }
+    & .prediction-outlook-summary h2 { margin:0; font-size:1rem; }
+    & .prediction-history-key { color:var(--teal); }
+    & .prediction-sarima-key { color:var(--blue); }
+    & :is(.prediction-history-key,.prediction-sarima-key)::before { content:''; display:inline-block; width:.9rem; margin-inline-end:.28rem; vertical-align:.2em; border-top:2px solid; }
+    & .prediction-sarima-key::before { border-top-style:dashed; }
+    @media (max-width:600px) {
+        & .prediction-outlook-summary .prediction-highlights { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(9.25rem,46%); overflow-x:auto; padding:.1rem .1rem .28rem; }
+    }
     & .prediction-chart-selection { display:flex; flex-wrap:wrap; gap:.28rem .88rem; margin:0; }
     & .prediction-chart-selection strong { margin-inline-start:.16rem; font-weight:600; }
     & .prediction-panel-toggle { display:flex; align-items:center; justify-self:start; gap:.46rem; min-height:2.4rem; }
@@ -1202,9 +1210,6 @@
     & .prediction-plot .prediction-value-label { font-weight:700; paint-order:stroke; stroke:var(--panel); stroke-width:3; stroke-linejoin:round; pointer-events:none; }
     & .prediction-plot .prediction-value-label.predicted { fill:var(--blue); }
     & .prediction-plot .prediction-value-label.study-comparison-recorded { fill:var(--comparison-amber); }
-    & .prediction-series.prediction-past-series { stroke:var(--prediction-purple); stroke-dasharray:3 5; }
-    & .prediction-dot.prediction-past-series { stroke:var(--prediction-purple); }
-    & .prediction-past-key { color:var(--prediction-purple); }
 }
 .dark .forecast-board.forecast-prediction-layout .prediction-workspace { --comparison-amber:#efb67d; }
 @container prediction-overview (min-width:59rem) {
