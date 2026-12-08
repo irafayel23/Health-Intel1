@@ -109,12 +109,16 @@
     }
     function visitFields() {
         const linkedReferral=Boolean(activeReferral);
+        const directFollowup=!linkedReferral && value('walkin-nature')==='Follow-up visit';
+        const fixedArrival=linkedReferral || directFollowup;
         const transaction=field('walkin-transaction');
-        if(linkedReferral)transaction.value='Referral';
-        transaction.disabled=linkedReferral;
+        if(fixedArrival)transaction.value=linkedReferral?'Referral':'Walk-in';
+        transaction.disabled=fixedArrival;
         transaction._hiSelect?.refresh();
-        field('walkin-transaction-field').hidden=linkedReferral;
-        field('walkin-linked-transaction-field').hidden=!linkedReferral;
+        field('walkin-transaction-field').hidden=fixedArrival;
+        field('walkin-linked-transaction-field').hidden=!fixedArrival;
+        field('walkin-linked-transaction').value=transaction.value;
+        field('walkin-followup-arrival-help').hidden=!directFollowup;
         field('walkin-referral-source-help').hidden=linkedReferral;
         const referral=transaction.value==='Referral';
         field('walkin-linked-referral-context').hidden=!linkedReferral;

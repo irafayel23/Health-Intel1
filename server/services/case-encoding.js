@@ -11,6 +11,10 @@ const {lockReferralAssessment,linkReferralAssessment}=require('./patient-intakes
 function createCaseEncoding(db) {
     return {
         async save(patient, input, brgy_id, systemId, actorRole) {
+            if (actorRole === 'MHO' && input.intake_id == null &&
+                input.visit?.nature_of_visit === 'Follow-up visit' && input.visit?.transaction_mode === 'Referral') {
+                throw invalid('Open the linked BHW referral in Referrals to record a referred follow-up.');
+            }
             const unlinkedVisit = input.intake_id == null ? validateVisit(input.visit, patient.date_recorded) : null;
             return transaction(db, async (connection) => {
                 const [selectedBarangays] = await connection.execute(

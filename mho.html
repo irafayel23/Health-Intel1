@@ -541,7 +541,7 @@
                   <p id="walkin-linked-concern" class="walkin-help"></p>
                 </div>
                 <div class="walkin-field" id="walkin-transaction-field"><label for="walkin-transaction">Arrival method <span class="walkin-required" aria-hidden="true">*</span></label><select id="walkin-transaction"><option>Walk-in</option><option>Referral</option></select></div>
-                <div class="walkin-field" id="walkin-linked-transaction-field" hidden><label for="walkin-linked-transaction">Arrival method</label><input id="walkin-linked-transaction" value="Referral" readonly></div>
+                <div class="walkin-field" id="walkin-linked-transaction-field" hidden><label for="walkin-linked-transaction">Arrival method</label><input id="walkin-linked-transaction" readonly><p id="walkin-followup-arrival-help" class="walkin-help" hidden>If the BHW sent a referral through Health-Intel, open it from Referrals.</p></div>
                 <div class="walkin-field">
                   <label for="walkin-visit-type">Visit Type</label><input id="walkin-visit-type" value="New Assessment / Case" readonly>
                   <select id="walkin-nature" hidden><option value="New consultation/case">New Assessment / Case</option><option value="Follow-up visit">Follow-up Visit</option></select>
@@ -583,7 +583,7 @@
     <script src="assets/js/shared/case-heatmap.js?v=20261207-threshold-attribution"></script>
     <script src="assets/js/mho/mho-insights.js?v=20261118-month-any-year"></script>
     <script src="assets/js/shared/patient-referrals.js?v=20261201-summary-widget"></script>
-    <script src="assets/js/mho/mho-walkins.js?v=20261206-archive-dialog"></script>
+    <script src="assets/js/mho/mho-walkins.js?v=20261208-linked-followup"></script>
     <div id="mho-cursor-tooltip" aria-hidden="true"></div>
     <script src="assets/js/mho/mho-disease-review.js?v=20261115-review-refresh"></script>
     <script src="assets/js/shared/patient-case-download.js?v=20261120-placeholder"></script>

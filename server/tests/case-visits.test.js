@@ -115,8 +115,13 @@ test('MHO saves structured consultations and exact identity lookup preserves bar
     const created=await request('/mho/walk-in-cases','mho',{...patient(),first_name:'Municipal',barangay_id:other});assert.equal(created.status,201,JSON.stringify(created.result));assert.ok(created.result.visit_id);
     const incomplete={...patient(),first_name:'Missing',barangay_id:other};delete incomplete.visit;assert.equal((await request('/mho/walk-in-cases','mho',incomplete)).status,400);
     for(const key of ['blood_pressure','temperature_c','height_cm','weight_kg'])assert.equal((await request('/mho/walk-in-cases','mho',{...incomplete,visit:{...visit(),[key]:''}})).status,400);
+    const manualReferral={transaction_mode:'Referral',referral_reason:'Synthetic assessment',referred_by:'QA MHO Provider'};
+    const unlinked=await request('/mho/walk-in-cases','mho',{...patient(),barangay_id:own,date_recorded:'2026-10-08',visit:{...visit('Follow-up visit'),...manualReferral}});
+    assert.equal(unlinked.status,400,JSON.stringify(unlinked.result));
+    assert.match(unlinked.result.error,/linked BHW referral/);
     for(const [i,nature] of ['Follow-up visit','New admission'].entries()){
-        const saved=await request('/mho/walk-in-cases','mho',{...patient(),barangay_id:own,date_recorded:'2026-10-0'+(8+i),severity:'High Risk',remarks:'Synthetic municipal return',visit:{...visit(nature),transaction_mode:'Referral',referral_reason:'Synthetic assessment',referred_by:'QA MHO Provider'}});
+        const visitDetails=nature==='Follow-up visit'?visit(nature):{...visit(nature),...manualReferral};
+        const saved=await request('/mho/walk-in-cases','mho',{...patient(),barangay_id:own,date_recorded:'2026-10-0'+(8+i),severity:'High Risk',remarks:'Synthetic municipal return',visit:visitDetails});
         assert.equal(saved.status,201,JSON.stringify(saved.result));assert.equal(saved.result.new_case,false);assert.equal(saved.result.id,caseId);
     }
     assert.deepEqual((await db.query('SELECT * FROM health_cases WHERE id=?',[caseId]))[0][0],original,'MHO return visits must retain the original disease case');

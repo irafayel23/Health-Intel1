@@ -246,8 +246,14 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         const visitPayload={...assessment,intake_id:linkedFollowup.id,disease:'Synthetic disease',
             visit:{...assessment.visit,consultation_time:'10:25',referred_by:'Altered sender',referral_reason:'Altered reason'}};
         assert.equal((await request('mho','/mho/walk-in-cases','POST',visitPayload)).status,409);
+        const followupVisit={...visitPayload.visit,nature_of_visit:'Follow-up visit',case_id:assessed.id};
+        const unlinked=await request('mho','/mho/walk-in-cases','POST',{
+            ...visitPayload,intake_id:null,visit:followupVisit
+        });
+        assert.equal(unlinked.status,400,unlinked.error);
+        assert.match(unlinked.error,/linked BHW referral/);
         const referralVisit=await request('mho','/mho/walk-in-cases','POST',{
-            ...visitPayload,visit:{...visitPayload.visit,nature_of_visit:'Follow-up visit',case_id:assessed.id}
+            ...visitPayload,visit:followupVisit
         });
         assert.equal(referralVisit.status,201,referralVisit.error);
         assert.equal(referralVisit.new_case,false);

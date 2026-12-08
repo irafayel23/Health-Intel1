@@ -30,9 +30,36 @@ test('MHO confirms a saved new case and preserves pending-review wording',async(
     const r=await submit({success:true,id:123,review_status:'Pending'});
     assert.equal(r.popups.length,1);assert.equal(r.popups[0].icon,'success');assert.match(r.popups[0].text,/#REC-123/);assert.match(r.popups[0].text,/appears in Condition Classification/);
 });
+test('MHO fixes follow-up arrival to Walk-in or linked Referral and keeps manual referrals for new assessments',()=>{
+    const visitFields=source.slice(source.indexOf('    function visitFields()'),source.indexOf('    function scheduleMatches()'));
+    for(const [nature,activeReferral,arrival,editable] of [
+        ['Follow-up visit',null,'Walk-in',false],
+        ['Follow-up visit',{id:14,concern:'Synthetic referral'},'Referral',false],
+        ['New consultation/case',null,'Referral',true]
+    ]){
+        const fields=new Map();
+        const field=id=>{
+            if(!fields.has(id))fields.set(id,{dataset:{},value:'Referral'});
+            return fields.get(id);
+        };
+        vm.runInNewContext(visitFields+'visitFields()',{
+            field,activeReferral,returnCase:null,value:()=>nature,
+            returning:()=>nature==='Follow-up visit',updateSummary(){}
+        });
+        assert.equal(field('walkin-transaction').value,arrival);
+        assert.equal(field('walkin-transaction').disabled,!editable);
+        assert.equal(field('walkin-linked-transaction-field').hidden,editable);
+        assert.equal(field('walkin-referral-fields').hidden,arrival==='Walk-in');
+        assert.equal(field('walkin-referral-reason').required,editable);
+        assert.equal(field('walkin-referral-reason').readOnly,Boolean(activeReferral));
+    }
+});
 test('MHO routes a saved follow-up by its arrival method and retains the original case',async()=>{
     for (const mode of ['Walk-in','Referral']) {
-        const r=await submit({success:true,id:123,new_case:false},true,{changes:{'walkin-nature':'Follow-up visit','walkin-transaction':mode}});
+        const activeReferral=mode==='Referral'?{id:14}:null;
+        const changes={'walkin-nature':'Follow-up visit','walkin-transaction':mode};
+        const r=await submit({success:true,id:123,new_case:false},true,{changes,activeReferral});
+        assert.equal(r.payloads[0].intake_id,activeReferral?.id);
         assert.deepEqual(r.destinations,[mode]);
         assert.equal(r.payloads[0].visit.case_id,123);
         assert.equal(r.popups[0].titleText,'Assessment saved');assert.match(r.popups[0].text,/totals are unchanged/);
