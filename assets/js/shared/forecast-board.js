@@ -627,7 +627,6 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         let place = places.includes(selection.place) ? selection.place : data.barangay || all;
         let modelsOpen = usesMhoLayout;
         let detailsVisible = selection.detailsVisible ?? false;
-        let barangayView = selection.barangayView ?? 'comparison';
         const selectedMonth = periods.findIndex(period => period.target === selection.target);
         const nextMonth = shiftMonth(new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7), 1);
         const upcoming = periods.findIndex(period => period.target === nextMonth && !period.outside);
@@ -961,8 +960,6 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const probabilities = table(['Month', 'Case count · chance', 'Nearby counts · chance', '80% interval', '95% interval'], windowRows.map(comparison), {scroll: 'Monthly COM-Poisson probabilities'}).wrap;
             if (usesMhoLayout) {
                 const distributionBox = $('distributionBox');
-                const controls = element('div', undefined, 'prediction-probability-controls');
-                distributionBox.append(controls);
                 if (probability) {
                     const panel = distribution(probability);
                     panel.id = 'model-probability-distribution';
@@ -983,8 +980,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                         const center = chart.getBoundingClientRect().left + chart.clientWidth / 2;
                         chart.scrollLeft += barBounds.left + barBounds.width / 2 - center;
                     };
-                    controls.append(chartButton);
-                    distributionBox.append(panel);
+                    distributionBox.append(chartButton, panel);
                 }
                 if (windowRows.some(item => item.probability)) {
                     const compare = element('button', 'Compare all three months', 'prediction-action');
@@ -995,7 +991,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                         body.append(element('p', disease + ' · ' + barangay, 'note'), probabilities);
                         openPredictionDialog($('drawer'), 'prediction-drawer-title', 'Monthly COM-Poisson comparison', body, [], compare);
                     };
-                    controls.append(compare);
+                    const footer = element('div', undefined, 'prediction-probability-footer');
+                    footer.append(compare);
+                    distributionBox.append(footer);
                 }
             } else {
                 $('detailsBox').append(disclosure('Compare monthly probabilities · ' + disease + ' · ' + barangay, probabilities));
@@ -1069,9 +1067,11 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 ['Peak month', peakMonths.join(' / ') || 'Unavailable', peakMonths.length ? fmt(peak) + ' estimated cases across 7 barangays' : ''],
                 ['Change vs. last year', delta == null ? 'Unavailable' : (delta > 0 ? '+' : '') + number(delta, 1) + '%', previous == null ? '' : monthLabel(previousYear, 'long') + ' · ' + number(previous) + (studyHistory ? ' study cases' : ' recorded cases')]
             ];
-            return '<section class="prediction-outlook-summary" aria-labelledby="municipal-outlook-title"><h2 id="municipal-outlook-title">Municipal outlook</h2>' +
-                '<div class="prediction-highlights" role="group" aria-label="Prediction highlights across 7 barangays" tabindex="0">' + summary.map(([label,value,detail]) =>
-                '<div class="prediction-highlight"><small>'+label+'</small><strong>'+value+'</strong>'+(detail ? '<p>'+detail+'</p>' : '')+'</div>').join('') + '</div></section>';
+            const content = element('dl', undefined, 'prediction-outlook-metrics');
+            content.innerHTML = summary.map(([label,value,detail]) =>
+                '<div><dt>' + label + '</dt><dd><strong>' + value + '</strong>' +
+                (detail ? '<small>' + detail + '</small>' : '') + '</dd></div>').join('');
+            return content;
         }
 
         function predictionMonthCards() {
@@ -1292,8 +1292,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const toggle = '<button type="button" class="prediction-panel-toggle prediction-action" id="overview-model-toggle" aria-controls="detailsBox" aria-expanded="' +
                 detailsVisible + '" aria-label="' + toggleLabel + '" title="' + toggleLabel + '"><span class="prediction-panel-arrow" aria-hidden="true"></span>' +
                 '<span class="prediction-panel-label">' + toggleLabel + '</span></button>';
-            return mhoSummary() + studyComparisonCard() + '<article class="prediction-compact-history"><div class="prediction-chart-title"><div><h2>Historical and predicted cases</h2>' +
-                '<p class="prediction-section-context">' + esc(selected) + ' · ' + esc(place) + ' · Monthly case counts</p></div></div>' +
+            return studyComparisonCard() + '<article class="prediction-compact-history"><div class="prediction-chart-title"><div><h2>Historical and predicted cases</h2>' +
+                '<p class="prediction-section-context">' + esc(selected) + ' · ' + esc(place) + ' · Monthly case counts</p></div>' +
+                '<button type="button" class="prediction-action prediction-outlook-button" data-info="municipal-outlook" aria-haspopup="dialog"><span aria-hidden="true">ⓘ</span> Municipal outlook</button></div>' +
                 predictionMonthCards() + '<div class="prediction-chart-dock" data-details="' + detailsVisible + '"><div class="prediction-chart-main">' +
                 '<div class="prediction-chart-toolbar"><div class="legend"><span class="prediction-history-key">' + (studyHistory ? 'Study history' : 'Recorded cases') + '</span><span class="prediction-sarima-key">SARIMA prediction</span>' +
                 (showIntervals ? '<span class="prediction-range-key">&#8597; COM-Poisson 95% prediction interval</span>' : '') +
@@ -1383,12 +1384,11 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 return '<span class="matrixCell" style="background:color-mix(in srgb,var(--teal) ' +
                     (10 + 40 * value / Math.max(1, max)) + '%,var(--panel))">' + detailButton + '</span>';
             })]);
-            const count = barangay => counts(disease, barangay);
-            const sorted = places.slice().sort((a,b)=>(count(b)??-Infinity)-(count(a)??-Infinity)||a.localeCompare(b));
-            const maximum = Math.max(1, ...places.map(count));
             const table = htmlTable(['Disease', ...places.map(esc)], matrix,
                 {region:'Predicted cases by barangay', currentRow:usesMhoLayout ? diseases.indexOf(disease) : -1});
             if (!usesMhoLayout) {
+                const count = barangay => counts(disease, barangay);
+                const sorted = places.slice().sort((a,b)=>(count(b)??-Infinity)-(count(a)??-Infinity)||a.localeCompare(b));
                 const comparison = bars(sorted, count, barangay =>
                     'aria-haspopup="dialog" data-d="' + esc(disease) + '" data-p="' + esc(barangay) + '" data-i="' + month + '"', false);
                 return '<article>' + sectionHeading('Predicted cases by barangay', months()) +
@@ -1397,36 +1397,10 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     fixed(max) + ' expected cases</small></div>' + table + '</article>' +
                     '<article>' + sectionHeading('Barangay comparison', ds()) + comparison + '</article>';
             }
-            const tableSelected = barangayView === 'matrix';
-            const comparison = tableSelected ? table : barangayDotPlot(sorted, count, maximum);
             return '<article class="prediction-barangay-panel chart-first-geography">' +
-                '<header class="chart-first-geography-tools"><div><h2>Predicted cases by barangay</h2>' +
-                '<p class="prediction-section-context">' + (tableSelected ? 'All study diseases' : esc(disease)) +
-                ' · ' + monthLabel(periods[month].target, 'long') + '</p></div>' +
-                '<button type="button" class="barangay-counts-link" data-barangay-view="' +
-                (tableSelected ? 'comparison' : 'matrix') + '">' + (tableSelected ? 'Back to dot plot' : 'View all counts') +
-                '</button></header>' + comparison + '</article>';
-        }
-
-        function barangayDotPlot(sorted, count, maximum) {
-            const step = Math.ceil(maximum / 5);
-            const upper = Math.ceil(maximum / step) * step;
-            const ticks = Array.from({length:upper / step + 1}, (_, index) => index * step);
-            const labels = ticks.map(value => '<span style="--position:' + value / upper * 100 + '%">' + number(value) + '</span>').join('');
-            const dots = sorted.map(barangay => {
-                const value = count(barangay);
-                const track = '<span class="barangay-dot-track" aria-hidden="true">' + (value == null ? '' :
-                    '<span class="barangay-dot" style="--position:' + value / upper * 100 + '%"></span>') + '</span>';
-                const name = '<span>' + esc(barangay) + '</span>';
-                if (value == null) return '<div class="barangay-dot-row">' + name + track + '<small>Unavailable</small></div>';
-                return '<button type="button" class="barangay-dot-row" aria-haspopup="dialog" aria-label="' +
-                    esc(barangay + ' · ' + number(value) + ' predicted ' + cases(value)) + '" data-d="' + esc(disease) +
-                    '" data-p="' + esc(barangay) + '" data-i="' + month + '">' + name + track +
-                    '<strong>' + number(value) + '</strong></button>';
-            }).join('');
-            return '<div class="barangay-dot-plot" role="group" aria-label="Rounded SARIMA predictions by barangay" style="--tick-gap:' +
-                step / upper * 100 + '%"><div class="barangay-dot-head" aria-hidden="true"><span>Barangay</span><span>Predicted cases</span><span>Cases</span></div>' +
-                dots + '<div class="barangay-dot-axis" aria-hidden="true"><span></span><div>' + labels + '</div><span></span></div></div>';
+                sectionHeading('Predicted cases by barangay') +
+                '<p class="barangay-table-guide">All study diseases · ' + monthLabel(periods[month].target, 'long') +
+                ' · Select a count for details. <span class="barangay-table-scroll-hint">Swipe to see all barangays.</span></p>' + table + '</article>';
         }
         function actionEvidence(row) {
             const estimate = row.estimates[month];
@@ -1644,6 +1618,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             if (!button) return;
             const { info, tab, month: selectedMonth, d, p, i } = button.dataset;
             if (info === 'sarima') return openInfo(button, 'SARIMA calculation', modelSteps(disease, place, month, true));
+            if (info === 'municipal-outlook') return openInfo(button, 'Municipal outlook', mhoSummary());
             if (metricHelp[info]) {
                 const [title, message] = metricHelp[info];
                 return openInfo(button, title, element('p', message));
@@ -1655,12 +1630,6 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 detailsVisible = !detailsVisible;
                 renderView();
                 $('overview-model-toggle').focus({ preventScroll:true });
-                return;
-            }
-            if (button.dataset.barangayView) {
-                barangayView = button.dataset.barangayView;
-                renderView();
-                workspace.querySelector('[data-barangay-view]')?.focus({ preventScroll:true });
                 return;
             }
             if (tab) {
@@ -1724,7 +1693,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             for (const dialog of workspace.querySelectorAll('dialog[open]')) dialog.close();
         };
         renderView();
-        if (usesMhoLayout) readPredictionSelection = () => ({ view, place, local, disease, overviewAll, target: periods[month].target, span, sort, detailsVisible, barangayView });
+        if (usesMhoLayout) readPredictionSelection = () => ({ view, place, local, disease, overviewAll, target: periods[month].target, span, sort, detailsVisible });
     }
 
     function selectAdminSource(value, focus = false) {
