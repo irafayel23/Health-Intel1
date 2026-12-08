@@ -1061,7 +1061,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const previous = rows.length === 70 && prior.every(Number.isFinite) ? prior.reduce((sum, count) => sum + count, 0) : null;
             const delta = total != null && previous > 0 ? 100 * (total - previous) / previous : null;
             const summary = [
-                ['Expected cases', total == null ? 'Unavailable' : fmt(total) + ' cases', monthLabel(period, 'long') + ' · All study diseases'],
+                ['Expected cases', total == null ? 'Unavailable' : fmt(total) + ' cases', monthLabel(period, 'long') + ' · All study diseases · 7 barangays'],
                 ['Top disease', top.map(esc).join(' / ') || 'Unavailable', highest == null ? '' : fmt(highest) + ' cases' + (top.length > 1 ? ' each' : '') + ' across 7 barangays'],
                 ['Top barangay', topPlaces.map(esc).join(' / ') || 'Unavailable', Number.isFinite(mostLocal) ? fmt(mostLocal) + ' cases of ' + esc(top[0]) + (topPlaces.length > 1 ? ' each' : '') : top.length > 1 ? 'Multiple diseases tied for highest estimate.' : ''],
                 ['Peak month', peakMonths.join(' / ') || 'Unavailable', peakMonths.length ? fmt(peak) + ' estimated cases across 7 barangays' : ''],
@@ -1292,9 +1292,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const toggle = '<button type="button" class="prediction-panel-toggle prediction-action" id="overview-model-toggle" aria-controls="detailsBox" aria-expanded="' +
                 detailsVisible + '" aria-label="' + toggleLabel + '" title="' + toggleLabel + '"><span class="prediction-panel-arrow" aria-hidden="true"></span>' +
                 '<span class="prediction-panel-label">' + toggleLabel + '</span></button>';
-            return studyComparisonCard() + '<article class="prediction-compact-history"><div class="prediction-chart-title"><div><h2>Historical and predicted cases</h2>' +
+            return studyComparisonCard() + '<article class="prediction-compact-history"><div class="prediction-chart-title"><h2>Historical and predicted cases</h2>' +
                 '<p class="prediction-section-context">' + esc(selected) + ' · ' + esc(place) + ' · Monthly case counts</p></div>' +
-                '<button type="button" class="prediction-action prediction-outlook-button" data-info="municipal-outlook" aria-haspopup="dialog"><span aria-hidden="true">ⓘ</span> Municipal outlook</button></div>' +
                 predictionMonthCards() + '<div class="prediction-chart-dock" data-details="' + detailsVisible + '"><div class="prediction-chart-main">' +
                 '<div class="prediction-chart-toolbar"><div class="legend"><span class="prediction-history-key">' + (studyHistory ? 'Study history' : 'Recorded cases') + '</span><span class="prediction-sarima-key">SARIMA prediction</span>' +
                 (showIntervals ? '<span class="prediction-range-key">&#8597; COM-Poisson 95% prediction interval</span>' : '') +
@@ -1498,7 +1497,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             clearSelects();
             if (usesMhoLayout) {
                 const scope = view === 'Overview' || view === 'Performance' ? ps() : view === geography ? '' : ls();
-                $('filters').innerHTML = scope + ds() + months();
+                const outlook = view === 'Overview' ? '<button type="button" class="prediction-action prediction-outlook-button" data-info="municipal-outlook" aria-haspopup="dialog"><span aria-hidden="true">i</span> Municipal outlook</button>' : '';
+                $('filters').innerHTML = scope + ds() + months() + outlook;
             }
             $('nav').innerHTML=tabNames.map(t=>'<button data-tab="'+t+'" aria-current="'+(view===t)+'">'+t+'</button>').join('');
             const content = view === 'Overview' ? (usesMhoLayout ? mhoOverview() : overview()) : view === geography ? barangayAnalysis() : view === 'Performance' && usesMhoLayout

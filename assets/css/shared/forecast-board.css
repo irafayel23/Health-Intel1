@@ -1190,15 +1190,24 @@
 }
 
 .forecast-board.forecast-prediction-layout .prediction-workspace {
-    & .prediction-chart-title { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.3rem .65rem; }
     & .prediction-chart-title :is(h2,p) { margin:0; }
-    & .prediction-outlook-button { min-height:2.15rem; padding:.28rem .55rem; font-size:.82rem; }
+    & .prediction-outlook-button {
+        display:inline-flex; align-items:center; justify-content:center; gap:.42rem;
+        align-self:end; justify-self:end; flex:none; min-height:2.75rem; margin-inline-start:auto;
+        padding:.4rem .65rem; font-size:.84rem; white-space:nowrap;
+    }
+    & .prediction-outlook-button span { display:grid; place-items:center; width:1.05rem; height:1.05rem; border:1px solid; border-radius:50%; font-size:.73rem; }
+    & dialog[data-region="quickInfo"]:has(.prediction-outlook-metrics) { width:min(23rem,calc(100vw - 1.5rem)); }
+    & dialog:has(.prediction-outlook-metrics) .prediction-dialog-footer { display:none; }
     & .prediction-outlook-metrics { margin:0; }
-    & .prediction-outlook-metrics > div { display:grid; grid-template-columns:minmax(6rem,36%) minmax(0,1fr); gap:.5rem; padding:.46rem 0; }
-    & .prediction-outlook-metrics > div + div { border-top:1px solid var(--line); }
-    & .prediction-outlook-metrics dt { color:var(--muted); }
-    & .prediction-outlook-metrics dd { margin:0; overflow-wrap:anywhere; }
-    & .prediction-outlook-metrics small { display:block; margin-top:.12rem; color:var(--muted); }
+    & .prediction-outlook-metrics > div { padding:.44rem .15rem; }
+    & .prediction-outlook-metrics > div:first-child { margin-bottom:.2rem; padding:.63rem .72rem; border-radius:.58rem; background:var(--soft); }
+    & .prediction-outlook-metrics > div:nth-child(n+3) { border-top:1px solid var(--line); }
+    & .prediction-outlook-metrics dt { color:var(--muted); font-size:.79rem; font-weight:600; }
+    & .prediction-outlook-metrics dd { margin:.1rem 0 0; overflow-wrap:anywhere; line-height:1.24; }
+    & .prediction-outlook-metrics strong { font-size:.99rem; font-variant-numeric:tabular-nums; }
+    & .prediction-outlook-metrics > div:first-child strong { font-size:1.55rem; color:var(--teal); }
+    & .prediction-outlook-metrics small { display:block; margin-top:.18rem; color:var(--muted); line-height:1.35; }
     & .prediction-month-comparison button.study-comparison-cell { width:100%; text-align:start; align-content:start; padding:.48rem .62rem; }
     & .prediction-month-comparison button.study-comparison-cell:disabled { cursor:default; opacity:1; }
     & .prediction-month-comparison button.study-comparison-cell:enabled:hover { border-color:var(--teal); }
