@@ -1138,9 +1138,6 @@
     & .chart-first-month[aria-pressed="true"] { background:var(--soft); border-color:var(--teal); }
     & .prediction-panel-toggle { min-width:2rem; padding:.13rem .48rem; font-size:1.35rem; }
     & .prediction-model-sidebar { min-width:0; padding:.55rem .65rem; border:1px solid var(--line); border-radius:.65rem; background:var(--panel); }
-    & .prediction-model-sidebar .models { grid-template-columns:minmax(0,1fr); }
-    & .prediction-model-sidebar .model-details h3 { font-size:1rem; }
-    & .prediction-model-sidebar #distributionBox > button { margin-top:.5rem; }
     & .prediction-compact-breakdown table :is(th,td) { padding-block:.18rem; }
     & .prediction-compact-breakdown td button { width:100%; padding:.12rem .25rem; }
 }
@@ -1168,7 +1165,6 @@
     & .prediction-compact-link { justify-self:start; padding:.12rem 0; min-height:1.55rem; color:var(--blue); text-decoration:underline; }
     & .prediction-chart-footer { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.4rem; }
     & .prediction-panel-toggle { font-size:inherit; padding:.3rem .58rem; }
-    & .prediction-model-sidebar .models { grid-template-columns:repeat(2,minmax(0,1fr)); }
     & .study-comparison-estimate-key { color:var(--prediction-purple); }
     & .study-comparison-recorded-key { color:var(--teal); }
     & .prediction-dot.study-comparison-estimate { stroke:var(--prediction-purple); stroke-width:2; fill:var(--panel); }
@@ -1178,7 +1174,6 @@
     .forecast-board.forecast-prediction-layout .prediction-workspace {
         & .prediction-month-comparison { grid-template-columns:repeat(2,minmax(0,1fr)); }
         & .prediction-month-comparison > div:first-child { grid-column:1 / -1; }
-        & .prediction-model-sidebar .models { grid-template-columns:minmax(0,1fr); }
     }
 }
 
@@ -1201,8 +1196,6 @@
     & .prediction-panel-toggle[aria-expanded="true"] .prediction-panel-arrow { transform:rotate(225deg); }
     & .prediction-model-sidebar { min-width:0; padding:.65rem .75rem; background:var(--bg); }
     & .prediction-model-sidebar h2 { margin:0 0 .22rem; }
-    & .prediction-model-sidebar .models { grid-template-columns:minmax(0,1fr); gap:.45rem; }
-    & .prediction-model-sidebar .prediction-hero { padding:.36rem .48rem; border-radius:.5rem; background:var(--soft); }
     & .study-comparison-band { fill:color-mix(in srgb,var(--comparison-amber) 8%,transparent); pointer-events:none; }
     & .study-comparison-recorded-key { color:var(--comparison-amber); }
     & .prediction-dot.study-comparison-recorded { fill:var(--comparison-amber); stroke:var(--panel); stroke-width:1.25; }
@@ -1217,8 +1210,9 @@
 @container prediction-overview (min-width:59rem) {
     .forecast-board.forecast-prediction-layout .prediction-workspace {
         & .prediction-chart-dock { grid-template-columns:minmax(0,1fr) 2.45rem; gap:.38rem; }
-        & .prediction-chart-dock[data-details="true"] { grid-template-columns:minmax(0,1fr) 2.45rem minmax(15rem,26%); }
-        & .prediction-panel-toggle { width:100%; justify-content:center; margin-top:3.55rem; padding:.4rem; background:var(--soft); }
+        & .prediction-chart-dock[data-details="true"] { grid-template-columns:minmax(0,1fr) 2.45rem clamp(16rem,26%,20rem); }
+        & .prediction-panel-toggle { width:100%; align-self:center; justify-content:center; margin:0; padding:.44rem; background:var(--soft); }
+        & .prediction-model-sidebar { align-self:stretch; min-height:0; contain:size; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
         & .prediction-panel-arrow { transform:rotate(135deg); }
         & .prediction-panel-toggle[aria-expanded="true"] .prediction-panel-arrow { transform:rotate(-45deg); }
         & .prediction-panel-label { display:none; }
@@ -1267,4 +1261,29 @@
         & .prediction-month-comparison button.study-comparison-cell { grid-template-columns:minmax(0,1fr); }
         & .study-comparison-cell :is(.study-comparison-total, .study-comparison-details-link) { grid-column:1; grid-row:auto; }
     }
+}
+
+.forecast-board.forecast-prediction-layout .prediction-workspace {
+    & .prediction-model-sidebar { padding:.58rem .65rem; }
+    & .prediction-model-sidebar > .prediction-section-context { margin:0 0 .46rem; line-height:1.35; }
+    & .model-side-estimate { padding:.48rem .55rem; border:1px solid var(--line); border-radius:.55rem; background:var(--soft); }
+    & .model-side-heading { display:flex; align-items:center; justify-content:space-between; gap:.35rem; }
+    & .model-side-heading h3 { margin:0; font-size:1rem; line-height:1.25; }
+    & .model-side-heading .infoIcon { flex:none; }
+    & .model-side-total { display:flex; align-items:baseline; flex-wrap:wrap; gap:.28rem; margin:.3rem 0 .15rem; }
+    & .model-side-total strong { font-size:1.65rem; line-height:1.08; color:var(--teal); font-variant-numeric:tabular-nums; }
+    & .model-side-unrounded { margin:.15rem 0 .34rem; color:var(--muted); font-size:.84rem; line-height:1.35; }
+    & .model-side-unrounded strong { margin-inline-start:.18rem; color:var(--ink); }
+    & .model-side-probabilities { margin-top:.48rem; }
+    & .model-side-probabilities > .note { margin:.26rem 0; line-height:1.38; }
+    & .model-side-probabilities > .prediction-field { margin:.25rem 0; }
+    & .model-side-chances { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.3rem; margin:.34rem 0; }
+    & .model-side-chances > div { padding:.32rem .42rem; border:1px solid var(--line); border-radius:.42rem; background:var(--panel); }
+    & .model-side-chances dt { font-size:.81rem; line-height:1.3; }
+    & .model-side-chances dd { margin:.12rem 0 0; color:var(--teal); font-size:1.12rem; line-height:1.2; font-weight:700; }
+    & .model-side-ranges { margin:.2rem 0; }
+    & .model-side-ranges > div { display:flex; align-items:baseline; justify-content:space-between; gap:.35rem; padding:.25rem 0; border-bottom:1px solid var(--line); font-size:.82rem; line-height:1.35; }
+    & .model-side-ranges dd { margin:0; font-weight:650; white-space:nowrap; }
+    & .prediction-model-sidebar .prediction-action { padding:.3rem .44rem; min-height:2.05rem; font-size:.84rem; white-space:normal; }
+    & .prediction-model-sidebar #distributionBox > :is(button,details) { margin-top:.3rem; }
 }

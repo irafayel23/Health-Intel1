@@ -925,56 +925,37 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         }
 
         function overviewDetails() {
-            if (overviewAll) {
-                const value = mean(allDiseases, place, month);
-                $('detailsBox').innerHTML = `
-                    <h2>Model details</h2>
-                    <p class="prediction-section-context">${allDiseases} · ${esc(place)} · ${monthLabel(periods[month].target, 'long')}</p>
-                    <div class="prediction-hero"><strong class="caseNumber">${fmt(value)}</strong>${value == null ? '' : '<span>predicted cases</span>'}</div>
-                    <p>Unrounded expected count · ${fixed(value)}</p>
-                    <h3>COM-Poisson probabilities</h3><p class="note">Select one disease and one barangay to see probabilities and prediction ranges.</p>`;
-                $('actionBox')?.remove();
-                return;
-            }
             const municipal = place === all;
             const barangay = analysisPlace();
-            const row = scopes(disease, barangay)[0];
-            const estimate = row.estimates[month];
-            const probability = estimate.probability;
-            const target = monthLabel(estimate.target, 'long');
-            const value = mean(disease, place, month);
-            const metric = (label, value) => '<div class="metricBlock"><small>' + label + '</small><b>' + value + '</b></div>';
+            const row = overviewAll ? null : scopes(disease, barangay)[0];
+            const probability = row?.estimates[month]?.probability;
+            const target = monthLabel(periods[month].target, 'long');
+            const value = mean(overviewDisease(), place, month);
+            const metric = (label, value) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>';
             $('detailsBox').innerHTML = `
                 <h2>Model details</h2>
-                <p class="prediction-section-context">${esc(disease)} · ${target}</p>
-                <div class="models">
-                    <section>
-                        <div class="row"><h3>SARIMA estimate</h3>${infoButton('sarima', 'About this SARIMA prediction')}</div>
-                        <p class="cardScope">${esc(place)}</p>
-                        <div class="prediction-hero"><strong class="caseNumber">${fmt(value)}</strong>${value == null ? '' : '<span>predicted cases</span>'}</div>
-                        <p>Unrounded expected count · ${fixed(value)}</p>
-                        ${usesMhoLayout ? '' : '<p class="note">SARIMA fits each disease’s monthly history through the selected cutoff.</p>'}
-                        ${municipal ? '<p class="note">Sum of the seven barangay estimates.</p>' : ''}
-                        <button id="explain" class="prediction-action">How was this calculated?</button>
-                    </section>
-                    <section>
-                        <div class="row"><h3>Case-count probabilities <small class="prediction-model-label">COM-Poisson</small></h3><div class="filters">
-                            ${infoButton('poisson', 'About COM-Poisson probabilities')}</div></div>
-                        ${usesMhoLayout ? '' : '<p class="note">COM-Poisson estimates how likely each monthly total is in the selected barangay.</p>'}
-                        <div class="prediction-probability-scope">
-                            <div><p class="cardScope">Barangay-level probabilities</p>
-                                <p class="note">${municipal ? (usesMhoLayout ? 'Choose the barangay for the probabilities and recommended actions below.' : 'This barangay filter also updates the action preview.') : esc(barangay)}</p></div>
-                            ${municipal ? ls() : ''}
-                        </div>
-                        ${probability ? `<div class="mini">
-                            ${metric('Exactly ' + probability.count + ' cases', percentage(probability.exact))}
-                            ${metric(Math.max(0, probability.count - 1) + '–' + (probability.count + 1) + ' cases', percentage(probability.nearby))}
-                            ${metric('80% prediction interval', probability.range80.join('–') + ' cases')}
-                            ${metric('95% prediction interval', probability.range95.join('–') + ' cases')}
-                        </div>` : '<p>Probability unavailable for this selection.</p>'}
-                        ${usesMhoLayout ? '<div id="distributionBox"></div>' : ''}
-                    </section>
-                </div>`;
+                <p class="prediction-section-context">${target} · ${esc(place)}<br>${esc(overviewDisease())}</p>
+                <section class="model-side-estimate">
+                    <div class="model-side-heading"><h3>SARIMA estimate</h3>${row ? infoButton('sarima', 'About this SARIMA prediction') : ''}</div>
+                    <p class="model-side-total"><strong>${fmt(value)}</strong>${value == null ? '' : ' <span>' + cases(Math.round(value)) + '</span>'}</p>
+                    <p class="model-side-unrounded">Unrounded estimate <strong>${fixed(value)}</strong></p>
+                    ${row ? '<button id="explain" type="button" class="prediction-action">How was this calculated?</button>' : ''}
+                </section>
+                <section class="model-side-probabilities">
+                    <div class="model-side-heading"><h3>COM-Poisson probabilities</h3>${row ? infoButton('poisson', 'About COM-Poisson probabilities') : ''}</div>
+                    ${row && municipal ? ls() : ''}
+                    ${!row ? '<p class="note">Select one disease and one barangay to see probabilities and prediction ranges.</p>' : ''}
+                    ${row && !probability ? '<p class="note">Probabilities are unavailable for this selection.</p>' : ''}
+                    ${probability ? `<dl class="model-side-chances">
+                        ${metric('Exactly ' + probability.count + ' ' + cases(probability.count), percentage(probability.exact))}
+                        ${metric(Math.max(0, probability.count - 1) + '–' + (probability.count + 1) + ' cases', percentage(probability.nearby))}
+                    </dl><dl class="model-side-ranges">
+                        ${metric('80% prediction interval', probability.range80.join('–') + ' cases')}
+                        ${metric('95% prediction interval', probability.range95.join('–') + ' cases')}
+                    </dl>` : ''}
+                    <div id="distributionBox"></div>
+                </section>`;
+            if (!row) return;
             const comparison = estimate => {
                 const prob = estimate.probability;
                 return [monthLabel(estimate.target), prob ? 'Exactly ' + prob.count + ' · ' + percentage(prob.exact) : 'Unavailable',
@@ -1175,7 +1156,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 button.disabled = !studyComparison;
             }
             card.querySelector('[data-study-recorded-status]').textContent = !studyComparison ? 'Checking operational records' : result.completeRecords ? 'Confirmed full-month count' :
-                result.recorded == null ? 'No confirmed or recorded count available' : result.partial ? 'Recorded in available barangay reports' : 'Recorded so far';
+                !studyComparison.records ? 'Could not load operational reports' : result.recorded == null ? 'No recorded count or confirmed zero for this selection' :
+                result.partial ? 'Recorded in available barangay reports' : 'Recorded so far';
             const recordedKey = workspace.querySelector('[data-study-recorded-key]');
             if (recordedKey) recordedKey.hidden = result.recorded == null;
         }
@@ -1236,7 +1218,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                         [...totals].map(([label,amount])=>[label,number(amount,4)])).wrap);
                 }
             } else {
-                body.append(element('p', result.completeRecords ? 'Confirmed full-month counts from operational barangay reports.'
+                body.append(element('p', !studyComparison?.records ? 'Operational reports could not be loaded. Refresh the page to try again.' :
+                    result.completeRecords ? 'Confirmed full-month counts from operational barangay reports.'
                     : result.partial ? 'Counts cover the barangays with available records. Other reports are still unconfirmed or unavailable.'
                     : 'Counts are based on the operational case records available so far. They may change when reports are confirmed.'));
                 const records = result.recordedByBarangay.map(([name,amount,status])=>[name, number(amount),
