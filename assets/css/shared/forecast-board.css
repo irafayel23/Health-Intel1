@@ -1151,7 +1151,6 @@
     & .prediction-panel-toggle[aria-expanded="true"] .prediction-panel-arrow { transform:rotate(225deg); }
     & .prediction-model-sidebar { min-width:0; padding:.65rem .75rem; background:var(--bg); }
     & .prediction-model-sidebar h2 { margin:0 0 .22rem; }
-    & .study-comparison-band { fill:color-mix(in srgb,var(--comparison-amber) 8%,transparent); pointer-events:none; }
     & .study-comparison-recorded-key { color:var(--comparison-amber); }
     & .prediction-dot.study-comparison-recorded { fill:var(--comparison-amber); stroke:var(--panel); stroke-width:1.25; }
     & .prediction-plot .prediction-value-label { font-weight:700; paint-order:stroke; stroke:var(--panel); stroke-width:3; stroke-linejoin:round; pointer-events:none; }

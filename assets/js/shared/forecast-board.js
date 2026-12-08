@@ -499,9 +499,6 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             mark('path', { d: 'M' + cutoff + ' ' + (top - 6) + 'V' + bottom, class: 'prediction-cutoff' });
             if (annotate && right-cutoff >= 65) mark('text',{x:(cutoff+right)/2,y:top-15,'text-anchor':'middle'},'Predictions');
         }
-        if (comparisonIndex >= 0) {
-            mark('rect', {x:x(comparisonIndex)-spacing/2,y:top-6,width:spacing,height:bottom-top+6,class:'study-comparison-band'});
-        }
         if (missingIndex >= 0) {
             const radius = Math.min(10, (right - left) / Math.max(1, dates.length - 1) / 2);
             mark('rect', { x: x(missingIndex) - radius, y: top, width: radius * 2, height: bottom - top, class: 'prediction-missing-band' });
