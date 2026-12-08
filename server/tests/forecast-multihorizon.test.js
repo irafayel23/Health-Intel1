@@ -9,6 +9,8 @@ const H = require('../services/forecast-horizons');
 const CMP = require('../services/operational-cmp');
 const { createForecastDemo } = require('../services/forecast-overview');
 const baseline = require('../data/seasonal-sarima-6200/snapshot.json');
+const q1 = require('../data/mho-study-predictions-2027-q1.json');
+const studyTrace = require('../../assets/js/shared/sarima-study-traces-2027-q1.json');
 const extension = require('../data/seasonal-sarima-6200/multihorizon-demo.json');
 const access = require('../middleware/access-control');
 const sample = createForecastDemo();
@@ -146,16 +148,25 @@ test('automatic viewer selection replays the demo only with an opt-in and no pub
         assert.equal(mho.status, 'demonstration');
         assert.equal(mho.cutoff, '2026-11');
         assert.equal(mho.issued, null);
-        assert.deepEqual(mho.targets.map(row => row.target), ['2027-01','2027-02','2027-03']);
+        assert.deepEqual(mho.targets.map(({target,horizon}) => [target,horizon]), [['2026-12',1],['2027-01',2],['2027-02',3]]);
         assert.equal(mho.rows.length, 70);
         assert.equal(mho.rows.flatMap(row => row.estimates).filter(estimate =>
-            Number.isFinite(estimate.mean) && Array.isArray(estimate.probability?.distribution)).length, 210);
+            Number.isFinite(estimate.mean) && Array.isArray(estimate.probability?.distribution)).length, 140);
+        for (const [index, row] of mho.rows.entries()) {
+            const saved = q1.rows[index];
+            const december = studyTrace.rows[row.disease + '|' + row.barangay].steps[0];
+            assert.equal(row.estimates[0].mean, Math.max(0, december.mean));
+            assert.equal(row.estimates[0].probability, null);
+            assert.deepEqual(row.estimates.slice(1), saved.estimates.slice(0, 2));
+            assert.deepEqual(row.history, saved.history);
+            assert.deepEqual(row.performance, saved.performance);
+        }
         assert.equal((await load('bhw')).success,false);
 
         const mhoStudy = (await load('mho')).data;
         const adminStudy = (await load('admin', 'demo')).data;
         assert.deepEqual(adminStudy, mhoStudy);
-        assert.deepEqual(adminStudy.targets.map(row => row.target), ['2027-01', '2027-02', '2027-03']);
+        assert.deepEqual(adminStudy.targets.map(row => row.target), ['2026-12', '2027-01', '2027-02']);
         assert.equal(adminStudy.rows.length, 70);
         assert.equal((await load('admin', 'demo', 'mho')).success, false);
 

@@ -108,7 +108,25 @@ function mhoStudyOverview() {
         const bytes = fs.readFileSync(path.join(__dirname, '../data/mho-study-predictions-2027-q1.json'));
         if (crypto.createHash('sha256').update(bytes).digest('hex') !== MHO_STUDY_HASH)
             throw D.fail('The saved MHO study predictions failed verification.', 503);
-        mhoStudy = JSON.parse(bytes);
+        const study = JSON.parse(bytes);
+        const traceBytes = fs.readFileSync(path.join(__dirname, '../../assets/js/shared/sarima-study-traces-2027-q1.json'));
+        const traceHash = crypto.createHash('sha256').update(traceBytes).digest('hex');
+        if (traceHash !== 'be40f0b96c94e4ebddc842dfea9bbd286345d003fdac41b8a6d7f284fecb7408')
+            throw D.fail('The saved study calculation traces failed verification.', 503);
+        const trace = JSON.parse(traceBytes);
+        const firstTarget = H.shift(study.cutoff, 1);
+        if (trace.cutoff !== study.cutoff || trace.model_version !== study.model_version || trace.dataset_version !== study.dataset_version)
+            throw D.fail('The saved study calculation traces do not match the prediction version.', 503);
+        const rows = study.rows.map(row => {
+            const firstStep = trace.rows[row.disease + '|' + row.barangay]?.steps[0];
+            if (firstStep?.month !== firstTarget || !Number.isFinite(firstStep.mean))
+                throw D.fail('The saved first-month study prediction is unavailable.', 503);
+            const first = {target:firstTarget, horizon:1, status:'available', mean:Math.max(0, firstStep.mean),
+                lower:null, upper:null, probability:null, validation:'exploratory_probability'};
+            return { ...row, estimates:[first, ...row.estimates.slice(0, 2)] };
+        });
+        const targets = H.windowFrom(study.cutoff, firstTarget);
+        mhoStudy = { ...study, reference:firstTarget, targets, rows };
     }
     return { ...mhoStudy, expired: D.currentMonth(new Date()) > mhoStudy.targets.at(-1).target };
 }
