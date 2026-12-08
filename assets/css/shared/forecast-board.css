@@ -1197,12 +1197,17 @@
         padding:.4rem .65rem; font-size:.84rem; white-space:nowrap;
     }
     & .prediction-outlook-button span { display:grid; place-items:center; width:1.05rem; height:1.05rem; border:1px solid; border-radius:50%; font-size:.73rem; }
-    & dialog[data-region="quickInfo"]:has(.prediction-outlook-metrics) { width:min(23rem,calc(100vw - 1.5rem)); }
+    & dialog[data-region="quickInfo"]:has(.prediction-outlook-metrics) { width:min(60rem,calc(100vw - 1.5rem)); }
     & dialog:has(.prediction-outlook-metrics) .prediction-dialog-footer { display:none; }
-    & .prediction-outlook-metrics { margin:0; }
-    & .prediction-outlook-metrics > div { padding:.44rem .15rem; }
-    & .prediction-outlook-metrics > div:first-child { margin-bottom:.2rem; padding:.63rem .72rem; border-radius:.58rem; background:var(--soft); }
-    & .prediction-outlook-metrics > div:nth-child(n+3) { border-top:1px solid var(--line); }
+    & .prediction-outlook-metrics {
+        display:grid; grid-template-columns:repeat(5,minmax(10rem,1fr)); gap:.55rem;
+        margin:0; padding-bottom:.22rem; overflow-x:auto; scroll-snap-type:x proximity;
+    }
+    & .prediction-outlook-metrics > div {
+        min-width:0; padding:.66rem .72rem; border:1px solid var(--line); border-radius:.58rem;
+        background:var(--bg); scroll-snap-align:start;
+    }
+    & .prediction-outlook-metrics > div:first-child { border-color:color-mix(in srgb,var(--teal) 36%,var(--line)); background:var(--soft); }
     & .prediction-outlook-metrics dt { color:var(--muted); font-size:.79rem; font-weight:600; }
     & .prediction-outlook-metrics dd { margin:.1rem 0 0; overflow-wrap:anywhere; line-height:1.24; }
     & .prediction-outlook-metrics strong { font-size:.99rem; font-variant-numeric:tabular-nums; }
