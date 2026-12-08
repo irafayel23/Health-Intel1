@@ -3,8 +3,7 @@
     if (!section) return;
 
     const role = section.dataset.caseHeatmap;
-    const usesThresholdColors = role === 'mho';
-    const allDiseasesLabel = usesThresholdColors ? 'All 10 study diseases' : 'All study diseases';
+    const allDiseasesLabel = 'All 10 study diseases';
     const endpoint = (window.HealthIntel?.apiOrigin || 'http://localhost:3000') + '/api/' + role + '/analytics/heatmap';
     const container = section.querySelector('.case-heatmap-canvas');
     const output = section.querySelector('[data-map-status]');
@@ -29,17 +28,6 @@
     ]);
     const views = [...section.querySelectorAll('[data-map-view]')];
     const legend = section.querySelector('[data-map-disease-legend]');
-    const barangayColors = new Map([
-        ['Alegria', '#6B5970'],
-        ['Blumentritt', '#555973'],
-        ['Caliban', '#8097A5'],
-        ['Cansilayan', '#A4867D'],
-        ['Minoyan', '#7B6E6E'],
-        ['Sta. Rosa', '#B9959F'],
-        ['Salvacion', '#555ca5']
-    ]);
-    const lightestShade = .18;
-    const shadeHalfPoint = 12;
     let options, map, layers, request, leafletRequest;
     let mode = 'summary';
     let summaryLayers, heatLayers, mapBounds;
@@ -53,60 +41,11 @@
             .sort((first, second) => first.cases - second.cases);
     }
 
-    function tint(hex, strength) {
-        const base = Number.parseInt(hex.slice(1), 16);
-        const channels = [16, 8, 0].map(shift => {
-            const channel = (base >> shift) & 255;
-            return Math.round(255 + (channel - 255) * strength);
-        });
-        return 'rgb(' + channels.join(', ') + ')';
-    }
-
-    function heatStyle(row, assessment) {
-        if (usesThresholdColors) {
-            const { color, index } = assessment.band;
-            return {
-                className:'case-map-heat-boundary', color, weight:2, opacity:1, fillColor:color,
-                fillOpacity:index < 0 ? .36 : .66, dashArray:index < 0 ? '5 4' : null
-            };
-        }
-        const color = barangayColors.get(row.barangay);
-        const outline = {className:'case-map-heat-boundary', color, weight:2, opacity:1};
-        if (row.cases == null) return {...outline, color:'#64748b', fillColor:'#94a3b8', fillOpacity:.36, dashArray:'5 4'};
-        if (row.cases === 0) return {...outline, fillColor:color, fillOpacity:0};
-        // Use the same continuous scale across places and filters so a given count keeps its shade.
-        const shade = lightestShade + (1 - lightestShade) * row.cases / (row.cases + shadeHalfPoint);
-        return {...outline, fillColor:tint(color, shade), fillOpacity:.9};
-    }
-
-    function renderLegend() {
-        if (usesThresholdColors) {
-            renderThresholdLegend();
-            return;
-        }
-        const table = legend.querySelector('table');
-        const header = table.createTHead().insertRow();
-        for (const label of ['Barangay', 'Lighter', 'Darker']) {
-            const cell = node('th', label);
-            cell.scope = 'col';
-            header.append(cell);
-        }
-        const body = table.createTBody();
-        for (const [name, color] of barangayColors) {
-            const row = body.insertRow();
-            const heading = node('th', name);
-            heading.scope = 'row';
-            row.append(heading);
-            const cell = row.insertCell();
-            cell.colSpan = 2;
-            const ramp = node('span');
-            ramp.className = 'case-map-shade-ramp';
-            ramp.style.backgroundImage = 'linear-gradient(to right, ' + tint(color, lightestShade) + ', ' + color + ')';
-            ramp.setAttribute('aria-hidden', 'true');
-            cell.append(ramp);
-        }
-        legend.querySelector('[data-map-legend-note]').textContent =
-            'Each color represents a barangay. Lighter shades show fewer cases, and darker shades show more cases for the selected month and disease. An outline means zero cases. Gray dashes mean no confirmed count.';
+    function heatStyle({band: {color, index}}) {
+        return {
+            className:'case-map-heat-boundary', color, weight:2, opacity:1, fillColor:color,
+            fillOpacity:index < 0 ? .36 : .66, dashArray:index < 0 ? '5 4' : null
+        };
     }
 
     function updateView() {
@@ -119,7 +58,7 @@
         layers.removeLayer(heat ? summaryLayers : heatLayers);
         layers.addLayer(heat ? heatLayers : summaryLayers);
         map.options.zoomSnap = heat ? .25 : 1;
-        if (mapBounds.isValid()) map.fitBounds(mapBounds, {padding:heat && usesThresholdColors ? [16,20] : heat ? [20,24] : [32,40], maxZoom:heat && usesThresholdColors ? 15 : 14, animate:false});
+        if (mapBounds.isValid()) map.fitBounds(mapBounds, {padding:heat ? [16,20] : [32,40], maxZoom:heat ? 15 : 14, animate:false});
         else map.setView([10.612, 123.0483], 12);
     }
 
@@ -195,18 +134,11 @@
     }
 
     function addThresholdReference() {
-        const trigger = usesThresholdColors ? legend.querySelector('[data-map-threshold-info]') : node('button', 'View thresholds');
-        if (!usesThresholdColors) {
-            trigger.type = 'button';
-            trigger.className = 'case-map-threshold-trigger';
-            trigger.setAttribute('aria-haspopup', 'dialog');
-        }
-
+        const trigger = legend.querySelector('[data-map-threshold-info]');
         const dialog = node('dialog');
         dialog.id = 'case-map-threshold-dialog';
         trigger.setAttribute('aria-controls', dialog.id);
-        dialog.className = 'case-map-threshold-dialog';
-        if (usesThresholdColors) dialog.classList.add('case-map-threshold-dialog--with-notes');
+        dialog.className = 'case-map-threshold-dialog case-map-threshold-dialog--with-notes';
         dialog.setAttribute('aria-labelledby', 'case-map-threshold-title');
         const header = node('header');
         const title = node('h2', 'Disease thresholds');
@@ -217,9 +149,7 @@
         dismiss.autofocus = true;
         header.append(title, dismiss);
 
-        const introduction = node('p', usesThresholdColors
-            ? 'Heat View uses the proposed monthly case-count cutoffs. Weekly cutoffs are shown for reference.'
-            : 'Proposed case-count cutoffs for the ten study diseases. The higher band from the month or any week applies. Study history has monthly totals only.');
+        const introduction = node('p', 'Heat View uses the proposed monthly case-count cutoffs. Weekly cutoffs are shown for reference.');
         introduction.id = 'case-map-threshold-intro';
         dialog.setAttribute('aria-describedby', introduction.id);
         const scroll = node('div');
@@ -228,14 +158,13 @@
         scroll.setAttribute('role', 'region');
         scroll.setAttribute('aria-label', 'Monthly and weekly thresholds');
         const table = node('table');
-        const labels = ['Disease', 'Low risk', 'Moderate risk', 'High risk'];
-        if (usesThresholdColors) labels.push('DOH / PIDSR Alignment');
+        const labels = ['Disease', 'Low risk', 'Moderate risk', 'High risk', 'DOH / PIDSR Alignment'];
         const heading = node('tr');
         labels.forEach((label, index) => {
             const cell = node('th', label);
             cell.scope = 'col';
             const band = riskBands[index - 1];
-            if (usesThresholdColors && band) {
+            if (band) {
                 const group = node('span');
                 group.className = 'case-map-threshold-column';
                 group.append(swatch(band.color), node('span', label));
@@ -255,7 +184,7 @@
             thresholdRanges(monthly).forEach((month, index) => {
                 row.insertCell().append(node('strong', month + ' per month'), node('small', weeks[index] + ' per week'));
             });
-            if (usesThresholdColors) row.insertCell().textContent = context;
+            row.insertCell().textContent = context;
         }
         scroll.append(table);
 
@@ -264,7 +193,7 @@
         close.type = 'button';
         footer.append(close);
         dialog.append(header, introduction, scroll);
-        if (usesThresholdColors) dialog.append(node('p', 'Case-count cutoffs are from the Barangay-Level Top 10 Diseases Risk Thresholds matrix.'));
+        dialog.append(node('p', 'Case-count cutoffs are from the Barangay-Level Top 10 Diseases Risk Thresholds matrix.'));
         dialog.append(footer);
 
         trigger.addEventListener('click', () => {
@@ -273,8 +202,7 @@
         });
         for (const button of [dismiss, close]) button.addEventListener('click', () => dialog.close());
         dialog.addEventListener('close', () => trigger.focus({preventScroll:true}));
-        if (usesThresholdColors) legend.after(dialog);
-        else views[0].parentElement.after(trigger, dialog);
+        legend.after(dialog);
     }
 
     function swatch(color) {
@@ -294,7 +222,6 @@
         total.className = 'case-map-popup-total';
         const scope = node('p');
         scope.className = 'case-map-popup-scope';
-        if (!usesThresholdColors && colors.has(disease)) scope.append(swatch(colors.get(disease)));
         scope.append(node('span', disease === 'all' ? allDiseasesLabel : disease));
         const status = node('span', row.status);
         status.className = 'case-map-popup-status';
@@ -340,7 +267,7 @@
                 label.scope = 'row';
                 const name = node('span');
                 name.className = 'case-map-disease-name';
-                if (!usesThresholdColors || !assessment) name.append(swatch(color));
+                if (!assessment) name.append(swatch(color));
                 name.append(node('span', disease));
                 label.append(name);
                 entry.append(label, node('td', counts.format(cases)));
@@ -348,7 +275,7 @@
             const list = node('div');
             list.className = 'case-map-popup-list';
             if (!bands.length) list.classList.add('case-map-summary-only');
-            if (!usesThresholdColors || !assessment) list.tabIndex = 0;
+            if (!assessment) list.tabIndex = 0;
             list.setAttribute('role', 'region');
             list.setAttribute('aria-label', 'Disease breakdown');
             list.append(table);
@@ -370,7 +297,7 @@
         const panel = buildDetails(row, count, period, disease, diseaseBands(row), assessment);
         panel.classList.add('case-map-docked-details');
         const title = panel.querySelector('h2');
-        title.id = 'mho-heat-details-title';
+        title.id = container.id + '-details-title';
         panel.setAttribute('aria-labelledby', title.id);
         const close = node('button', '×');
         close.type = 'button';
@@ -541,9 +468,7 @@
         const [year, month] = result.period.split('-').map(Number);
         const period = monthFormat.format(Date.UTC(year, month - 1, 1));
         const byPlace = new Map(result.rows.map(row => [row.barangay, row]));
-        const assessments = usesThresholdColors
-            ? new Map(result.rows.map(row => [row.barangay, heatAssessment(row, disease)]))
-            : new Map();
+        const assessments = new Map(result.rows.map(row => [row.barangay, heatAssessment(row, disease)]));
         const markers = L.layerGroup();
         const size = container.clientWidth < 600 ? 48 : 64;
         const boundaries = L.geoJSON(geo, {
@@ -568,10 +493,7 @@
         });
         heatLayers = L.geoJSON(geo, {
             filter: feature => byPlace.has(feature.properties.name),
-            style: feature => {
-                const place = feature.properties.name;
-                return heatStyle(byPlace.get(place), assessments.get(place));
-            },
+            style: feature => heatStyle(assessments.get(feature.properties.name)),
             onEachFeature: (feature, layer) => {
                 const row = byPlace.get(feature.properties.name);
                 const count = row.cases == null ? 'No confirmed count' : counts.format(row.cases) + (row.cases === 1 ? ' case' : ' cases');
@@ -579,20 +501,17 @@
                     permanent:true, direction:'center', className:'case-heatmap-place case-map-heat-label'
                 });
                 const assessment = assessments.get(row.barangay);
-                if (usesThresholdColors) {
-                    layer.on('click', () => showHeatDetails(row, count, period, disease, assessment, layer.getElement(), false));
-                } else showDetails(layer, row, count, period, disease, diseaseBands(row));
+                layer.on('click', () => showHeatDetails(row, count, period, disease, assessment, layer.getElement(), false));
                 layer.on('add', () => {
                     const path = layer.getElement();
                     path.setAttribute('tabindex', '0');
                     path.setAttribute('role', 'button');
-                    const label = row.barangay + ': ' + count + (assessment ? ' · ' + assessment.band.label : '');
+                    const label = row.barangay + ': ' + count + ' · ' + assessment.band.label;
                     path.setAttribute('aria-label', label);
                     path.onkeydown = event => {
                         if (event.key !== 'Enter' && event.key !== ' ') return;
                         event.preventDefault();
-                        if (usesThresholdColors) showHeatDetails(row, count, period, disease, assessment, path, true);
-                        else layer.openPopup();
+                        showHeatDetails(row, count, period, disease, assessment, path, true);
                     };
                 });
             }
@@ -602,7 +521,7 @@
         layers = L.layerGroup().addTo(map);
         for (const button of views) button.disabled = false;
         map.invalidateSize({pan:false});
-        if (usesThresholdColors) renderThresholdLegend();
+        renderThresholdLegend();
         updateView();
     }
 
@@ -669,6 +588,6 @@
     }
     new MutationObserver(syncVisibility).observe(section, {attributes:true, attributeFilter:['class']});
     addThresholdReference();
-    renderLegend();
+    renderThresholdLegend();
     syncVisibility();
 })();
