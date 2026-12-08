@@ -14,8 +14,8 @@
     <script src="assets/js/shared/safe-text.js"></script>
     <script src="assets/js/shared/pagination.js?v=20261111-page-start"></script>
     <script src="assets/js/shared/date-format.js"></script>
-    <script src="assets/js/shared/daily-report-controls.js?v=20261201-report-preview"></script>
-    <script defer src="assets/js/shared/daily-submissions.js?v=20261127-bhw-workflow"></script>
+    <script src="assets/js/shared/daily-report-controls.js?v=20261208-date-range"></script>
+    <script defer src="assets/js/shared/daily-submissions.js?v=20261208-date-range"></script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="assets/img/Health-Intel-Symbol.png?v=20261003" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -273,7 +273,7 @@
             </header>
             <div class="bhw-daily-report-controls">
               <div class="bhw-daily-date-group">
-                <label for="bhw-report-date">Report date<input id="bhw-report-date" type="date" required min="1900-01-01" aria-describedby="bhw-daily-help"></label>
+                <label for="bhw-report-date">Report date<input id="bhw-report-date" type="date" required min="2023-01-01" aria-describedby="bhw-daily-help"></label>
                 <button type="button" data-daily-today="bhw" class="bhw-daily-button">Today</button>
               </div>
               <div class="bhw-daily-report-actions">
@@ -286,7 +286,7 @@
               <p id="daily-submission-status" role="status"></p>
               <button id="daily-submission-withdraw" type="button" class="bhw-daily-button" hidden>Withdraw submission</button>
             </div>
-            <small id="bhw-daily-help">Dates use Philippine time. Choose an earlier date to recover a missed report.</small>
+            <small id="bhw-daily-help">Choose a date from January 1, 2023 through today (Philippine time). You can select an earlier date to submit a missed report.</small>
           </section>
           
           <h2 class="text-lg font-semibold mb-3">Report previews and downloads</h2>

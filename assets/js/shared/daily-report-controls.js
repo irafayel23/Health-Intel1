@@ -12,8 +12,11 @@
         if(!['bhw','mho'].includes(role)||busy.has(role))return;
         const input=document.getElementById(role+'-report-date'),button=document.getElementById(role+'-daily-download'),date=input?.value;
         const parsed=typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T00:00:00Z'):null;
-        if(!parsed||!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date||date<'1900-01-01'||date>HealthIntelDate.todayInManila()){
-            await Swal.fire({icon:'error',title:'Choose a report date',text:'Select today or an earlier valid date in the Philippines.'});input?.focus();return;
+        const earliest = input?.min || '1900-01-01';
+        if(!parsed||!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date||date<earliest||date>HealthIntelDate.todayInManila()){
+            const text = earliest === '1900-01-01' ? 'Select today or an earlier valid date in the Philippines.'
+                : 'Choose a date within the range shown below the report date.';
+            await Swal.fire({icon:'error',title:'Choose a report date',text});input?.focus();return;
         }
         busy.add(role);if(button){button.disabled=true;button.setAttribute('aria-busy','true');}
         if (!preview) Swal.fire({title:'Preparing daily report...',text:'Report date: '+date,allowOutsideClick:false,didOpen:()=>Swal.showLoading()});

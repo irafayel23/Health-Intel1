@@ -67,6 +67,7 @@
             preview=null;
             updateControls();
             if(!bhwDate.value){message.textContent='Choose a report date.';return;}
+            if(!bhwDate.validity.valid){message.textContent='Choose a date within the range shown below the report date.';return;}
             message.textContent='Loading reported totals…';
             try {
                 const data=await reportFor(bhwDate.value);
