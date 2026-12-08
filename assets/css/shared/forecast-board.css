@@ -1070,3 +1070,85 @@
     .mho-prediction-heading .forecast-meta.forecast-metadata { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: .3rem .55rem; }
     .mho-prediction-heading .forecast-meta-entry strong { font-size: .78rem; }
 }
+
+.prediction-workspace .barangay-counts-link { color:var(--blue); text-decoration:underline; text-underline-offset:.2em; min-height:2.25rem; }
+.barangay-dot-plot { margin-top:.72rem; }
+.barangay-dot-plot :is(.barangay-dot-row,.barangay-dot-head,.barangay-dot-axis) {
+    display:grid; grid-template-columns:minmax(5.6rem,24%) minmax(0,1fr) minmax(3.3rem,auto); gap:clamp(.5rem,2vw,1.2rem);
+    align-items:center; padding-inline:.55rem; text-align:start;
+}
+.barangay-dot-plot .barangay-dot-row { width:100%; min-height:2.25rem; border-bottom:1px solid var(--line); }
+.barangay-dot-plot button.barangay-dot-row:hover { background:var(--bg); }
+.barangay-dot-plot .barangay-dot-row :last-child:not(.barangay-dot,.barangay-dot-track), .barangay-dot-head span:last-child { text-align:end; }
+.barangay-dot-plot :is(.barangay-dot-head,.barangay-dot-axis) { font-size:.76rem; color:var(--muted); }
+.barangay-dot-head { padding-block:.28rem; }
+.barangay-dot-plot .barangay-dot-track {
+    position:relative; align-self:stretch; display:block; border-inline-end:1px solid var(--line);
+    background:linear-gradient(to right,var(--line) 1px,transparent 1px) left top / var(--tick-gap) 100%;
+}
+.barangay-dot { position:absolute; left:var(--position); top:50%; translate:-50% -50%; width:.62rem; height:.62rem; border-radius:50%; background:var(--teal); }
+.barangay-dot-axis > div { position:relative; height:1.5rem; }
+.barangay-dot-axis > div span { position:absolute; left:var(--position); top:.18rem; translate:-50% 0; }
+@media (pointer:coarse) { .barangay-dot-plot .barangay-dot-row, .prediction-workspace .barangay-counts-link { min-height:2.75rem; } }
+.prediction-workspace .chart-first-geography .barangay-table-guide { margin:.2rem 0; color:var(--muted); font-size:.81rem; }
+.barangay-table-scroll-hint { display:none; }
+.prediction-workspace .chart-first-geography .prediction-matrix { margin-top:.38rem; }
+.prediction-workspace .chart-first-geography .prediction-matrix table { min-width:42rem; }
+.prediction-workspace .chart-first-geography .prediction-matrix th:first-child { width:26%; }
+.prediction-workspace .chart-first-geography .prediction-matrix tbody tr:nth-child(even):not([data-selected="true"]) :is(td,th) {
+    background:color-mix(in srgb,var(--bg) 58%,var(--panel));
+}
+.prediction-workspace .chart-first-geography .prediction-matrix tbody td { padding:0 .22rem; font-variant-numeric:tabular-nums; }
+.prediction-workspace .chart-first-geography .prediction-matrix td button {
+    width:100%; min-height:1.8rem; padding:.12rem .2rem; line-height:1.25; color:var(--blue); font-weight:650;
+}
+.prediction-workspace .chart-first-geography .prediction-matrix td button:hover {
+    background:var(--soft); text-decoration:underline;
+}
+.prediction-workspace .chart-first-geography .prediction-matrix td button:focus-visible { outline-offset:-2px; }
+@media (pointer:coarse) {
+    .prediction-workspace .chart-first-geography .prediction-matrix td button { min-height:2rem; }
+}
+@media (max-width:48em) {
+    .prediction-workspace .chart-first-geography .prediction-matrix th:first-child { width:8rem; }
+    .barangay-table-scroll-hint { display:inline; }
+}
+
+.prediction-workspace .prediction-action-checks { display:grid; gap:.35rem; padding-inline-start:1.15rem; margin:.55rem 0 .75rem; list-style:disc; max-width:74ch; }
+.prediction-workspace .prediction-action-checks li::marker { color:var(--teal); }
+.prediction-workspace .prediction-action-footer { display:grid; gap:.28rem; padding-top:.55rem; border-top:1px solid var(--line); }
+.prediction-workspace .prediction-action-footer p { margin:0; }
+.prediction-workspace .prediction-action-footer strong { margin-inline-end:.25rem; }
+.prediction-workspace .prediction-guidance-source { justify-self:start; text-underline-offset:.18em; overflow-wrap:anywhere; }
+
+.forecast-board.forecast-prediction-layout .prediction-workspace {
+    & .prediction-highlights { gap:.42rem; margin:.45rem 0; }
+    & .prediction-highlight { padding:.42rem .55rem; }
+    & .prediction-highlight > strong { margin:.12rem 0; font-size:clamp(1rem,1.55vw,1.25rem); }
+    & .prediction-highlight p { margin:.1rem 0 0; }
+    & .prediction-error-cards { grid-template-columns:repeat(4,minmax(0,1fr)); gap:.45rem; }
+    & .prediction-error-cards .metricBlock { padding:.48rem .57rem; }
+    & .chart-first-months { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.42rem; margin:.55rem 0; }
+    & .chart-first-month { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.15rem .5rem; min-height:2.15rem; padding:.32rem .5rem; }
+    & .chart-first-month[aria-pressed="true"] { background:var(--soft); border-color:var(--teal); }
+    & .chart-first-month small { display:none; }
+    & .prediction-chart-layout { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; column-gap:.5rem; }
+    & .prediction-chart-layout[data-details="true"] { grid-template-columns:minmax(0,1fr) auto minmax(15rem,30%); }
+    & .prediction-panel-toggle { min-width:2rem; padding:.13rem .48rem; font-size:1.35rem; }
+    & .prediction-model-sidebar { min-width:0; padding:.55rem .65rem; border:1px solid var(--line); border-radius:.65rem; background:var(--panel); }
+    & .prediction-model-sidebar .models { grid-template-columns:minmax(0,1fr); }
+    & .prediction-model-sidebar .model-details h3 { font-size:1rem; }
+    & .prediction-model-sidebar #distributionBox > button { margin-top:.5rem; }
+    & .prediction-compact-breakdown table :is(th,td) { padding-block:.18rem; }
+    & .prediction-compact-breakdown td button { width:100%; padding:.12rem .25rem; }
+}
+@media (max-width:900px) {
+    .forecast-board.forecast-prediction-layout .prediction-workspace .prediction-chart-layout[data-details="true"] { grid-template-columns:minmax(0,1fr) auto; }
+    .forecast-board.forecast-prediction-layout .prediction-workspace .prediction-model-sidebar { grid-column:1 / -1; }
+}
+@media (max-width:600px) {
+    .forecast-board.forecast-prediction-layout .prediction-workspace {
+        & .prediction-error-cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        & .chart-first-month { justify-content:center; }
+    }
+}

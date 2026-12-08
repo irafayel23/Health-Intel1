@@ -11,15 +11,16 @@ test('all ten study conditions receive an action, responsible role, factual reas
  }
 });
 
-test('different diseases produce concrete and distinct appropriate actions',()=>{
- const action=disease=>G.prediction(base(disease),4,3)[0].action;
- assert.match(action('Cough'),/cover coughs.*clean hands/);
- assert.match(action('Acute Gastroenteritis'),/safe drinking water.*oral rehydration supplies/);
- assert.match(action('Hypertension'),/blood pressure checks.*monitor works/);
- assert.match(action('Vertigo'),/place to sit.*persistent symptoms/);
- assert.match(action('All types of skin disease'),/assess the signs.*referral/);
- assert.match(action('Fever unknown origin'),/unexplained fever/);
- assert.doesNotMatch(action('Fever unknown origin'),/water contamination|antibiotic/);
+test('different diseases produce concrete WHO-backed preparedness steps',()=>{
+ const checks=disease=>G.prediction(base(disease),4,3)[0].steps;
+ assert.match(checks('Cough')[1],/cover coughs.*wash their hands/);
+ assert.match(checks('Acute Gastroenteritis')[0],/oral rehydration solution stocks/);
+ assert.match(checks('Acute Gastroenteritis')[1],/safe drinking water/);
+ assert.match(checks('Hypertension')[0],/blood pressure monitor works/);
+ assert.match(checks('Vertigo')[0],/trip hazards.*seating/);
+ assert.match(checks('All types of skin disease')[1],/arrange referral/);
+ assert.match(checks('Fever unknown origin')[0],/confirmed reports.*unusual pattern/);
+ assert.doesNotMatch(checks('Fever unknown origin').join(' '),/water contamination|antibiotic/);
 });
 
 test('rise, rounded stability, decline, zero and unavailable each preserve appropriate behavior',()=>{

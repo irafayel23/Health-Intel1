@@ -7,97 +7,127 @@
 
     const sources = {
         "respiratory": {
-            "label": "WHO community hand hygiene",
-            "url": "https://www.who.int/publications/m/item/hand-hygien-guidelines--executive-summary"
+            "label": "WHO · How can I avoid getting the flu?",
+            "url": "https://www.who.int/news-room/questions-and-answers/item/how-can-i-avoid-getting-the-flu"
         },
         "influenza": {
-            "label": "WHO seasonal influenza",
+            "label": "WHO · Seasonal influenza",
             "url": "https://www.who.int/news-room/fact-sheets/detail/influenza-(seasonal)"
         },
         "gastro": {
-            "label": "WHO diarrhoeal disease",
+            "label": "WHO · Diarrhoeal disease",
             "url": "https://www.who.int/news-room/fact-sheets/detail/diarrhoeal-disease"
         },
         "pressure": {
-            "label": "WHO hypertension",
+            "label": "WHO · Hypertension",
             "url": "https://www.who.int/news-room/fact-sheets/detail/hypertension"
         },
         "vertigo": {
-            "label": "WHO fall prevention",
+            "label": "WHO · Falls prevention",
             "url": "https://www.who.int/news-room/fact-sheets/detail/falls"
         },
         "skin": {
-            "label": "WHO skin assessment and referral",
+            "label": "WHO · Integrated approach to common skin conditions",
             "url": "https://www.who.int/publications/i/item/9789292800024"
         },
         "assessment": {
-            "label": "WHO and ICRC Basic Emergency Care",
+            "label": "WHO and ICRC · Basic Emergency Care",
             "url": "https://www.who.int/teams/integrated-health-services/clinical-services-and-systems/emergency-and-critical-care/bec"
         },
         "surveillance": {
-            "label": "WHO guidance on verifying unusual increases",
+            "label": "WHO · Stages of an outbreak investigation",
             "url": "https://www.who.int/emergencies/outbreak-toolkit/standardized-data-collection-tools/investigating-outbreak-of-unknown-disease"
         }
     };
     const actions = {
         "Cough": [
-            "Teach cough hygiene",
-            "BHW team",
-            "Demonstrate how to cover coughs and clean hands afterward during a health activity in {place}. Make soap and water available at the health station.",
+            "Prepare cough hygiene reminders",
+            "Barangay health workers",
+            [
+                "Check that community health activities in {place} have soap and water for handwashing.",
+                "Show residents how to cover coughs and sneezes and wash their hands afterward."
+            ],
             "respiratory"
         ],
         "URTI": [
-            "Make handwashing easy at the health station",
-            "BHW team",
-            "Put soap and water where people can clean their hands at the health station serving {place}. Remind families to wash their hands after blowing their nose, coughing or sneezing.",
+            "Review prevention in shared spaces",
+            "Barangay health workers and health station staff",
+            [
+                "Check handwashing supplies and ventilation in shared waiting areas serving {place}.",
+                "Remind residents to clean their hands after coughing, sneezing, or blowing their nose."
+            ],
             "respiratory"
         ],
         "ARI": [
-            "Prepare for urgent respiratory assessment",
-            "MHO nurse and BHW team",
-            "Confirm where staff in {place} should send people with acute breathing difficulty and how to contact the receiving facility promptly. Use the existing urgent referral process.",
+            "Review urgent respiratory referrals",
+            "MHO nurse and barangay health workers",
+            [
+                "Confirm the receiving facility, contact number, and transport plan for urgent breathing problems in {place}.",
+                "Review the existing triage and referral procedure with health station staff."
+            ],
             "assessment"
         ],
         "Influenza": [
-            "Share influenza prevention and vaccination information",
-            "MHO immunization team and BHW team",
-            "Share the local influenza vaccination schedule in {place} where services are available. Prioritize outreach to people at higher risk of complications and remind residents about cough hygiene and handwashing.",
+            "Coordinate seasonal influenza outreach",
+            "MHO immunization team and barangay health workers",
+            [
+                "Confirm seasonal influenza vaccination availability for {place}.",
+                "Share the schedule where available and use local eligibility criteria to guide outreach."
+            ],
             "influenza"
         ],
         "Acute Gastroenteritis": [
-            "Demonstrate safe water and hygiene",
-            "BHW team and municipal sanitation officer",
-            "Show residents in {place} how to use safe drinking water and wash hands with soap. Confirm the health station has oral rehydration supplies and can assess people with signs of dehydration.",
+            "Check rehydration supplies and water safety",
+            "Health station nurse and municipal sanitation officer",
+            [
+                "Check oral rehydration solution stocks and expiry dates at the health station serving {place}.",
+                "Share safe drinking water and handwashing reminders with residents."
+            ],
             "gastro"
         ],
         "Hypertension": [
-            "Arrange blood pressure checks",
-            "MHO nurse and BHW team",
-            "Set up blood pressure checks at the next scheduled health activity in {place}. Confirm the monitor works and give residents with elevated readings a follow-up pathway.",
+            "Prepare blood pressure screening and follow-up",
+            "MHO nurse and barangay health workers",
+            [
+                "Check that the blood pressure monitor works and suitable cuff sizes are available for screening in {place}.",
+                "Confirm how staff will arrange follow-up assessment for residents with elevated readings."
+            ],
             "pressure"
         ],
         "Vertigo": [
-            "Reduce fall hazards and arrange assessment",
-            "BHW team and MHO clinician",
-            "Keep walkways clear and offer a place to sit for people with dizziness in {place}. Help people with persistent symptoms reach a clinician, and review fall hazards for older adults.",
+            "Reduce fall hazards and support assessment",
+            "Health station staff and MHO clinician",
+            [
+                "Check for trip hazards and provide seating at the health station serving {place}.",
+                "Confirm where barangay staff can help residents with dizziness arrange a clinical assessment."
+            ],
             "vertigo"
         ],
         "All types of skin disease": [
-            "Arrange skin assessment and referral",
-            "MHO clinician and BHW team",
-            "Set aside consultation time for persistent skin symptoms in {place}. Have a clinician assess the signs and decide whether referral or condition-specific advice is needed.",
+            "Coordinate skin assessment and referral",
+            "MHO clinician and barangay health workers",
+            [
+                "Confirm where residents of {place} can access skin assessment.",
+                "Review how staff document persistent or unclear symptoms and arrange referral when clinically advised."
+            ],
             "skin"
         ],
         "Fever unknown origin": [
-            "Arrange assessment for unexplained fever",
-            "MHO clinician and BHW team",
-            "Share the health centre contact and referral pathway for unexplained fever with BHWs in {place}. Let the receiving clinical team decide the urgency and assessment needed.",
-            "assessment"
+            "Review unexplained fever reports",
+            "MHO surveillance focal person and clinician",
+            [
+                "Review confirmed reports from {place} for an unusual pattern by time and location.",
+                "Confirm who receives referrals for clinical assessment and who reviews unusual reporting patterns."
+            ],
+            "surveillance"
         ],
         "Infection all types": [
-            "Review recorded infections by condition",
-            "MHO surveillance focal person and clinician",
-            "Review which diagnoses make up the infection category in {place}. If verified reports show an unusual increase, check the case records and discuss the pattern with the MHO surveillance team.",
+            "Review infection reports by diagnosis",
+            "MHO surveillance focal person",
+            [
+                "Review the diagnoses included in the infection count for {place}.",
+                "If confirmed reports show an unusual rise, verify the records and review the affected locations and dates."
+            ],
             "surveillance"
         ]
     };
@@ -107,7 +137,7 @@
         const selection = actions[view.disease];
         if (!Array.isArray(selection)) return [];
 
-        const [title, owner, action, source] = selection;
+        const [title, owner, checks, source] = selection;
         const place = view.barangay === 'ALL' ? 'the selected barangays' : view.barangay;
         const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(target || '')
             ? new Date(target + '-01T12:00:00Z').toLocaleDateString('en-PH', {
@@ -116,7 +146,8 @@
             : 'the selected month';
         const count = Math.round(predicted);
         const reason = view.disease + ': about ' + count + ' estimated cases for ' + month + '.';
-        const result = [{ id: 'R2', title, owner, action: action.replace('{place}', place), reason, source: sources[source] }];
+        const steps = checks.map(check => check.replace('{place}', place));
+        const result = [{ id: 'R2', title, owner, steps, action:steps.join(' '), reason, source: sources[source] }];
         if (count === previous || !Number.isFinite(previous) || predicted === 0) return result;
 
         if (count > previous) {
