@@ -1129,9 +1129,13 @@
     & .prediction-error-cards { grid-template-columns:repeat(4,minmax(0,1fr)); gap:.45rem; }
     & .prediction-error-cards .metricBlock { padding:.48rem .57rem; }
     & .chart-first-months { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.42rem; margin:.55rem 0; }
-    & .chart-first-month { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.15rem .5rem; min-height:2.15rem; padding:.32rem .5rem; }
+    & .chart-first-month { display:grid; align-content:center; gap:.24rem; min-height:4.55rem; padding:.5rem .72rem; text-align:start; }
+    & .chart-first-month-label { font-size:.84rem; font-weight:600; color:var(--muted); line-height:1.2; }
+    & .chart-first-month-count { display:flex; align-items:baseline; flex-wrap:wrap; gap:.26rem; }
+    & .chart-first-month-count strong { font-size:clamp(1.02rem,2vw,1.4rem); line-height:1.05; font-weight:700; font-variant-numeric:tabular-nums; }
+    & .chart-first-month-count > span { font-size:.82rem; font-weight:500; }
+    & .chart-first-month:hover { border-color:var(--teal); }
     & .chart-first-month[aria-pressed="true"] { background:var(--soft); border-color:var(--teal); }
-    & .chart-first-month small { display:none; }
     & .prediction-panel-toggle { min-width:2rem; padding:.13rem .48rem; font-size:1.35rem; }
     & .prediction-model-sidebar { min-width:0; padding:.55rem .65rem; border:1px solid var(--line); border-radius:.65rem; background:var(--panel); }
     & .prediction-model-sidebar .models { grid-template-columns:minmax(0,1fr); }
@@ -1143,7 +1147,7 @@
 @media (max-width:600px) {
     .forecast-board.forecast-prediction-layout .prediction-workspace {
         & .prediction-error-cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
-        & .chart-first-month { justify-content:center; }
+        & .chart-first-month { min-height:4.2rem; padding:.38rem .42rem; }
     }
 }
 
@@ -1186,8 +1190,6 @@
     & .study-comparison-cell { padding:.48rem .62rem; }
     & .study-comparison-cell:nth-child(2) { background:var(--soft); }
     & .study-comparison-cell strong { font-size:1.35rem; }
-    & .chart-first-month { min-height:2.5rem; padding:.35rem .55rem; }
-    & .chart-first-month strong { font-size:1.05rem; }
     & .prediction-compact-history { container:prediction-overview / inline-size; }
     & .prediction-chart-dock { display:grid; grid-template-columns:minmax(0,1fr); gap:.48rem; align-items:start; }
     & .prediction-chart-main { min-width:0; }
@@ -1245,4 +1247,21 @@
     & .study-comparison-dialog .prediction-dialog-estimate { display:grid; gap:.2rem; }
     & .study-comparison-dialog-value { font-size:1.5rem; font-variant-numeric:tabular-nums; }
     & .study-comparison-dialog .forecast-table { font-size:.84rem; }
+}
+
+.forecast-board.forecast-prediction-layout .prediction-workspace {
+    & > [data-region="root"] > .prediction-month-comparison:first-child { margin-top:.5rem; }
+    & .prediction-month-comparison button.study-comparison-cell {
+        grid-template-columns:minmax(0,1fr) auto; align-items:baseline; align-content:center; gap:.2rem .45rem;
+        padding:.45rem .62rem;
+    }
+    & .study-comparison-cell :is(.study-comparison-label, [data-study-recorded-status]) { grid-column:1 / -1; }
+    & .study-comparison-cell .study-comparison-total { grid-column:1; grid-row:2; }
+    & .study-comparison-cell .study-comparison-details-link { grid-column:2; grid-row:2; margin:0; }
+}
+@media(max-width:480px) {
+    .forecast-board.forecast-prediction-layout .prediction-workspace {
+        & .prediction-month-comparison button.study-comparison-cell { grid-template-columns:minmax(0,1fr); }
+        & .study-comparison-cell :is(.study-comparison-total, .study-comparison-details-link) { grid-column:1; grid-row:auto; }
+    }
 }

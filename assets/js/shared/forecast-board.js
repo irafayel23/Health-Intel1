@@ -1077,13 +1077,12 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             return '<section class="chart-first-months" aria-label="Choose a prediction month">' +
                 periods.map(({target}, index) => {
                     const value = mean(selected, place, index);
-                    const leader = ranking(place, index)[0];
-                    const leading = overviewAll && leader && mean(leader, place, index) != null
-                        ? esc(leader) + ' leads · ' + fmt(mean(leader, place, index)) + ' cases' : esc(selected);
+                    const count = value == null ? 'Unavailable' : fmt(value);
+                    const unit = value == null ? '' : ' <span>' + cases(Math.round(value)) + '</span>';
                     return '<button type="button" class="chart-first-month" data-month="' + index +
-                        '" aria-pressed="' + (index === month) + '"><span>' + monthLabel(target, 'long') +
-                        '</span><strong>' + (value == null ? 'Unavailable' : fmt(value) + ' ' + cases(Math.round(value))) +
-                        '</strong><small>' + leading + '</small></button>';
+                        '" aria-pressed="' + (index === month) + '"><span class="chart-first-month-label">' + monthLabel(target, 'long') +
+                        '</span><span class="chart-first-month-count"><strong>' +
+                        count + '</strong>' + unit + '</span></button>';
                 }).join('') + '</section>';
         }
 
@@ -1289,7 +1288,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const toggle = '<button type="button" class="prediction-panel-toggle prediction-action" id="overview-model-toggle" aria-controls="detailsBox" aria-expanded="' +
                 detailsVisible + '" aria-label="' + toggleLabel + '" title="' + toggleLabel + '"><span class="prediction-panel-arrow" aria-hidden="true"></span>' +
                 '<span class="prediction-panel-label">' + toggleLabel + '</span></button>';
-            return '<article class="prediction-compact-history"><div class="prediction-chart-title"><div><h2>Historical and predicted cases</h2>' +
+            return studyComparisonCard() + '<article class="prediction-compact-history"><div class="prediction-chart-title"><div><h2>Historical and predicted cases</h2>' +
                 '<p class="prediction-section-context">' + esc(selected) + ' · ' + esc(place) + ' · Monthly case counts</p></div>' +
                 select('History',[[12,'12 months'],[24,'24 months'],[60,'All months']],span,'span') + '</div>' +
                 predictionMonthCards() + '<div class="prediction-chart-dock" data-details="' + detailsVisible + '"><div class="prediction-chart-main">' +
@@ -1302,7 +1301,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 '<div id="plot" class="prediction-plot" aria-label="Historical and predicted monthly case counts"></div>' +
                 '<div class="prediction-chart-selection">' + selectedMonthSummary + '</div></div>' + toggle +
                 '<aside id="detailsBox" class="prediction-model-sidebar" aria-label="Model details"' + (detailsVisible ? '' : ' hidden') + '></aside></div></article>' +
-                studyComparisonCard() + overviewPerformance() + '<article class="prediction-compact-breakdown">' +
+                overviewPerformance() + '<article class="prediction-compact-breakdown">' +
                 sectionHeading('Disease breakdown by month','<button id="sort" class="prediction-action">Sort by ' + (sort ? 'name' : 'estimate') + '</button>') +
                 htmlTable(['Disease',...captions],breakdown,{region:'Monthly prediction breakdown'}) + '</article>' +
                 '<article class="prediction-overview-highlights"><details><summary>Municipal outlook</summary>' + mhoSummary() + '</details></article>';
