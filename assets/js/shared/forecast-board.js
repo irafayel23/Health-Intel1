@@ -893,7 +893,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             }
             const panel = element('section', undefined, 'prediction-distribution');
             panel.append(element('h4', 'Possible case counts'),
-                element('p', 'Each bar shows the model probability of one exact monthly count. Teal marks counts within one case of the SARIMA estimate.', 'note'));
+                element('p', 'Each bar shows the chance of an exact count. Teal marks counts within one case of the SARIMA estimate.', 'note'));
             const chart = element('div', undefined, 'prediction-distribution-chart');
             chart.setAttribute('role', 'group');
             chart.setAttribute('aria-label', 'COM-Poisson probability by exact case count');
@@ -965,7 +965,19 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const windowRows = row.estimates.filter(item => data.targets.some(target => target.target === item.target));
             const probabilities = table(['Month', 'Case count · chance', 'Nearby counts · chance', '80% interval', '95% interval'], windowRows.map(comparison), {scroll: 'Monthly COM-Poisson probabilities'}).wrap;
             if (usesMhoLayout) {
-                if (probability) $('distributionBox').append(disclosure('View probability chart', distribution(probability)));
+                if (probability) {
+                    const panel = distribution(probability);
+                    const chartDetails = disclosure('View probability chart', panel);
+                    const chart = panel.querySelector('.prediction-distribution-chart');
+                    const estimate = chart?.querySelector('[data-estimate="true"]');
+                    if (estimate) chartDetails.addEventListener('toggle', () => {
+                        if (!chartDetails.open) return;
+                        const barBounds = estimate.getBoundingClientRect();
+                        const center = chart.getBoundingClientRect().left + chart.clientWidth / 2;
+                        chart.scrollLeft += barBounds.left + barBounds.width / 2 - center;
+                    });
+                    $('distributionBox').append(chartDetails);
+                }
                 if (windowRows.some(item => item.probability)) {
                     const compare = element('button', 'Compare all three months', 'prediction-action');
                     compare.type = 'button';
