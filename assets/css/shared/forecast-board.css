@@ -1222,3 +1222,16 @@
         & .prediction-panel-label { display:none; }
     }
 }
+
+.forecast-board.forecast-prediction-layout .prediction-workspace {
+    & .prediction-chart-title { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:.38rem .7rem; }
+    & .prediction-chart-title :is(h2,p) { margin:0; }
+    & .prediction-chart-title .prediction-field { flex:0 1 9rem; }
+    & .prediction-chart-title .prediction-field select { padding-block:.34rem; min-height:2.15rem; }
+    & .prediction-month-comparison button.study-comparison-cell { width:100%; text-align:start; align-content:start; padding:.48rem .62rem; }
+    & .prediction-month-comparison button.study-comparison-cell:disabled { cursor:default; opacity:1; }
+    & .prediction-month-comparison button.study-comparison-cell:enabled:hover { border-color:var(--teal); }
+    & .study-comparison-cell .study-comparison-chart-link { color:var(--blue); font-weight:650; }
+    & .study-comparison-cell:hover .study-comparison-chart-link { text-decoration:underline; text-underline-offset:.12em; }
+    & .prediction-plot .prediction-value-label.study-comparison-estimate { fill:var(--prediction-purple); }
+}
