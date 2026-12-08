@@ -308,7 +308,7 @@
         "Open Review version to see the forecast dates, case estimates and historical accuracy. 80/20 is the primary historical test. 70/30 is an additional test. Eligible official runs can also prepare COM-Poisson probabilities."
       ],
       "published": [
-        "Forecast versions",
+        "Prediction versions",
         "Browse previously published forecasts, saved drafts and the study preview. To make an eligible forecast active for Admin and MHO, open Training Results and review the version there."
       ]
     };
@@ -367,14 +367,20 @@
         selectAnalyticsTab($('tab-training'));
         history.replaceState(history.state, '', '#view-admin-analytics');
     });
+    function showManagement() {
+        if (!workspace.classList.contains('active')) window.switchMainView('view-admin-analytics', 'nav-admin-analytics');
+    }
     window.HealthIntelAdminAnalytics = {
         openTab(name, period) {
             const section = name === 'datasets' ? 'training' : name === 'training' && period ? 'reports' : name;
             const tab = $('tab-' + section);
+            if (!tabs.includes(tab)) return;
+            showManagement();
             selectAnalyticsTab(tab, period);
             document.getElementById(tab.getAttribute('aria-controls')).focus();
         },
         prepareUpdate(period) {
+            showManagement();
             selectAnalyticsTab($('tab-training'));
             window.HealthIntelMonthlyUpdates?.setOperationalCutoff(period);
         },
@@ -382,7 +388,7 @@
             const analytics = view === 'view-admin-analytics';
             const selected = tabs.find(tab => tab.getAttribute('aria-selected') === 'true');
             syncMonthlyActivity(selected, analytics);
-            if (!analytics && view !== 'view-admin-heatmap') return;
+            if (!analytics && view !== 'view-admin-heatmap' && view !== 'view-admin-predictive') return;
             workspace.closest('.admin-page-scroll')?.scrollTo(0, 0);
             if (!analytics) return;
             if (selected === $('tab-reports')) window.HealthIntelMonthlyUpdates?.openReports();

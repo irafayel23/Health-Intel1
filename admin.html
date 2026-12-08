@@ -63,8 +63,11 @@
           <button type="button" class="nav-item flex w-full items-center gap-3 rounded-md px-3 py-3 text-sm font-medium text-slate-600 hover:bg-slate-100 [&.active]:bg-blue-100 [&.active]:text-blue-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:[&.active]:bg-slate-800 dark:[&.active]:text-blue-300" id="nav-admin-heatmap" onclick="switchMainView('view-admin-heatmap','nav-admin-heatmap')">
             <i data-lucide="map" class="h-5 w-5" aria-hidden="true"></i><span class="sidebar-label whitespace-nowrap">Heatmap Cases</span>
           </button>
+          <button type="button" class="nav-item flex w-full items-center gap-3 rounded-md px-3 py-3 text-sm font-medium text-slate-600 hover:bg-slate-100 [&.active]:bg-blue-100 [&.active]:text-blue-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:[&.active]:bg-slate-800 dark:[&.active]:text-blue-300" id="nav-admin-predictive" onclick="switchMainView('view-admin-predictive','nav-admin-predictive')">
+            <i data-lucide="chart-no-axes-combined" class="h-5 w-5" aria-hidden="true"></i><span class="sidebar-label whitespace-nowrap">Predictive Analytics</span>
+          </button>
           <button type="button" class="nav-item flex w-full items-center gap-3 rounded-md px-3 py-3 text-sm font-medium text-slate-600 hover:bg-slate-100 [&.active]:bg-blue-100 [&.active]:text-blue-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:[&.active]:bg-slate-800 dark:[&.active]:text-blue-300" id="nav-admin-analytics" onclick="switchMainView('view-admin-analytics','nav-admin-analytics')">
-            <i data-lucide="chart-no-axes-combined" class="h-5 w-5" aria-hidden="true"></i><span class="sidebar-label whitespace-nowrap">Data &amp; Predictions</span>
+            <i data-lucide="sliders-horizontal" class="h-5 w-5" aria-hidden="true"></i><span class="sidebar-label whitespace-nowrap">Prediction Management</span>
           </button>
           <button class="nav-item text-slate-600 dark:text-slate-300 w-full flex items-center gap-3 px-3 py-3 rounded-md text-sm font-medium transition-colors hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white [&.active]:bg-brandBlue/10 [&.active]:text-blue-700 dark:[&.active]:text-blue-300 [&.active]:border-l-4 [&.active]:border-brandBlue" id="nav-diseases" onclick="switchMainView('view-diseases', 'nav-diseases')">
             <i data-lucide="clipboard-list" class="w-5 h-5"></i> <span class="sidebar-label whitespace-nowrap">Disease Catalog</span>
@@ -348,25 +351,35 @@
             </div>
           </section>
 
+          <section id="view-admin-predictive" class="view-section" aria-labelledby="admin-predictive-title">
+            <section class="forecast-board" data-forecast-board="admin" data-prediction-source="current" aria-label="Monthly disease predictions">
+              <header class="forecast-page-heading mho-prediction-heading">
+                <div>
+                  <h1 id="admin-predictive-title" class="text-2xl font-bold tracking-tight text-foreground">Predictive Analytics</h1>
+                  <p class="mho-prediction-intro">Explore estimated monthly disease cases and the history behind them.</p>
+                </div>
+              </header>
+            </section>
+          </section>
+
           <section id="view-admin-analytics" class="view-section" aria-labelledby="admin-analytics-title">
             <div class="admin-list-card">
               <header class="admin-list-header">
-                <h1 id="admin-analytics-title">Data &amp; Predictions</h1>
-                <p>Manage monthly datasets, train models, review publications, and explore predictive analytics.</p>
+                <h1 id="admin-analytics-title">Prediction Management</h1>
+                <p>Confirm barangay reports, train models, review results, and manage prediction versions.</p>
               </header>
               <div class="admin-list-body">
-                <div id="aa-tabs" class="sub-tabs admin-list-tabs" role="tablist" aria-label="Data and predictions">
-                  <button type="button" id="aa-tab-predictive" class="sub-tab-btn active" role="tab" aria-controls="aa-panel-predictive" aria-selected="true">Predictive Analytics</button>
+                <div id="aa-tabs" class="sub-tabs admin-list-tabs" role="tablist" aria-label="Prediction Management sections">
+                  <button type="button" id="aa-tab-reports" class="sub-tab-btn active" role="tab" aria-controls="aa-panel-reports" aria-selected="true">Barangay Reports</button>
                   <button type="button" id="aa-tab-training" class="sub-tab-btn" role="tab" aria-controls="view-admin-training" aria-selected="false" tabindex="-1">Datasets &amp; Model Training</button>
-                  <button type="button" id="aa-tab-reports" class="sub-tab-btn" role="tab" aria-controls="aa-panel-reports" aria-selected="false" tabindex="-1">Barangay Reports</button>
                   <button type="button" id="aa-tab-results" class="sub-tab-btn" role="tab" aria-controls="aa-panel-results" aria-selected="false" tabindex="-1">Training Results</button>
-                  <button type="button" id="aa-tab-predictions" class="sub-tab-btn" role="tab" aria-controls="aa-panel-predictions" aria-selected="false" tabindex="-1">Forecast Versions</button>
+                  <button type="button" id="aa-tab-predictions" class="sub-tab-btn" role="tab" aria-controls="aa-panel-predictions" aria-selected="false" tabindex="-1">Prediction Versions</button>
                 </div>
                 <div class="admin-analytics aa-workspace">
                   <p id="monthly-message" role="status" aria-live="polite" class="admin-monthly-message"></p>
                   <div id="aa-panel-predictions" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-predictions" tabindex="0" hidden>
-                    <div class="aa-help-heading"><h2>Forecast versions</h2><button type="button" class="aa-help-button" data-aa-help="published" aria-label="About forecast versions" aria-haspopup="dialog">i</button></div>
-                    <section class="forecast-board" data-forecast-board="admin" aria-label="Forecast versions"></section>
+                    <div class="aa-help-heading"><h2>Prediction versions</h2><button type="button" class="aa-help-button" data-aa-help="published" aria-label="About prediction versions" aria-haspopup="dialog">i</button></div>
+                    <section class="forecast-board" data-forecast-board="admin" aria-label="Prediction versions"></section>
                     <section class="aa-panel" aria-labelledby="aa-published-title" hidden>
                       <header class="aa-card-heading"><span class="aa-card-icon" aria-hidden="true"><i data-lucide="search"></i></span><div><h3 id="aa-published-title">Prediction lookup</h3><p>Look up the one-month SARIMA estimate and any available COM-Poisson probabilities.</p></div></header>
                       <form id="aa-published-form" class="aa-filter aa-lookup">
@@ -381,16 +394,6 @@
                         <dl id="aa-cmp-metrics" class="aa-summary"></dl>
                         <p id="aa-cmp-status" class="aa-status" role="status"></p>
                       </section>
-                    </section>
-                  </div>
-                  <div id="aa-panel-predictive" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-predictive" tabindex="0">
-                    <section class="forecast-board" data-forecast-board="admin" data-prediction-source="current" aria-label="Monthly disease predictions">
-                      <header class="forecast-page-heading mho-prediction-heading">
-                        <div>
-                          <h2 class="text-2xl font-bold tracking-tight text-foreground">Predictive Analytics</h2>
-                          <p class="mho-prediction-intro">Explore estimated monthly disease cases and the history behind them.</p>
-                        </div>
-                      </header>
                     </section>
                   </div>
                   <div id="view-admin-training" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-training" tabindex="0" hidden>
@@ -471,7 +474,7 @@
                       </section>
                     </section>
                   </div>
-                  <div id="aa-panel-reports" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-reports" tabindex="0" hidden>
+                  <div id="aa-panel-reports" class="aa-panels" role="tabpanel" aria-labelledby="aa-tab-reports" tabindex="0">
                     <div class="admin-monthly aa-monthly-reports">
                       <section id="monthly-report-card" class="admin-monthly-card admin-monthly-report-card" aria-labelledby="monthly-reports-title">
                         <header class="admin-monthly-report-heading">
@@ -718,7 +721,7 @@
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261208-single-disease"></script>
-    <script src="assets/js/admin/admin-analytics.js?v=20261206-forecast-versions"></script>
+    <script src="assets/js/admin/admin-analytics.js?v=20261208-prediction-management"></script>
     <script src="assets/js/admin/admin-records.js?v=20261204-admin-case-page-size"></script>
     <script src="assets/js/admin/admin-registry.js?v=20261107-dialog-actions"></script>
     <script src="assets/js/admin/admin-audit.js?v=20261204-admin-datasets"></script>
