@@ -8381,3 +8381,6 @@ ADMIN-TRAINING-DRAFT-ARCHIVE | Replaced Hidden drafts with a browser-local archi
 
 
 > 2026-12-07T22:46:12+08:00 | Identity unconfirmed | SARIMA-SAME-MONTH-TABLE | The Admin and MHO calculation dialog now states that the historical table rows and all other training months helped fit SARIMA. When a verified calculation directly uses a displayed annual input, the dialog names the month. Verified the saved Influenza and Sta. Rosa example and the generic fallback. All 16 forecast regression tests passed. Writer released.
+
+
+> 2026-12-08T09:12:04+08:00 | Identity unconfirmed | FORECAST-NUMERICAL-EXPLANATIONS | Admin and MHO use one shared dialog. Added expandable training history, kept the seasonal comparison, and replayed the frozen demonstration SARIMA and COM-Poisson calculations at saved parameters. Verified all 210 estimates and distributions, including URTI in Caliban at 1.6153820791. New synthetic-only trace asset and read-only replay generator. Other SARIMA versions retain verified equations where possible and require matching saved traces for a full replay. All 16 forecast regressions passed. Writer released.

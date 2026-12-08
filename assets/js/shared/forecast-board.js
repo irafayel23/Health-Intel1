@@ -242,6 +242,125 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         return null;
     }
 
+    let studyTraceRequest;
+    async function studyTrace(data, row, estimate) {
+        studyTraceRequest ??= fetch('/assets/js/shared/sarima-study-traces-2027-q1.json?v=1', {signal:AbortSignal.timeout(12000)})
+            .then(response => {
+                if (!response.ok) throw Error('The study calculation trace could not load.');
+                return response.json();
+            }).catch(error => { studyTraceRequest = null; throw error; });
+        const trace = await studyTraceRequest;
+        if (trace.model_version !== data.model_version || trace.dataset_version !== data.dataset_version || trace.cutoff !== data.cutoff) return null;
+        const series = trace.rows[row.disease + '|' + row.barangay];
+        const target = series?.steps[estimate.horizon - 1];
+        if (target?.month !== estimate.target || !Number.isFinite(estimate.mean) ||
+            Math.abs(Math.max(0, target.mean) - estimate.mean) > 1e-9 * Math.max(1, Math.abs(estimate.mean))) return null;
+        return { steps:series.steps.slice(0, estimate.horizon), recent:series.recent, cmp:target.cmp };
+    }
+
+    function replayProbability(probability, parameters) {
+        const masses = probability.distribution;
+        if (!Array.isArray(masses) || !masses.length || masses.some(mass => !Number.isFinite(mass) || mass < 0)) return null;
+        const logMass = masses.map(mass => Math.log(mass));
+        let {lambda, logZ, nu} = parameters || {};
+        let logLambda = Math.log(lambda);
+        if (!parameters) {
+            // Recover the parameters only when the stored masses support a checked reconstruction.
+            const peak = masses.reduce((best, mass, k) => mass > masses[best] ? k : best, 0);
+            if (peak === 0 && masses[0] === 1 && masses.slice(1).every(mass => mass === 0)) {
+                logLambda = -Infinity;
+                logZ = 0;
+                nu = probability.nu;
+            } else {
+                const usable = masses.slice(1, -1).map((mass, index) => [mass, index + 1])
+                    .filter(([, k]) => [logMass[k-1], logMass[k], logMass[k+1]].every(Number.isFinite));
+                const center = usable.reduce((best, item) => best && best[0] >= item[0] ? best : item, null)?.[1];
+                if (center == null) return null;
+                nu = probability.nu ?? (2*logMass[center] - logMass[center-1] - logMass[center+1]) / Math.log1p(1/center);
+                logLambda = logMass[center] - logMass[center-1] + nu * Math.log(center);
+                let logFactorial = 0;
+                for (let k=2; k<=center; k++) logFactorial += Math.log(k);
+                logZ = center*logLambda - nu*logFactorial - logMass[center];
+            }
+        }
+        if (!Number.isFinite(logZ) || (logLambda !== -Infinity && (!Number.isFinite(logLambda) || !Number.isFinite(nu) || nu <= 0))) return null;
+        let logFactorial = 0;
+        let cumulative = 0;
+        const distribution = [];
+        for (let k=0; k<masses.length; k++) {
+            if (k > 1) logFactorial += Math.log(k);
+            const reconstructed = Math.exp(k === 0 ? -logZ : logLambda === -Infinity ? -Infinity : k*logLambda - nu*logFactorial - logZ);
+            if (Math.abs(reconstructed - masses[k]) > 1e-9) return null;
+            cumulative += masses[k];
+            distribution.push(cumulative);
+        }
+        if (Math.abs(cumulative - 1) > 1e-9) return null;
+        const count = probability.count;
+        if (!Number.isSafeInteger(count) || count < 0 || count >= masses.length) return null;
+        const neighbors = masses.slice(Math.max(0,count-1),count+2);
+        if (![probability.exact, probability.nearby].every(Number.isFinite) ||
+            Math.abs(masses[count] - probability.exact) > 1e-9 ||
+            Math.abs(neighbors.reduce((sum, mass) => sum + mass, 0) - probability.nearby) > 1e-9) return null;
+        const bounds = [.10,.90,.025,.975].map(level => {
+            const k = distribution.findIndex(probability => probability >= level);
+            return {level,k,before:distribution[k-1] ?? 0,at:distribution[k]};
+        });
+        const ranges = [...(probability.range80 || []), ...(probability.range95 || [])];
+        if (ranges.length !== 4 || !bounds.every(({k}, index) => k >= 0 && k === ranges[index])) return null;
+        return {logLambda, logZ, nu, bounds, neighbors};
+    }
+
+    function traceDetails(trace) {
+        const box = element('div');
+        const precise = value => Number(value.toPrecision(9)).toString();
+        box.append(element('p', 'The saved coefficients were applied to the original training series. Each forecast step adds the intercept and the weighted state components shown below. The first step uses the state after the last observed month. Subsequent steps use the propagated state from the preceding forecast.'));
+        box.append(table(['Forecast month','Intercept and weighted state components','Unrounded forecast'], trace.steps.map(step => [
+            monthLabel(step.month, 'long'),
+            [precise(step.constant), ...step.terms.map(([index, state, weight]) =>
+                '(' + precise(weight) + ' × ' + precise(state) + ', state ' + index + ')')].join(' + '),
+            precise(step.mean)
+        ])).wrap);
+        box.append(disclosure('View recent one-step errors used in filtering', table([
+            'Month', 'Historical count', 'One-step fitted estimate', 'Error (count − estimate)'
+        ], trace.recent.map(([month, count, prediction, error]) => [
+            monthLabel(month, 'long'), String(count), precise(prediction), precise(error)
+        ])).wrap));
+        return box;
+    }
+
+    function probabilityDetails(probability, mean, parameters) {
+        const box = element('div');
+        const replay = replayProbability(probability, parameters);
+        const precise = value => Number.isFinite(value) ? Number(value.toPrecision(9)).toString() : 'Unavailable';
+        const p = value => number(100 * value, 6) + '%';
+        if (replay) {
+            const {logLambda, logZ, nu, bounds, neighbors} = replay;
+            const lambda = Math.exp(logLambda), normalizer = Math.exp(logZ);
+            const count = probability.count;
+            box.append(element('p', 'SARIMA expected count = ' + precise(mean) + ' · COM-Poisson λ = ' + precise(lambda) +
+                ' · dispersion ν = ' + precise(nu) + ' · normalization constant Z = ' + precise(normalizer)));
+            if (logLambda === -Infinity) box.append(element('p','The distribution assigns all probability to zero cases.'));
+            else {
+                box.append(element('p', 'P(X = k) = λᵏ / ((k!)ᵛ × Z), where the exponent is ν and Z is the sum of the unnormalized weights.', 'mathFormula'));
+                box.append(element('p', Number.isFinite(lambda) && Number.isFinite(normalizer)
+                    ? 'P(X = ' + count + ') = ' + precise(lambda) + '^' + count + ' / ((' + count + '!)^' +
+                        precise(nu) + ' × ' + precise(normalizer) + ') ≈ ' + p(probability.exact)
+                    : 'Using logarithms, log λ = ' + precise(logLambda) + ' and log Z = ' + precise(logZ) +
+                        '. Substituting k = ' + count + ' gives P(X = ' + count + ') ≈ ' + p(probability.exact), 'mathFormula'));
+            }
+            box.append(element('p', 'Nearby probability = ' + neighbors.map(p).join(' + ') + ' ≈ ' + p(probability.nearby)));
+            box.append(disclosure('View probability cutoffs for the intervals', table(['Percentile','First count reaching it','Cumulative before','Cumulative at count'],
+                bounds.map(({level,k,before,at}) => [p(level), String(k), p(before), p(at)])).wrap));
+        } else {
+            box.append(element('p', 'The saved probability result lacks distribution or parameter evidence for a verified numerical reconstruction.'));
+        }
+        box.append(element('p', 'Exactly ' + probability.count + ' cases · ' + p(probability.exact) +
+            ' · Nearby counts · ' + p(probability.nearby)));
+        box.append(element('p', '80% interval · ' + probability.range80.join('–') + ' cases · 95% interval · ' +
+            probability.range95.join('–') + ' cases'));
+        return box;
+    }
+
     function recommendationList(rows, month, groupByBarangay, compact = false) {
         const sections = element('div', undefined, 'forecast-detail');
         if (!compact) sections.append(element('p', 'Planning suggestions for MHO review. Use confirmed reports and local service needs when deciding what to do.', 'forecast-info'));
@@ -615,6 +734,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
          const municipal=p===all;
          const model=municipal?null:row.model;
          const verified=model&&verifiedCalculation(row,estimate,data.cutoff);
+         const completeStudy = !quick && model && data.status === 'demonstration' && data.cutoff === '2026-11' &&
+            data.model_version === 'e7ca389c-94ec-4223-9200-948c03cc50ed' && Number.isFinite(estimate.mean);
+         let numericalTrace, probabilityTrace;
          const step=(title,content)=>{const section=element('section');section.append(element('h4',title),content);body.append(section)};
          const params=model?Object.entries(model.params).filter(([key])=>key!=='sigma2'):null;
          const parameterName=key=>({'intercept':'Model constant','ar.S.L12':'Seasonal AR coefficient','ar.L1':'AR coefficient (lag 1)','ma.L1':'Previous-month error coefficient'})[key]||key;
@@ -637,6 +759,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
           inputs.append(element('p', historyText + ' This prediction is ' + estimate.horizon +
               (estimate.horizon === 1 ? ' month' : ' months') + ' after that cutoff.'));
           if (studyHistory) inputs.append(element('p', 'The study history includes generated counts.'));
+          if (!quick && row.history.length) inputs.append(disclosure('View full training history (' + row.history.length + ' months)',
+              table(['Month', studyHistory ? 'Study cases' : 'Recorded cases'], row.history.map(point =>
+                  [monthLabel(point.month, 'long'), number(point.cases)])).wrap));
           if (verified) inputs.append(table(['Input used in the calculation', 'Month', 'Cases'], verified.lags.map(l => [
               (l.month > data.cutoff ? 'Prior prediction' : studyHistory ? 'Study count' : 'Recorded count') + ' · ' + l.lag +
                   (l.lag === 1 ? ' month earlier' : ' months earlier'),
@@ -655,7 +780,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
           const numerical=element('div');
           const stateSpace = value != null
               ? 'The fitted state-space model filters the historical counts through ' + monthLabel(data.cutoff,'long') +
-                '. It then propagates the final state ' + estimate.horizon + ' months forward and projects it to the expected count for this month.'
+                '. A verified numerical trace is unavailable for this version or selection.'
               : 'The saved version has no prediction for this month.';
           numerical.append(element('p',equation||stateSpace,equation?'mathFormula':''));
           if (verified?.futureErrorIsZero) {
@@ -664,6 +789,11 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                   ' is after the cutoff, so its expected error is zero in this calculation.'));
           }
           if(verified&&verified.value<0)numerical.append(element('p','The saved nonnegative prediction is zero.'));
+          if (completeStudy) {
+              numericalTrace = element('div');
+              numericalTrace.append(element('p', 'Loading the fixed-parameter calculation…'));
+              numerical.prepend(numericalTrace);
+          }
           step(quick?'Calculation':'3 · Numerical calculation',numerical);
          }
          step(quick?'Prediction':'4 · Final predicted count',element('p',fixed(value)+' expected cases before rounding · '+fmt(value)+' predicted cases'));
@@ -673,16 +803,22 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
           else body.append(disclosure('5 · Advanced model diagnostics', diagnostics));
          }
          const probability = municipal ? null : estimate.probability;
-         if (!quick && probability?.nu != null) {
-          const cmp = element('div');
-          const start = Math.max(0, probability.count - 1);
-          cmp.append(element('p','COM-Poisson takes the unrounded SARIMA mean and fits a distribution using dispersion ν = ' +
-            fixed(probability.nu,6) + '. The probability at each count k is proportional to λᵏ / (k!)ᵛ, normalized so the masses sum to one.'),
-            table(['Possible case count','Assigned probability'], probability.adjacent.map((mass,n)=>[start+n,percentage(mass)])).wrap,
-            element('p','Exactly '+probability.count+' cases: '+percentage(probability.exact)+'. Nearby counts: '+percentage(probability.nearby)+'.'),
-            element('p','The central intervals use the 10th and 90th percentiles (80%) and the 2.5th and 97.5th percentiles (95%).'),
-            element('p','80% interval: '+probability.range80.join('–')+' cases. 95% interval: '+probability.range95.join('–')+' cases.'));
-          step('COM-Poisson count probabilities',cmp);
+         if (!quick && probability) {
+             probabilityTrace = element('div');
+             probabilityTrace.append(probabilityDetails(probability, value));
+             step('COM-Poisson count probabilities', probabilityTrace);
+         }
+         if (completeStudy) {
+             studyTrace(data, row, estimate).then(trace => {
+                 if (!trace) {
+                     numericalTrace.replaceChildren();
+                     return;
+                 }
+                 numericalTrace.parentElement.replaceChildren(traceDetails(trace));
+                 if (probabilityTrace && trace.cmp) probabilityTrace.replaceChildren(probabilityDetails(probability, value, trace.cmp));
+             }).catch(() => {
+                 numericalTrace.replaceChildren(element('p', 'The detailed study calculation could not load.'));
+             });
          }
          return body;
         }
