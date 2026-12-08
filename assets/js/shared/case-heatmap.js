@@ -30,6 +30,7 @@
     const legend = section.querySelector('[data-map-disease-legend]');
     let options, map, layers, request, leafletRequest;
     let mode = 'summary';
+    let summaryIncludesAll = true;
     let summaryLayers, heatLayers, mapBounds;
     let detailsPanel, detailsOpener;
     let hoverMarker;
@@ -41,7 +42,7 @@
             .sort((first, second) => first.cases - second.cases);
     }
 
-    function heatStyle({band: {color, index}}) {
+    function heatStyle({color, index}) {
         return {
             className:'case-map-heat-boundary', color, weight:2, opacity:1, fillColor:color,
             fillOpacity:index < 0 ? .36 : .66, dashArray:index < 0 ? '5 4' : null
@@ -103,26 +104,14 @@
         return riskBands[cases >= high ? 2 : cases >= moderate ? 1 : 0];
     }
 
-    function heatAssessment(row, disease) {
-        if (disease !== 'all') return { band:monthlyBand(row.cases, disease), drivers:[disease] };
-        if (row.cases == null) return { band:noCountBand, drivers:[] };
-        const assessed = thresholdBands.map(([name]) => ({ name, band:monthlyBand(row.counts?.[name], name) }));
-        if (assessed.some(item => item.band === noCountBand)) return { band:noCountBand, drivers:[] };
-
-        const highest = Math.max(...assessed.map(item => item.band.index));
-        return { band:riskBands[highest], drivers:assessed.filter(item => item.band.index === highest).map(item => item.name) };
-    }
-
     function renderThresholdLegend() {
         const disease = filters.disease.value;
         const monthly = thresholdBands.find(([name]) => name === disease)?.[1];
         const key = legend.querySelector('[data-map-threshold-key]');
         const note = legend.querySelector('[data-map-legend-note]');
         const heading = legend.querySelector('[data-map-threshold-heading]');
-        heading.textContent = (monthly ? disease : allDiseasesLabel) + ' · Monthly cutoffs';
-        note.textContent = monthly
-            ? 'Colors use the selected disease’s monthly case count. Select a barangay to see its count and band.'
-            : 'Each disease has its own monthly cutoffs. The highest band sets the barangay’s color. Select a barangay to see which diseases set it.';
+        heading.textContent = monthly ? disease + ' · Monthly cutoffs' : 'Monthly cutoffs';
+        note.textContent = 'Colors use the selected disease’s monthly case count. Select a barangay to see its count and band.';
         key.replaceChildren();
         const ranges = monthly ? thresholdRanges(monthly) : null;
         for (const { label, color, index } of [...riskBands, noCountBand]) {
@@ -228,20 +217,14 @@
         header.append(node('h2', row.barangay), node('p', period), scope, total, status);
         panel.append(header);
         if (assessment) {
-            const { band, drivers } = assessment;
             const badge = node('p');
             badge.className = 'case-map-popup-threshold';
-            let message = band.label;
-            if (band === noCountBand && disease === 'all') {
-                message += ' · Counts for all ten diseases are needed';
-            } else if (band !== noCountBand) {
-                const monthly = thresholdBands.find(([name]) => name === disease)?.[1];
-                message += ' monthly band';
-                if (monthly) message += ' (' + thresholdRanges(monthly)[band.index] + ' cases)';
-                else if (band.index === 0) message += ' · All ten diseases';
-                else message += ' · ' + drivers.join(', ');
+            let message = assessment.label;
+            if (assessment !== noCountBand) {
+                const monthly = thresholdBands.find(([name]) => name === disease)[1];
+                message += ' monthly band (' + thresholdRanges(monthly)[assessment.index] + ' cases)';
             }
-            badge.append(swatch(band.color), node('span', message));
+            badge.append(swatch(assessment.color), node('span', message));
             panel.append(badge);
         }
 
@@ -402,6 +385,12 @@
         control.disabled = false;
     }
 
+    function updateDiseases(selected = filters.disease.value) {
+        const entries = options.diseases.map(name => [name, name]);
+        if (mode === 'summary') entries.unshift(['all', allDiseasesLabel]);
+        setOptions(filters.disease, entries, selected);
+    }
+
     function updateMonths(selected = filters.month.value) {
         const {study, operational} = options.periods;
         const latestMonth = study.last > operational.last ? study.last : operational.last;
@@ -468,7 +457,7 @@
         const [year, month] = result.period.split('-').map(Number);
         const period = monthFormat.format(Date.UTC(year, month - 1, 1));
         const byPlace = new Map(result.rows.map(row => [row.barangay, row]));
-        const assessments = new Map(result.rows.map(row => [row.barangay, heatAssessment(row, disease)]));
+        const assessments = new Map(result.rows.map(row => [row.barangay, monthlyBand(row.cases, disease)]));
         const markers = L.layerGroup();
         const size = container.clientWidth < 600 ? 48 : 64;
         const boundaries = L.geoJSON(geo, {
@@ -506,7 +495,7 @@
                     const path = layer.getElement();
                     path.setAttribute('tabindex', '0');
                     path.setAttribute('role', 'button');
-                    const label = row.barangay + ': ' + count + ' · ' + assessment.band.label;
+                    const label = row.barangay + ': ' + count + ' · ' + assessment.label;
                     path.setAttribute('aria-label', label);
                     path.onkeydown = event => {
                         if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -546,7 +535,7 @@
                 if (signal.aborted) return;
                 options = data;
                 initializePeriods();
-                setOptions(filters.disease, [['all',allDiseasesLabel], ...data.diseases.map(name => [name,name])]);
+                updateDiseases();
                 setOptions(filters.barangay, [['all','All barangays'], ...data.barangays.map(name => [name,name])]);
             }
             const period = filters.year.value + '-' + filters.month.value;
@@ -571,8 +560,13 @@
     }
 
     for (const button of views) button.addEventListener('click', () => {
+        if (mode === button.dataset.mapView) return;
+        const disease = filters.disease.value;
+        if (mode === 'summary') summaryIncludesAll = disease === 'all';
         mode = button.dataset.mapView;
+        updateDiseases(mode === 'summary' && summaryIncludesAll ? 'all' : disease);
         map.closePopup();
+        if (filters.disease.value !== disease) void load();
         updateView();
     });
     filters.year.addEventListener('change', () => {updateMonths(); void load();});
