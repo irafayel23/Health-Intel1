@@ -1242,8 +1242,11 @@
     & .study-comparison-total { display:flex; align-items:baseline; flex-wrap:wrap; gap:.25rem; line-height:1.08; }
     & .study-comparison-total strong { font-size:clamp(1.18rem,2vw,1.65rem); font-weight:700; font-variant-numeric:tabular-nums; }
     & .study-comparison-total span, & .study-comparison-cell small { color:var(--muted); }
-    & .study-comparison-details-link { justify-self:start; color:var(--blue); font-size:.8rem; font-weight:650; margin-top:.12rem; }
-    & .study-comparison-cell:enabled:hover .study-comparison-details-link { text-decoration:underline; text-underline-offset:.14em; }
+    & .study-comparison-details-link { visibility:hidden; justify-self:start; color:var(--blue); font-size:.8rem; font-weight:650; margin-top:.12rem; }
+    & .study-comparison-cell:enabled:focus-visible .study-comparison-details-link { visibility:visible; }
+    @media (hover:hover) {
+        & .study-comparison-cell:enabled:hover .study-comparison-details-link { visibility:visible; text-decoration:underline; text-underline-offset:.14em; }
+    }
     & .study-comparison-dialog .prediction-dialog-estimate { display:grid; gap:.2rem; }
     & .study-comparison-dialog-value { font-size:1.5rem; font-variant-numeric:tabular-nums; }
     & .study-comparison-dialog .forecast-table { font-size:.84rem; }
