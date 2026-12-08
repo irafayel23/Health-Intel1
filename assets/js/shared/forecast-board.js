@@ -960,18 +960,31 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const windowRows = row.estimates.filter(item => data.targets.some(target => target.target === item.target));
             const probabilities = table(['Month', 'Case count · chance', 'Nearby counts · chance', '80% interval', '95% interval'], windowRows.map(comparison), {scroll: 'Monthly COM-Poisson probabilities'}).wrap;
             if (usesMhoLayout) {
+                const distributionBox = $('distributionBox');
+                const controls = element('div', undefined, 'prediction-probability-controls');
+                distributionBox.append(controls);
                 if (probability) {
                     const panel = distribution(probability);
-                    const chartDetails = disclosure('View probability chart', panel);
+                    panel.id = 'model-probability-distribution';
+                    panel.hidden = true;
+                    const chartButton = element('button', 'View probability chart', 'prediction-action');
+                    chartButton.type = 'button';
+                    chartButton.setAttribute('aria-expanded', 'false');
+                    chartButton.setAttribute('aria-controls', panel.id);
                     const chart = panel.querySelector('.prediction-distribution-chart');
                     const estimate = chart?.querySelector('[data-estimate="true"]');
-                    if (estimate) chartDetails.addEventListener('toggle', () => {
-                        if (!chartDetails.open) return;
+                    chartButton.onclick = () => {
+                        const expanded = panel.hidden;
+                        panel.hidden = !expanded;
+                        chartButton.setAttribute('aria-expanded', String(expanded));
+                        chartButton.textContent = expanded ? 'Hide probability chart' : 'View probability chart';
+                        if (!expanded || !estimate) return;
                         const barBounds = estimate.getBoundingClientRect();
                         const center = chart.getBoundingClientRect().left + chart.clientWidth / 2;
                         chart.scrollLeft += barBounds.left + barBounds.width / 2 - center;
-                    });
-                    $('distributionBox').append(chartDetails);
+                    };
+                    controls.append(chartButton);
+                    distributionBox.append(panel);
                 }
                 if (windowRows.some(item => item.probability)) {
                     const compare = element('button', 'Compare all three months', 'prediction-action');
@@ -982,7 +995,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                         body.append(element('p', disease + ' · ' + barangay, 'note'), probabilities);
                         openPredictionDialog($('drawer'), 'prediction-drawer-title', 'Monthly COM-Poisson comparison', body, [], compare);
                     };
-                    $('distributionBox').append(compare);
+                    controls.append(compare);
                 }
             } else {
                 $('detailsBox').append(disclosure('Compare monthly probabilities · ' + disease + ' · ' + barangay, probabilities));
@@ -1280,13 +1293,13 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 detailsVisible + '" aria-label="' + toggleLabel + '" title="' + toggleLabel + '"><span class="prediction-panel-arrow" aria-hidden="true"></span>' +
                 '<span class="prediction-panel-label">' + toggleLabel + '</span></button>';
             return mhoSummary() + studyComparisonCard() + '<article class="prediction-compact-history"><div class="prediction-chart-title"><div><h2>Historical and predicted cases</h2>' +
-                '<p class="prediction-section-context">' + esc(selected) + ' · ' + esc(place) + ' · Monthly case counts</p></div>' +
-                select('History',[[12,'12 months'],[24,'24 months'],[60,'All months']],span,'span') + '</div>' +
+                '<p class="prediction-section-context">' + esc(selected) + ' · ' + esc(place) + ' · Monthly case counts</p></div></div>' +
                 predictionMonthCards() + '<div class="prediction-chart-dock" data-details="' + detailsVisible + '"><div class="prediction-chart-main">' +
-                '<div class="legend"><span class="prediction-history-key">' + (studyHistory ? 'Study history' : 'Recorded cases') + '</span><span class="prediction-sarima-key">SARIMA prediction</span>' +
+                '<div class="prediction-chart-toolbar"><div class="legend"><span class="prediction-history-key">' + (studyHistory ? 'Study history' : 'Recorded cases') + '</span><span class="prediction-sarima-key">SARIMA prediction</span>' +
                 (showIntervals ? '<span class="prediction-range-key">&#8597; COM-Poisson 95% prediction interval</span>' : '') +
                 (hasStudyComparison ? '<span class="study-comparison-recorded-key" data-study-recorded-key hidden>&#9670; ' +
                     monthLabel(comparisonMonth,'long') + ' cases in reports</span>' : '') + '</div>' +
+                select('History',[[12,'12 months'],[24,'24 months'],[60,'All months']],span,'span') + '</div>' +
                 '<div id="plot" class="prediction-plot" aria-label="Historical and predicted monthly case counts"></div>' +
                 '<div class="prediction-chart-selection">' + selectedMonthSummary + '</div></div>' + toggle +
                 '<aside id="detailsBox" class="prediction-model-sidebar" aria-label="Model details"' + (detailsVisible ? '' : ' hidden') + '></aside></div></article>' +
