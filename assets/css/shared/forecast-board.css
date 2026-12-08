@@ -1212,7 +1212,7 @@
         & .prediction-chart-dock { grid-template-columns:minmax(0,1fr) 2rem; gap:.32rem; }
         & .prediction-chart-dock[data-details="true"] { grid-template-columns:minmax(0,1fr) 2rem clamp(16.25rem,27%,21rem); }
         & .prediction-panel-toggle { width:100%; align-self:center; justify-content:center; min-height:2rem; margin:0; padding:.3rem; background:var(--soft); }
-        & .prediction-model-sidebar { align-self:stretch; min-height:0; contain:size; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
+        & .prediction-model-sidebar { align-self:stretch; min-height:0; contain:size; overflow:auto; scrollbar-gutter:stable; }
         & .prediction-panel-arrow { width:.38rem; height:.38rem; transform:rotate(135deg); }
         & .prediction-panel-toggle[aria-expanded="true"] .prediction-panel-arrow { transform:rotate(-45deg); }
         & .prediction-panel-label { display:none; }
