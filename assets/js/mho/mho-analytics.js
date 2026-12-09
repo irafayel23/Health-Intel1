@@ -124,12 +124,14 @@ function selectedAnalyticsFilters() {
 
     function chart(target, { title, type, labels, series, dataTable, yMax, compact = false, groupedYears = false, onHover }) {
         removeCharts(target);
-        const hasChart = typeof Chart === 'function';
-        target.innerHTML = hasChart
-            ? `<div class="mho-descriptive-chart-scroll"><div class="mho-descriptive-chart${groupedYears ? ' mho-year-comparison-chart' : ''}">
-                <canvas role="img" aria-label="${escape(title)}"></canvas></div></div><div class="sr-only">${dataTable}</div>`
-            : dataTable;
-        if (!hasChart) return;
+        if (typeof Chart !== 'function') {
+            target.innerHTML = dataTable;
+            return;
+        }
+        const plot = `<div class="mho-descriptive-chart${groupedYears ? ' mho-year-comparison-chart' : ''}">
+            <canvas role="img" aria-label="${escape(title)}"></canvas></div>`;
+        target.innerHTML = (groupedYears ? plot : `<div class="mho-descriptive-chart-scroll">${plot}</div>`)
+            + `<div class="sr-only">${dataTable}</div>`;
         const canvas = target.querySelector('canvas');
         const ticks = {precision: 0, ...(compact ? {maxTicksLimit: 5} : {})};
         const narrowYearChart = width => labels.length > 5 && width > 0 && width < 720;

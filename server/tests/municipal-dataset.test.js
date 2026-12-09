@@ -119,6 +119,8 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
     assert.equal((barangayCards.match(/data-barangay-disease=/g)||[]).length,10);
     assert.doesNotMatch(barangayCards,/Other study diseases/);
     for (const disease of history.diseases) assert.ok(barangayCards.includes('data-barangay-disease="'+disease+'"'));
+    assert.match(get('descriptive-years').innerHTML, /^<div class="mho-descriptive-chart mho-year-comparison-chart">/);
+    assert.doesNotMatch(get('descriptive-years').innerHTML, /mho-descriptive-chart-scroll/);
     const yearly = () => chartConfigs.filter(config=>config.type==='bar').at(-1);
     assert.equal(yearly().data.labels.length,10);
     assert.equal(yearly().data.datasets.length,4);
