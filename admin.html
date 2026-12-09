@@ -584,7 +584,7 @@
           <div id="view-report-management" class="view-section">
             <section class="admin-list-card" aria-labelledby="report-management-title">
               <header class="admin-list-header">
-                <div><h1 id="report-management-title">Report Management</h1><p>Daily barangay submissions and reported totals. Dates and times are in the Philippines.</p></div>
+                <div><h1 id="report-management-title">Report Management</h1><p>Daily and monthly barangay submissions. Dates and times are in the Philippines.</p></div>
               </header>
               <div class="admin-report-filters px-5 py-4">
                 <label class="flex flex-col gap-2 text-sm font-semibold">Report date<input type="date" id="admin-report-date" min="1900-01-01" class="rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"></label>
@@ -596,6 +596,22 @@
                 <table class="w-full text-left text-sm">
                   <thead class="bg-slate-100 dark:bg-slate-800"><tr><th class="p-3">Barangay</th><th class="p-3">Status</th><th class="p-3">BHW visits</th><th class="p-3">Clinical consultations</th><th class="p-3">Disease cases</th><th class="p-3">Last submitted</th></tr></thead>
                   <tbody id="admin-report-rows"></tbody>
+                </table>
+              </div>
+            </section>
+            <section class="admin-list-card mt-5" aria-labelledby="admin-monthly-inbox-title">
+              <header class="admin-list-header"><div><h2 id="admin-monthly-inbox-title">Monthly Barangay Reports</h2>
+                <p>Review BHW submissions for a completed reporting month.</p></div></header>
+              <div class="admin-report-filters px-5 py-4">
+                <label class="flex flex-col gap-2 text-sm font-semibold">Reporting month<input type="month" id="admin-monthly-inbox-month" min="2026-10" class="rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"></label>
+                <button type="button" id="admin-monthly-inbox-refresh" class="admin-monthly-button">Refresh</button>
+                <button type="button" id="admin-monthly-inbox-review" class="admin-monthly-button admin-monthly-primary">Review and confirm totals</button>
+              </div>
+              <p id="admin-monthly-inbox-status" class="px-5 pb-3 text-sm" role="status"></p>
+              <div class="overflow-x-auto px-5 pb-5">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-100 dark:bg-slate-800"><tr><th scope="col" class="p-3">Barangay</th><th scope="col" class="p-3">Status</th><th scope="col" class="p-3">Submitted cases</th><th scope="col" class="p-3">Current eligible cases</th><th scope="col" class="p-3">Last submitted</th></tr></thead>
+                  <tbody id="admin-monthly-inbox-rows"></tbody>
                 </table>
               </div>
             </section>
@@ -718,6 +734,7 @@
     <script src="assets/js/shared/role-overview.js?v=20261206-training-tabs"></script>
     <script src="assets/js/admin/admin-shell.js?v=20261125-polish"></script>
     <script src="assets/js/admin/operational-monthly.js?v=20261206-reporting-month"></script>
+    <script src="assets/js/admin/monthly-submissions.js?v=20261209"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261208-single-disease"></script>

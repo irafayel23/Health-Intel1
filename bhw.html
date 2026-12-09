@@ -23,7 +23,7 @@
 
     
     <!-- Separated CSS -->
-    <link rel="stylesheet" href="assets/css/bhw/bhw.css?v=20261127-bhw-workflow" />
+    <link rel="stylesheet" href="assets/css/bhw/bhw.css?v=20261209-monthly-submit" />
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261130-direct-slip" />
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -267,8 +267,17 @@
             <h1 class="text-3xl font-bold tracking-tight text-[hsl(var(--foreground))]">Barangay Reports</h1>
             <p class="text-[hsl(var(--muted-foreground))] mt-1">Submit daily totals and download reports for your assigned barangay.</p>
           </div>
-          <section class="hi-today-report bhw-daily-report" aria-labelledby="bhw-today-title">
-            <header><h2 id="bhw-today-title">Daily barangay report</h2>
+          <section class="hi-today-report bhw-daily-report" aria-labelledby="bhw-report-card-title">
+            <div class="bhw-report-card-heading">
+              <h2 id="bhw-report-card-title">Barangay report</h2>
+              <div class="bhw-report-switch" role="group" aria-label="Reporting period">
+                <button type="button" id="bhw-daily-mode" aria-pressed="true" aria-controls="bhw-daily-panel">Daily</button>
+                <button type="button" id="bhw-monthly-mode" aria-pressed="false" aria-controls="bhw-monthly-panel">Monthly <span id="bhw-monthly-badge" class="bhw-report-badge" aria-label="1 report needs attention" hidden>1</span></button>
+              </div>
+            </div>
+            <button type="button" id="bhw-monthly-alert" class="bhw-report-alert" hidden></button>
+            <div id="bhw-daily-panel" aria-labelledby="bhw-today-title">
+            <header><h3 id="bhw-today-title">Daily barangay report</h3>
               <p>Review BHW visits, recorded disease cases and clinical assessments for your barangay. Each total uses its own record date.</p>
             </header>
             <div class="bhw-daily-report-controls">
@@ -287,6 +296,36 @@
               <button id="daily-submission-withdraw" type="button" class="bhw-daily-button" hidden>Withdraw submission</button>
             </div>
             <small id="bhw-daily-help">Choose a date from January 1, 2023 through today (Philippine time). You can select an earlier date to submit a missed report.</small>
+            </div>
+            <div id="bhw-monthly-panel" aria-labelledby="bhw-monthly-panel-title" hidden>
+              <header><h3 id="bhw-monthly-panel-title">Monthly barangay report</h3>
+                <p>Review recorded cases for your barangay before sending the monthly totals to Admin.</p>
+              </header>
+              <div class="bhw-monthly-controls">
+                <label for="bhw-monthly-period">Reporting month <input class="bhw-monthly-input" type="month" id="bhw-monthly-period" min="2026-10"></label>
+                <button type="button" class="bhw-daily-button" id="bhw-monthly-refresh">Refresh totals</button>
+              </div>
+              <p id="bhw-monthly-status" class="bhw-monthly-status" role="status"></p>
+              <div id="bhw-monthly-summary" hidden>
+                <dl class="bhw-monthly-totals">
+                  <div><dt>Eligible cases</dt><dd id="bhw-monthly-total"></dd></div>
+                  <div><dt>Pending classification</dt><dd id="bhw-monthly-pending"></dd></div>
+                  <div><dt>Outside the training categories</dt><dd id="bhw-monthly-other"></dd></div>
+                </dl>
+                <details id="bhw-monthly-breakdown">
+                  <summary>Review case totals by disease</summary>
+                  <table class="bhw-monthly-table"><thead><tr><th scope="col">Disease</th><th scope="col">Cases</th></tr></thead><tbody id="bhw-monthly-rows"></tbody></table>
+                </details>
+                <details id="bhw-monthly-dates">
+                  <summary>Review case totals by date</summary>
+                  <table class="bhw-monthly-table"><thead><tr><th scope="col">Date</th><th scope="col">Eligible</th><th scope="col">Pending</th><th scope="col">Outside categories</th></tr></thead><tbody id="bhw-monthly-day-rows"></tbody></table>
+                </details>
+                <div class="bhw-monthly-confirm" id="bhw-monthly-confirm" hidden>
+                  <label><input id="bhw-monthly-reviewed" type="checkbox"> I reviewed the case totals for this month, including any zero counts.</label>
+                  <button type="button" class="bhw-daily-button bhw-daily-submit" id="bhw-monthly-send" disabled>Submit Monthly Report</button>
+                </div>
+              </div>
+            </div>
           </section>
           
           <h2 class="text-lg font-semibold mb-3">Report previews and downloads</h2>
@@ -415,7 +454,7 @@
     <script src="assets/js/bhw/bhw-residents.js?v=20261127-bhw-workflow"></script>
     <script src="assets/js/bhw/bhw-dashboard.js?v=20261127-dashboard-trend"></script>
     <script src="assets/js/bhw/bhw-startup.js?v=20261127-dashboard-trend"></script>
-    <script src="assets/js/bhw/bhw-monthly-reminder.js?v=20261205"></script>
+    <script src="assets/js/bhw/bhw-monthly-reminder.js?v=20261209-monthly-submit"></script>
   <script src="assets/js/shared/pdf-export.js"></script>
   <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
   <script src="assets/js/shared/patient-referrals.js?v=20261130-referral-cleanup"></script>

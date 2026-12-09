@@ -1,5 +1,5 @@
 'use strict';
-const {reportingExcluded}=require('./case-reporting');
+const {monthRows:readMonthlyCases}=require('./monthly-report-counts');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{spawn,execFile}=require('node:child_process');
 const CMP=require('./operational-cmp');
 const H=require('./forecast-horizons');
@@ -30,7 +30,7 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
  const write=(run,name,data)=>{const dest=file(run,name);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest+'.tmp',JSON.stringify(data));fs.renameSync(dest+'.tmp',dest);};
  function verifyEngine(){const runtime=JSON.parse(fs.readFileSync(path.join(PORTABLE,'runtime-manifest.json'),'utf8'));for(const [name,digest]of Object.entries(runtime)){if(crypto.createHash('sha256').update(fs.readFileSync(path.join(PORTABLE,name))).digest('hex')!==digest)throw D.fail('The portable runtime failed verification.',503);}for(const [name,digest] of Object.entries(frozen)){if(crypto.createHash('sha256').update(fs.readFileSync(path.join(engine,name))).digest('hex')!==digest)throw D.fail('The operational SARIMA policy files failed verification.',503);}}
  async function locked(work){const c=await db.getConnection();try{const [[r]]=await c.query("SELECT GET_LOCK('health_intel_monthly_predictions',0) AS acquired");if(!r.acquired)throw D.fail('Another monthly update is being prepared. Try again shortly.',409);try{return await work(c);}finally{await c.query("SELECT RELEASE_LOCK('health_intel_monthly_predictions')");}}finally{c.release();}}
- async function monthRows(value,c=db){D.month(value);const [rows]=await c.execute(`SELECT h.id,DATE_FORMAT(h.date_recorded,'%Y-%m-%d') AS date_recorded,COALESCE(d.name,h.disease) AS disease,h.disease_review_status,b.name AS barangay FROM health_cases h JOIN barangays b ON b.id=h.barangay_id LEFT JOIN disease_registry d ON d.id=h.disease_id WHERE h.date_recorded>=? AND h.date_recorded<? AND NOT ${reportingExcluded('h.id')} ORDER BY h.id`,[value+'-01',D.next(value)+'-01']);return rows;}
+ const monthRows=(value,c=db)=>readMonthlyCases(c,value);
  async function recorded(value){const rows=await monthRows(value);return D.BARANGAYS.map(barangay=>D.summarize(rows,barangay));}
  async function reports(value,c=db){const rows=await monthRows(value,c),[saved]=await c.execute('SELECT barangay,digest,confirmed_by,confirmed_at FROM prediction_month_reports WHERE month=?',[value]);return D.BARANGAYS.map(b=>{const current=D.summarize(rows,b),record=saved.find(r=>r.barangay===b);return {...current,confirmed:!!record&&record.digest===current.digest,stale:!!record&&record.digest!==current.digest,confirmed_by:record?.confirmed_by||null,confirmed_at:record?.confirmed_at||null};});}
  async function uploadedInput(start,cutoff,version,predictionStart){

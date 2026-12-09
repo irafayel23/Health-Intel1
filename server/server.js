@@ -53,6 +53,7 @@ const monthlyPredictions = registerMonthlyPredictionRoutes(app, db);
 registerMhoReportRoutes(app, db);
 require('./services/case-reporting').registerCaseReportingDecision(app, db);
 registerDailyReportRoutes(app, db);
+require('./routes/monthly-report-submissions').registerMonthlyReportSubmissions(app, db);
 registerMhoPatientRoutes(app, db);
 require('./routes/patient-case-summary').registerPatientCaseSummary(app, db);
 registerFollowupTracking(app, db);
