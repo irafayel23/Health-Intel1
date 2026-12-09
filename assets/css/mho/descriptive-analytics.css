@@ -70,7 +70,6 @@
     background: var(--descriptive-card); color: var(--descriptive-accent-text);
     box-shadow: inset 0 -2px var(--descriptive-accent);
 }
-.mho-descriptive-overview-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-items: start; }
 #descriptive-trajectory .mho-descriptive-chart { height: clamp(16rem,32vh,24rem); }
 #descriptive-stats table :is(th,td) { white-space: nowrap; }
 #descriptive-stats table th:first-child { white-space: normal; }
@@ -82,9 +81,6 @@
 #descriptive-matrix .mho-descriptive-table { max-width: 100%; }
 @media (min-width: 720px) {
     .mho-descriptive-tabs { grid-template-columns: repeat(4, minmax(0,1fr)); }
-}
-@media (min-width: 1100px) {
-    .mho-descriptive-overview-grid { grid-template-columns: minmax(0,1.55fr) minmax(0,1fr); }
 }
 .mho-descriptive-card {
     min-width: 0;
@@ -296,6 +292,12 @@
 .mho-descriptive-chart-scroll { overflow-x: auto; min-width: 0; }
 .mho-descriptive-chart { height: 17rem; position: relative; }
 .mho-descriptive-bars { display: grid; gap: .2rem; }
+@container (min-width: 54rem) {
+    #descriptive-diseases .mho-descriptive-bars {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 1rem;
+    }
+}
 .mho-descriptive-bar {
     display: grid;
     width: 100%;

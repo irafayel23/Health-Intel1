@@ -24,7 +24,7 @@
     <meta name="description" content="Health-Intel Epidemiological Profiling System" />
     <title>Portal | HEALTH-INTEL</title>
     <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261204-rows-per-page" />
-    <link rel="stylesheet" href="assets/css/mho/descriptive-analytics.css?v=20261209-mun-takeaways">
+    <link rel="stylesheet" href="assets/css/mho/descriptive-analytics.css?v=20261209-mun-flow">
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261208-heat-view-parity" />
     <link
       rel="stylesheet"
@@ -159,18 +159,16 @@
               </nav>
               <div id="descriptive-view-overview" class="mho-descriptive-content" role="tabpanel" aria-labelledby="descriptive-tab-overview">
                 <div id="descriptive-summary" class="mho-descriptive-summary" aria-label="Historical case summary"></div>
-                <div class="mho-descriptive-overview-grid">
-                  <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-trajectory-title">
-                    <header class="mho-descriptive-panel-head"><h2 id="descriptive-trajectory-title">Monthly case trend</h2><p id="descriptive-trajectory-context"></p></header>
-                    <div class="mho-descriptive-panel-body"><div id="descriptive-trajectory"></div></div>
-                    <footer class="mho-descriptive-panel-body mho-descriptive-reading"><div><h3>Peak and latest counts</h3><p id="descriptive-trajectory-takeaway" class="mho-chart-takeaway"></p></div></footer>
-                  </section>
-                  <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-disease-title">
-                    <header class="mho-descriptive-panel-head"><h2 id="descriptive-disease-title">Cases by disease</h2><p id="descriptive-disease-scope"></p></header>
-                    <div class="mho-descriptive-panel-body"><div id="descriptive-diseases"></div></div>
-                    <footer class="mho-descriptive-panel-body mho-descriptive-reading"><div><h4>Share of cases</h4><p id="descriptive-diseases-takeaway" class="mho-chart-takeaway"></p></div></footer>
-                  </section>
-                </div>
+                <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-trajectory-title">
+                  <header class="mho-descriptive-panel-head"><h2 id="descriptive-trajectory-title">Monthly case trend</h2><p id="descriptive-trajectory-context"></p></header>
+                  <div class="mho-descriptive-panel-body"><div id="descriptive-trajectory"></div></div>
+                  <footer class="mho-descriptive-panel-body mho-descriptive-reading"><div><h3>Peak and latest counts</h3><p id="descriptive-trajectory-takeaway" class="mho-chart-takeaway"></p></div></footer>
+                </section>
+                <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-disease-title">
+                  <header class="mho-descriptive-panel-head"><h2 id="descriptive-disease-title">Cases by disease</h2><p id="descriptive-disease-scope"></p></header>
+                  <div class="mho-descriptive-panel-body"><div id="descriptive-diseases"></div></div>
+                  <footer class="mho-descriptive-panel-body mho-descriptive-reading"><div><h4>Share of cases</h4><p id="descriptive-diseases-takeaway" class="mho-chart-takeaway"></p></div></footer>
+                </section>
                 <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-stats-title">
                   <header class="mho-descriptive-panel-head mho-descriptive-subhead">
                     <div><h2 id="descriptive-stats-title">Monthly case statistics</h2><p id="descriptive-stats-context"></p></div>
