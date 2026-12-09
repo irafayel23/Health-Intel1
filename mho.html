@@ -24,7 +24,7 @@
     <meta name="description" content="Health-Intel Epidemiological Profiling System" />
     <title>Portal | HEALTH-INTEL</title>
     <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261204-rows-per-page" />
-    <link rel="stylesheet" href="assets/css/mho/descriptive-analytics.css?v=20261202-barangay-highlights">
+    <link rel="stylesheet" href="assets/css/mho/descriptive-analytics.css?v=20261209-mun-comparison">
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261208-heat-view-parity" />
     <link
       rel="stylesheet"
@@ -184,29 +184,26 @@
                     <h3>Cases by disease</h3>
                     <p>Select a disease to focus the comparison. Select it again to clear the focus.</p>
                     <div id="descriptive-diseases"></div>
+                    <footer class="mho-descriptive-panel-body mho-descriptive-reading">
+                      <div>
+                        <h4>Share of cases</h4>
+                        <p id="descriptive-diseases-takeaway" class="mho-chart-takeaway"></p>
+                      </div>
+                    </footer>
                   </section>
                   <section class="mho-descriptive-figure">
-                    <div class="mho-descriptive-subhead">
-                      <h3>Year-over-year comparison</h3>
-
-                    </div>
+                    <h3>Year-over-year comparison</h3>
                     <p id="descriptive-comparison-note"></p>
                     <p id="descriptive-year-readout" class="mho-chart-readout"></p>
                     <div id="descriptive-years"></div>
+                    <footer class="mho-descriptive-panel-body mho-descriptive-reading">
+                      <div>
+                        <h4>Change between years</h4>
+                        <p id="descriptive-years-takeaway" class="mho-chart-takeaway"></p>
+                      </div>
+                    </footer>
                   </section>
                 </div>
-                <footer class="mho-descriptive-panel-body mho-descriptive-reading" aria-label="Disease profile and year comparison notes">
-                  <div>
-                    <h3>Share of cases</h3>
-                    <p id="descriptive-diseases-takeaway" class="mho-chart-takeaway"></p>
-                    <p class="mho-reading-context">Percentages use the cases in this chart as the total.</p>
-                  </div>
-                  <div>
-                    <h3>Change between years</h3>
-                    <p id="descriptive-years-takeaway" class="mho-chart-takeaway"></p>
-                    <p class="mho-reading-context">The comparison uses the same covered months in each year.</p>
-                  </div>
-                </footer>
               </section>
 
               <section class="mho-descriptive-card mho-descriptive-panel" id="sec-spatial" aria-labelledby="descriptive-barangay-title">
@@ -214,7 +211,7 @@
                 <div class="mho-descriptive-panel-body">
                   <section class="mho-descriptive-figure">
                     <h3>Cases by barangay</h3>
-                    <p>Count and share across the seven pilot barangays. Select a barangay to view its case highlights.</p>
+                    <p>Compare case totals and shares across the seven pilot barangays. Select a barangay to see its disease breakdown.</p>
                     <div id="descriptive-barangays"></div>
                   </section>
                 </div>
@@ -235,8 +232,7 @@
                     <div id="descriptive-mix"></div>
                   </section>
                   <section class="mho-descriptive-figure mho-descriptive-matrix-figure">
-                    <h3>Barangay × disease matrix</h3>
-                    <p>Compare all seven barangays and ten diseases for the selected period. Select a cell to focus the disease cards above.</p>
+                    <p>Rows show barangays and columns show diseases for the selected period. Select a cell to focus the disease cards above.</p>
                     <div id="descriptive-matrix"></div>
                   </section>
                 </div>
@@ -594,7 +590,7 @@
     </script>
     <script src="assets/js/mho/mho-shell.js?v=20261204-rows-per-page"></script>
     <script src="assets/js/mho/municipal-dataset.js?v=20261118-chart-month"></script>
-    <script src="assets/js/mho/mho-analytics.js?v=20261202-barangay-highlights"></script>
+    <script src="assets/js/mho/mho-analytics.js?v=20261209-mun-comparison"></script>
     <script src="assets/js/mho/mho-daily-bhw.js?v=20261126-referral-workspace"></script>
     <script src="assets/js/mho/mho-reports.js?v=20261204-combined-report"></script>
     <script src="assets/js/shared/historical-reports.js?v=20261123-report-periods"></script>

@@ -111,16 +111,29 @@ function selectedAnalyticsFilters() {
         return lines;
     }
 
+    function yearComparisonAxes(labels, indexAxis) {
+        const category = {
+            type: 'category',
+            grid: {display: false},
+            ticks: {minRotation: 0, maxRotation: 0, autoSkip: false, padding: 5, font: {size: 10, lineHeight: 1.15},
+                callback: index => wrapDiseaseLabel(labels[index])},
+        };
+        const counts = {type: 'linear', beginAtZero: true, ticks: {precision: 0, maxTicksLimit: 7}};
+        return indexAxis === 'y' ? {x: counts, y: category} : {x: category, y: counts};
+    }
+
     function chart(target, { title, type, labels, series, dataTable, yMax, compact = false, groupedYears = false, onHover }) {
         removeCharts(target);
         const hasChart = typeof Chart === 'function';
         target.innerHTML = hasChart
-            ? `<div class="mho-descriptive-chart-scroll"${groupedYears ? ' tabindex="0" role="region" aria-label="Year comparison chart area"' : ''}><div class="mho-descriptive-chart${groupedYears ? ' mho-year-comparison-chart' : ''}"${groupedYears ? ' style="--year-disease-count:'+labels.length+'"' : ''}>
+            ? `<div class="mho-descriptive-chart-scroll"><div class="mho-descriptive-chart${groupedYears ? ' mho-year-comparison-chart' : ''}">
                 <canvas role="img" aria-label="${escape(title)}"></canvas></div></div><div class="sr-only">${dataTable}</div>`
             : dataTable;
         if (!hasChart) return;
         const canvas = target.querySelector('canvas');
         const ticks = {precision: 0, ...(compact ? {maxTicksLimit: 5} : {})};
+        const narrowYearChart = width => labels.length > 5 && width > 0 && width < 720;
+        const indexAxis = groupedYears && narrowYearChart(canvas.parentElement?.clientWidth) ? 'y' : 'x';
         charts.set(canvas, new Chart(canvas, {
             type,
             data: {labels, datasets: series.map((item, index) => {
@@ -131,18 +144,24 @@ function selectedAnalyticsFilters() {
             })},
             options: {
                 maintainAspectRatio: false, animation: false, onHover,
-                interaction: {mode: 'index', intersect: false},
+                ...(groupedYears && { indexAxis, onResize(instance, {width}) {
+                    const axis = narrowYearChart(width) ? 'y' : 'x';
+                    if (width && instance.config.options.indexAxis !== axis) {
+                        instance.config.options.indexAxis = axis;
+                        instance.config.options.interaction.axis = axis;
+                        instance.config.options.scales = yearComparisonAxes(labels, axis);
+                    }
+                } }),
+                interaction: {mode: 'index', intersect: false, ...(groupedYears && {axis: indexAxis})},
                 plugins: {
                     legend: {display: series.length > 1, position: groupedYears ? 'top' : 'bottom', labels: {usePointStyle: true, boxWidth: 8}}
                 },
-                scales: {
+                scales: groupedYears ? yearComparisonAxes(labels, indexAxis) : {
                     y: {beginAtZero: true, ...(yMax ? {max: yMax} : {}), ticks},
                     x: {
                         grid: {display: false},
                         ticks: compact ? {maxRotation: 0, autoSkip: false,
                             callback: index => labels[index]?.endsWith('-01') ? labels[index].slice(0, 4) : null}
-                            : groupedYears ? {minRotation: 0, maxRotation: 0, autoSkip: false, padding: 7, font: {size: 11, lineHeight: 1.18},
-                                callback: index => wrapDiseaseLabel(labels[index])}
                             : {maxRotation: 0}
                     }
                 }

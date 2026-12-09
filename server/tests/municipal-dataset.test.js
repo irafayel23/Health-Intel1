@@ -70,12 +70,14 @@ test('MHO exposes the requested descriptive panels without prototype controls an
     assert.doesNotMatch(analytics,/dashboard barangay|Same as page filter/i);
     assert.equal((analytics.match(/class="mho-chart-takeaway"/g)||[]).length,8);
     assert.doesNotMatch(analytics, /How to read these charts/);
-    for (const [chart, note] of [['season','heatmap'], ['years','diseases'], ['barangays','barangays'], ['matrix','matrix'], ['trends','trends']]) {
+    for (const [chart, note] of [['season','heatmap'], ['diseases','diseases'], ['years','years'], ['barangays','barangays'], ['matrix','matrix'], ['trends','trends']]) {
         const panel = analytics.slice(analytics.indexOf('id="descriptive-' + chart + '"'));
         const footer = panel.slice(0, panel.indexOf('</footer>'));
         assert.match(footer, /<footer class="mho-descriptive-panel-body mho-descriptive-reading"/);
         assert.ok(footer.includes('id="descriptive-' + note + '-takeaway"'));
     }
+    assert.doesNotMatch(analytics, /Barangay × disease matrix/);
+    assert.match(analytics, /Rows show barangays and columns show diseases/);
     assert.doesNotMatch(analytics, /<details|<summary|data-lucide="chevron/);
     assert.doesNotMatch(html, /id="(?:analytics-scope|stat-risk|stat-total|descriptive-source|dataset-analytics)"|Export Filtered CSV|Display Metric|Dataset Audit/);
 });
@@ -121,6 +123,12 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
     assert.equal(yearly().data.labels.length,10);
     assert.equal(yearly().data.datasets.length,4);
     assert.equal(yearly().options.scales.x.ticks.maxRotation,0);
+    const resizeConfig = yearly();
+    resizeConfig.options.onResize({config: resizeConfig}, {width: 510});
+    assert.equal(resizeConfig.options.indexAxis, 'y');
+    assert.equal(resizeConfig.options.scales.y.ticks.callback(0).join(' '), resizeConfig.data.labels[0]);
+    resizeConfig.options.onResize({config: resizeConfig}, {width: 900});
+    assert.equal(resizeConfig.options.indexAxis, 'x');
     for (const [index, disease] of yearly().data.labels.entries()) {
         const label = yearly().options.scales.x.ticks.callback(index);
         assert.equal(label.join(' '),disease);

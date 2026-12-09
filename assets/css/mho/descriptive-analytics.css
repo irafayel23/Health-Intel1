@@ -208,9 +208,30 @@
 .mho-descriptive-temporal .mho-descriptive-table :is(th,td) { padding-inline: .28rem; }
 .mho-descriptive-trend-title { text-align: left; font-weight: 700; color: var(--descriptive-accent-text); }
 .mho-descriptive-trend-title[aria-pressed="true"] { text-decoration: underline; text-underline-offset: .18em; }
-.mho-year-comparison-chart {
-    height: 17.5rem;
-    min-width: calc(2.75rem + var(--year-disease-count, 1) * 5.1rem);
+.mho-descriptive-disease-comparison { align-items: stretch; }
+.mho-descriptive-disease-comparison > .mho-descriptive-figure { display: flex; flex-direction: column; }
+#descriptive-years {
+    container-type: inline-size;
+    flex: 1;
+    display: grid;
+    min-width: 0;
+}
+#descriptive-years .mho-descriptive-chart-scroll { display: grid; }
+.mho-year-comparison-chart { height: auto; min-height: clamp(24rem, 38vh, 30rem); }
+.mho-year-comparison-chart canvas { position: absolute; inset: 0; }
+@container (max-width: 719px) {
+    .mho-year-comparison-chart { min-height: 29rem; }
+}
+.mho-descriptive-disease-comparison .mho-descriptive-reading {
+    padding: .65rem .75rem;
+    border: 1px solid var(--descriptive-grid);
+    border-radius: .65rem;
+}
+.mho-descriptive-disease-comparison .mho-descriptive-reading h4 {
+    margin: 0 0 .25rem;
+    color: var(--descriptive-accent-text);
+    font-size: .875rem;
+    font-weight: 700;
 }
 .mho-descriptive-chart-scroll:focus-visible { outline: 2px solid var(--descriptive-accent); outline-offset: 2px; }
 .mho-trend-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: 0 0 .3rem; }
@@ -274,7 +295,7 @@
     .mho-descriptive-filters { grid-template-columns: 1fr .75fr .9fr 1.25fr; }
     .mho-descriptive-summary { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .mho-descriptive-split { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
-    .mho-descriptive-disease-comparison { grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr); }
+    .mho-descriptive-disease-comparison { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
     .mho-descriptive-temporal { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 }
 @media (max-width: 540px) {
