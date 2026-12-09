@@ -591,15 +591,17 @@ test('Staff directory paginates filters and retains review of pending Admins', a
     p.s.response=url=>url.endsWith('/users')?{success:true,data:accounts}:
         url.endsWith('/history')?{success:true,data:{account:accounts[1],events:[]}}:{success:true,data:[]};
     await p.s.loadAdmins();
-    const rows=p.elements['user-table-body'], pager=p.elements['admin-account-pager'];
+    const rows=p.elements['user-table-body'], pager=p.elements['admin-account-pager'], info=p.elements['admin-page-info'];
+    assert.match(info.textContent,/Showing 1–10 of 21 accounts/);
+    p.s.setAdminAccountsPageSize('5');
     for(const [view,status,total] of [['directory','',21],['accounts','approved',10],['accounts','pending',10]]){
         p.s.selectAdminAccess(view);
         p.elements['admin-status-filter'].value=status;
         p.s.renderAdmins();
-        assert.equal((rows.innerHTML.match(/<tr /g)||[]).length,8);
-        assert(pager.innerHTML.includes('Showing 1–8 of '+total));
+        assert.equal((rows.innerHTML.match(/<tr /g)||[]).length,5);
+        assert(info.textContent.includes('Showing 1–5 of '+total));
         p.s.pageAdminAccounts({target:{closest:()=>({dataset:{historyPage:'2'}})},currentTarget:pager});
-        assert(pager.innerHTML.includes('Showing 9–'+Math.min(total,16)+' of '+total));
+        assert(info.textContent.includes('Showing 6–10 of '+total));
     }
     assert.doesNotMatch(rows.innerHTML,/QA-MHO-P/);
     const dialogs=[];
@@ -651,7 +653,7 @@ test('Master Ledger filters combine actor, role, action and Philippine dates; de
     let dialog;p.s.Swal.fire=async value=>{dialog=value;};await p.s.viewLedgerEvent(1);
     assert.match(dialog.html,/<dl class="hi-ledger-detail-row"><dt>Actor<\/dt><dd>/);
     assert.match(dialog.html,/Previous values/);assert.match(dialog.html,/Active/);assert.match(dialog.html,/Cleared/);assert.match(dialog.html,/Changed &lt;unsafe&gt;/);
-    p.elements['ledger-to'].value='2026-09-30';p.s.filterLedger();assert.match(p.elements['ledger-status'].textContent,/on or after/);assert.ok(p.elements['audit-pagination'].classList.contains('hidden'));
+    p.elements['ledger-to'].value='2026-09-30';p.s.filterLedger();assert.match(p.elements['ledger-status'].textContent,/on or after/);assert.equal(p.elements['audit-pagination'].hidden,true);
     p.s.clearLedgerFilters();assert.match(p.elements['audit-table-body'].innerHTML,/QA-SUP/);assert.match(p.elements['audit-table-body'].innerHTML,/Not recorded/);
     p.s.fetch=async()=>{throw Error('Offline');};await p.s.loadAuditLogs();assert.match(p.elements['ledger-status'].textContent,/Previously loaded/);
 });
@@ -713,12 +715,14 @@ test('ledger retains full long text in details and disables rows without valid I
 test('ledger paging keeps both boundary controls and full details for compact long previews',async()=>{
  const p=page('superadmin.html');p.load();const long='LongWord'.repeat(200);
  p.s.response=()=>({success:true,data:Array.from({length:9},(_,i)=>({id:i+1,user_id:long,role:long,action:long,details:long,created_at:'2026-11-01T00:00:00Z'}))});
- await p.s.loadAuditLogs();assert.equal((p.elements['audit-table-body'].innerHTML.match(/hi-ledger-action/g)||[]).length,8);
- assert.match(p.elements['audit-page-buttons'].innerHTML,/<button disabled[^>]+>Prev<\/button>/);
+ await p.s.loadAuditLogs();assert.equal((p.elements['audit-table-body'].innerHTML.match(/hi-ledger-action/g)||[]).length,9);
+ p.s.setLedgerPageSize('5');
+ assert.match(p.elements['audit-page-info'].innerText,/Showing 1–5 of 9/);
+ assert.match(p.elements['audit-page-buttons'].innerHTML,/<button[^>]+disabled[^>]+>Previous<\/button>/);
  assert.match(p.elements['audit-table-body'].innerHTML,/hi-ledger-cell/);assert.match(p.elements['audit-table-body'].innerHTML,/hi-ledger-summary/);
- p.s.goToAuditPage(2);assert.equal((p.elements['audit-table-body'].innerHTML.match(/hi-ledger-action/g)||[]).length,1);
- assert.match(p.elements['audit-page-info'].innerText,/Showing 9 to 9 of 9/);
- assert.match(p.elements['audit-page-buttons'].innerHTML,/<button disabled[^>]+>Next<\/button>/);
+ p.s.goToAuditPage(2);assert.equal((p.elements['audit-table-body'].innerHTML.match(/hi-ledger-action/g)||[]).length,4);
+ assert.match(p.elements['audit-page-info'].innerText,/Showing 6–9 of 9/);
+ assert.match(p.elements['audit-page-buttons'].innerHTML,/<button[^>]+disabled[^>]+>Next<\/button>/);
  let dialog;p.s.Swal.fire=value=>{dialog=value;};p.s.viewLedgerEvent(9);assert.ok(dialog.html.includes(long));
 });
 

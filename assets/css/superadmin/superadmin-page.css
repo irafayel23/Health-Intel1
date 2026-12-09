@@ -28,16 +28,28 @@
 .dark .hi-ledger-table tbody tr[tabindex]:hover { background: #262626; }
 .hi-ledger-table tbody tr[tabindex]:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
 
-/* Reserve eight equal slots so long summaries and the last page cannot move pagination. */
-.hi-ledger-region { min-height: 828px; }
 .hi-ledger-table thead tr { height: 56px; }
 .hi-ledger-table tbody tr { height: 96px; }
 .hi-ledger-cell { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-height: 40px; overflow: hidden; line-height: 20px; }
 .hi-ledger-action { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 22px; }
 .hi-ledger-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 4px; max-height: 36px; overflow: hidden; line-height: 18px; white-space: normal; }
-#audit-page-buttons button { min-width: 40px; }
-#audit-page-buttons button:first-child, #audit-page-buttons button:last-child { width: 64px; }
-#audit-page-buttons button:disabled { opacity: .45; cursor: default; }
+.hi-compact-pager, .hi-compact-pager-summary, .hi-compact-pager nav {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+}
+.hi-compact-pager { justify-content: space-between; padding: 8px 12px; font-size: .8125rem; }
+.hi-compact-pager[hidden] { display: none; }
+.hi-compact-pager nav { gap: 4px; margin-inline-start: auto; }
+.hi-compact-pager label { display: inline-flex; align-items: center; gap: 6px; }
+.hi-compact-pager :is(nav button, select) {
+    min-height: 32px; padding: 3px 8px; border: 1px solid #dbe4ef; border-radius: 6px; font: inherit;
+}
+.hi-compact-pager nav button { min-width: 32px; background: transparent; }
+.hi-compact-pager select { background: #f8fafc; color: inherit; }
+.dark .hi-compact-pager select { color-scheme: dark; background: #171717; }
+.dark .hi-compact-pager :is(button, select) { border-color: #404040; }
+.hi-compact-pager nav button:disabled { opacity: .5; cursor: default; }
+.hi-compact-pager nav button[aria-current="page"] { background: #1e40af; border-color: #1e40af; color: #fff; }
+.hi-compact-pager :is(button, select):focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 
 /* Snapshot of application readiness and access to recovery tools. */
 .hi-health-card {

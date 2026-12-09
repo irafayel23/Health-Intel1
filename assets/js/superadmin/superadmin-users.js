@@ -258,7 +258,16 @@ async function createStaffAccount(staff) {
 let systemAccounts = [];
 let adminLoadState = 'loading';
 let adminRefreshVersion = 0;
-const accountsPerPage = 8;
+const compactPageSizes = [5, 10, 15];
+let accountsPerPage = 10;
+
+function setAdminAccountsPageSize(value) {
+    const size = Number(value);
+    if (!compactPageSizes.includes(size)) return;
+    accountsPerPage = size;
+    renderAdmins();
+    globalThis.HealthIntelPagination?.showStart('user-table-body');
+}
 const adminStates = {
     approved: {label:'Active',action:'Suspend',detailsAction:'Suspend Access',next:'suspended'},
     pending: {label:'Pending',action:'Approve',next:'approved'},
@@ -307,7 +316,7 @@ function renderAdmins(page = 1) {
     const pager = document.getElementById('admin-account-pager');
     if (adminLoadState !== 'ready') {
         const message = adminLoadState === 'loading' ? 'Loading accounts…' : 'Accounts could not be loaded. Try Refresh.';
-        pager.innerHTML = '';
+        pager.hidden = true;
         listStatus.textContent = message;
         table.innerHTML = `<tr><td colspan="4" class="p-6 text-center">${message}</td></tr>`;
         return;
@@ -324,7 +333,11 @@ function renderAdmins(page = 1) {
     const totalPages = Math.ceil(rows.length / accountsPerPage);
     page = Math.max(1, Math.min(page, totalPages));
     const start = (page - 1) * accountsPerPage;
-    pager.innerHTML = totalPages > 1 ? renderHistoryPagination(page, totalPages, `Showing ${start+1}–${Math.min(start+accountsPerPage,rows.length)} of ${rows.length}`, 'Account list pages') : '';
+    pager.hidden = false;
+    document.getElementById('admin-page-info').textContent = rows.length
+        ? `Showing ${start+1}–${Math.min(start+accountsPerPage,rows.length)} of ${rows.length} accounts`
+        : 'Showing 0 accounts';
+    document.getElementById('admin-page-buttons').innerHTML = rows.length ? historyPageButtons(page, totalPages) : '';
     table.innerHTML = rows.length ? rows.slice(start,start+accountsPerPage).map(user=>{
         const state = adminState(user.status), id = escapeText(JSON.stringify(user.system_id));
         const row = ` tabindex="0" aria-label="Open account ${escapeText(user.system_id)} details" onclick="openAdminRow(event, ${id})" onkeydown="openAdminRow(event, ${id})" class="hi-admin-access-row"`;
@@ -407,11 +420,13 @@ function historyPageNumbers(page, total) {
     return result;
 }
 
-function renderHistoryPagination(page, total, countLabel, navLabel) {
+function historyPageButtons(page, total) {
     const button = (label, number, disabled = false) => `<button type="button" data-history-page="${number}" ${disabled ? 'disabled' : ''} ${typeof label === 'number' ? `aria-label="Page ${number}"` : ''} ${label === page ? 'aria-current="page"' : ''} class="hi-related-page">${label}</button>`;
-    const controls = total > 1
-        ? `<nav class="hi-related-pages" aria-label="${navLabel}">${button('Previous', page - 1, page === 1)}${historyPageNumbers(page, total).map(number => number === null ? '<span aria-hidden="true">…</span>' : button(number, number)).join('')}${button('Next', page + 1, page === total)}</nav>`
-        : '';
+    return `${button('Previous', page - 1, page === 1)}${historyPageNumbers(page, total).map(number => number === null ? '<span aria-hidden="true">…</span>' : button(number, number)).join('')}${button('Next', page + 1, page === total)}`;
+}
+
+function renderHistoryPagination(page, total, countLabel, navLabel) {
+    const controls = total > 1 ? `<nav class="hi-related-pages" aria-label="${navLabel}">${historyPageButtons(page, total)}</nav>` : '';
     return `<div class="hi-history-pagination"><p role="status">Page ${page} of ${total} · ${countLabel}</p>${controls}</div>`;
 }
 const accessField = (label,value)=>`<div><dt class="text-xs">${escapeText(label)}</dt><dd class="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">${escapeText(value || 'Not recorded')}</dd></div>`;

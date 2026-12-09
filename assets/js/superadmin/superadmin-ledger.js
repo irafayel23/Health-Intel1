@@ -1,7 +1,14 @@
 // Read-only system-wide ledger; classic script loaded through superadmin.html.
 let allAuditLogs = [];
 let currentAuditPage = 1;
-const AUDIT_PER_PAGE = 8;
+let auditPerPage = 10;
+
+function setLedgerPageSize(value) {
+    const size = Number(value);
+    if (!compactPageSizes.includes(size)) return;
+    auditPerPage = size;
+    goToAuditPage(1);
+}
 function ledgerDate(value) {
     if (value == null || value === '') return '';
     const date = new Date(value);
@@ -116,15 +123,15 @@ function renderAuditTable() {
     const tbody=document.getElementById('audit-table-body'), pagination=document.getElementById('audit-pagination');
     if(!rows.length) {
         tbody.innerHTML='<tr><td colspan="6" class="p-8 text-center text-slate-500 dark:text-neutral-400">'+(invalid?'Invalid date range.':allAuditLogs.length?'No events match these filters.':'No saved audit events.')+'</td></tr>';
-        pagination.classList.add('hidden');
+        pagination.hidden = Boolean(invalid);
         document.getElementById('audit-page-info').innerText='Showing 0 events';
         document.getElementById('audit-page-buttons').innerHTML='';
         return;
     }
-    const totalPages=Math.ceil(rows.length/AUDIT_PER_PAGE);
+    const totalPages=Math.ceil(rows.length/auditPerPage);
     currentAuditPage=Math.max(1,Math.min(currentAuditPage,totalPages));
-    const start=(currentAuditPage-1)*AUDIT_PER_PAGE;
-    tbody.innerHTML=rows.slice(start,start+AUDIT_PER_PAGE).map(log=>{
+    const start=(currentAuditPage-1)*auditPerPage;
+    tbody.innerHTML=rows.slice(start,start+auditPerPage).map(log=>{
         const id=Number(log.id), validId=Number.isSafeInteger(id)&&id>0;
         const outcome=log.outcome || 'Not recorded';
         const color=outcome==='Failed'?'text-red-600 dark:text-red-400':outcome==='Succeeded'?'text-emerald-700 dark:text-emerald-400':'text-slate-600 dark:text-neutral-400';
@@ -137,11 +144,11 @@ function renderAuditTable() {
             <td class="p-3 text-xs break-words ${color}"><div class="hi-ledger-cell">${escapeText(outcome)}</div></td>
         </tr>`;
     }).join('');
-    pagination.classList.remove('hidden');
-    document.getElementById('audit-page-info').innerText=`Showing ${start+1} to ${Math.min(start+AUDIT_PER_PAGE,rows.length)} of ${rows.length} matching events`;
+    pagination.hidden = false;
+    document.getElementById('audit-page-info').innerText=`Showing ${start+1}–${Math.min(start+auditPerPage,rows.length)} of ${rows.length} matching events`;
     let buttons='';
-    const button=(page,label,selected=false,disabled=false)=>`<button ${disabled?'disabled':''} onclick="goToAuditPage(${page})" class="rounded-lg px-3 py-2 text-sm ${selected?'bg-slate-800 text-white dark:bg-white dark:text-black':'bg-slate-100 dark:bg-neutral-800'}">${label}</button>`;
-    buttons+=button(currentAuditPage-1,'Prev',false,currentAuditPage===1);
+    const button=(page,label,selected=false,disabled=false)=>`<button type="button" ${disabled?'disabled':''} ${selected?'aria-current="page"':''} ${typeof label==='number'?`aria-label="Page ${page}"`:''} onclick="goToAuditPage(${page})">${label}</button>`;
+    buttons+=button(currentAuditPage-1,'Previous',false,currentAuditPage===1);
     const first=Math.max(1,Math.min(currentAuditPage-2,totalPages-4));
     for(let page=first;page<=Math.min(totalPages,first+4);page++) buttons+=button(page,page,page===currentAuditPage);
     buttons+=button(currentAuditPage+1,'Next',false,currentAuditPage===totalPages);

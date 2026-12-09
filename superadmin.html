@@ -22,7 +22,7 @@
           HealthIntelTheme.toggle();
       }
     </script>
-    <link rel="stylesheet" href="assets/css/superadmin/superadmin-page.css?v=20261130-staff-guide" />
+    <link rel="stylesheet" href="assets/css/superadmin/superadmin-page.css?v=20261209-compact-pager" />
     <link rel="stylesheet" href="assets/css/shared/portal-responsive.css?v=20261120-loading">
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
     <link rel="stylesheet" href="assets/css/shared/mobile-portal-layout.css?v=20261119-scroll">
@@ -170,7 +170,13 @@
                         <tbody id="user-table-body" class="divide-y divide-slate-200 dark:divide-neutral-800"></tbody>
                     </table>
                 </div>
-                <div id="admin-account-pager" onclick="pageAdminAccounts(event)"></div>
+                <div id="admin-account-pager" class="hi-compact-pager" hidden onclick="pageAdminAccounts(event)">
+                    <div class="hi-compact-pager-summary">
+                        <label>Rows per page <select onchange="setAdminAccountsPageSize(this.value)"><option value="5">5</option><option value="10" selected>10</option><option value="15">15</option></select></label>
+                        <span id="admin-page-info" role="status"></span>
+                    </div>
+                    <nav id="admin-page-buttons" aria-label="Staff account pages"></nav>
+                </div>
             </div>
         </div>
 
@@ -213,9 +219,12 @@
                 </div>
                 
                 <!-- Pagination -->
-                <div id="audit-pagination" class="hidden flex justify-between items-center mt-6">
-                    <span class="text-sm text-slate-600 dark:text-neutral-400" id="audit-page-info"></span>
-                    <div class="flex gap-2" id="audit-page-buttons"></div>
+                <div id="audit-pagination" class="hi-compact-pager" hidden>
+                    <div class="hi-compact-pager-summary">
+                        <label>Rows per page <select onchange="setLedgerPageSize(this.value)"><option value="5">5</option><option value="10" selected>10</option><option value="15">15</option></select></label>
+                        <span id="audit-page-info" role="status"></span>
+                    </div>
+                    <nav id="audit-page-buttons" aria-label="Activity log pages"></nav>
                 </div>
             </div>
         </div>
@@ -317,8 +326,8 @@
     <script src="assets/js/superadmin/superadmin-health.js?v=20261129-system-health"></script>
     <script src="assets/js/shared/registration-review.js?v=20261115-centered-result"></script>
     <script src="assets/js/shared/staff-access.js?v=20261206-staff-onboarding"></script>
-    <script src="assets/js/superadmin/superadmin-users.js?v=20261206-staff-onboarding"></script>
-    <script src="assets/js/superadmin/superadmin-ledger.js?v=20261205-ledger-filters"></script>
+    <script src="assets/js/superadmin/superadmin-users.js?v=20261209-compact-pager"></script>
+    <script src="assets/js/superadmin/superadmin-ledger.js?v=20261209-compact-pager"></script>
     <script src="assets/js/superadmin/superadmin-backup.js?v=20261120-password-eyes"></script>
     <script src="assets/js/superadmin/superadmin-startup.js?v=20261124-fast-staff"></script>
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
