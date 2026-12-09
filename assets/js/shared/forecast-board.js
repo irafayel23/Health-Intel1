@@ -451,7 +451,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         return section;
     }
 
-    function seriesChart(container, dates, series, { split = dates.length, selected = -1, missingIndex = -1, intervals = [], intervalLevel = 80, formatCount = value => number(value, 4), comparisonIndex = -1, annotate = false, pairedTests = false, onSelect } = {}) {
+    function seriesChart(container, dates, series, { split = dates.length, selected = -1, missingIndex = -1, intervals = [], intervalLevel = 80, formatCount = value => number(value, 4), annotate = false, pairedTests = false, onSelect } = {}) {
         const width = Math.max(235, Math.floor(container.clientWidth));
         const height = container.classList.contains('prediction-performance-chart') ? 222 : Math.min(390, Math.max(268, Math.round(width * .31)));
         const left = 33, right = width - 22, top = annotate ? 35 : 20, bottom = height - 40;
@@ -533,7 +533,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 if (!Number.isFinite(value) || index === line.bridge) return;
                 const heading = monthLabel(dates[index], 'long');
                 const values = series.filter(other => index !== other.bridge && Number.isFinite(other.values[index]))
-                    .map(other => (index === comparisonIndex && other.comparisonLabel ? other.comparisonLabel : other.label) +
+                    .map(other => other.label +
                         ' · ' + formatCount(other.values[index]) + ' cases');
                 if (index === missingIndex) values.push('Actual report unavailable');
                 const interval = intervals[index - split];
@@ -541,15 +541,12 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     values.push('COM-Poisson ' + intervalLevel + '% interval · ' + interval.join('–') + ' cases');
                 }
                 const selectable = !!onSelect && line.className === 'predicted' && index >= split;
-                const observedComparison = line.className === 'study-comparison-recorded';
                 const studyPrediction = line.className === 'predicted';
                 const cx = x(index) + offset, cy = y(value);
-                const shape = observedComparison ? {d:'M'+cx+' '+(cy-5)+'L'+(cx+5)+' '+cy+'L'+cx+' '+(cy+5)+'L'+(cx-5)+' '+cy+'Z'}
-                    : {cx,cy,r:index === selected ? 6 : 4};
-                const dot = mark(observedComparison ? 'path' : 'circle', {...shape, class:'prediction-dot '+line.className, tabindex:0, role:'button',
+                const dot = mark('circle', {cx,cy,r:index === selected ? 6 : 4, class:'prediction-dot '+line.className, tabindex:0, role:'button',
                     'aria-label':[heading,...values].join(' · '),'data-point-index':index});
-                if (annotate && (observedComparison || (studyPrediction && spacing >= 40))) {
-                    const labelBelow = !observedComparison && cy < top+13;
+                if (annotate && studyPrediction && spacing >= 40) {
+                    const labelBelow = cy < top+13;
                     mark('text',{x:cx,y:cy+(labelBelow ? 17 : -10),'text-anchor':'middle',class:'prediction-value-label '+line.className,
                         'aria-hidden':'true'},number(Math.round(value)));
                 }
@@ -610,10 +607,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         $('calc').setAttribute('aria-labelledby', 'calc-title');
         $('drawer').setAttribute('aria-labelledby', 'prediction-drawer-title');
         const previous = usesMhoLayout ? null : data.previous_target;
-        const comparisonMonth = data.status === 'demonstration' && data.cutoff === '2026-11' ? shiftMonth(data.cutoff, 1) : null;
-        const hasStudyComparison = usesMhoLayout && comparisonMonth === data.targets[0]?.target;
-        let comparisonRequest;
-        let comparisonReports = [];
+        const startsInDecemberStudy = usesMhoLayout && data.status === 'demonstration' &&
+            data.cutoff === '2026-11' && data.targets[0]?.target === '2026-12';
         const periods = previous ? [previous, ...data.targets] : data.targets;
         const studyHistory = data.status === 'demonstration' || ['dataset-backed preview', 'study dataset preview'].includes(data.source);
         const rows = previous ? data.rows.map(row => ({ ...row, estimates: [row.previous_estimate, ...row.estimates] })) : data.rows;
@@ -630,7 +625,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         const selectedMonth = periods.findIndex(period => period.target === selection.target);
         const nextMonth = shiftMonth(new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7), 1);
         const upcoming = periods.findIndex(period => period.target === nextMonth && !period.outside);
-        let month = selectedMonth >= 0 ? selectedMonth : !hasStudyComparison && upcoming >= 0 ? upcoming : Number(!!previous);
+        let month = selectedMonth >= 0 ? selectedMonth : !startsInDecemberStudy && upcoming >= 0 ? upcoming : Number(!!previous);
         let view = tabNames.includes(selection.view) ? selection.view : 'Overview';
         let span = selection.span ?? 12, sort = selection.sort ?? true;
         const scopes = (d,p) => rows.filter(row => (d === allDiseases || row.disease === d) && (p === all || row.barangay === p));
@@ -691,20 +686,14 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 const split = dates.length;
                 dates.push(...periods.map(item => item.target));
                 const prediction = [...Array(split).fill(null), ...periods.map((_, i) => mean(selected, place, i))];
-                const comparison = comparisonValues();
-                const recordedKey = workspace.querySelector('[data-study-recorded-key]');
-                if (recordedKey) recordedKey.hidden = comparison.recorded == null;
-                const comparisonIndex = dates.indexOf(comparisonMonth);
-                if (split && !hasStudyComparison && Number.isFinite(prediction[split])) prediction[split-1] = values.at(-1);
+                if (split && !startsInDecemberStudy && Number.isFinite(prediction[split])) prediction[split-1] = values.at(-1);
                 const lines = [
                     {label:usesMhoLayout && studyHistory ? 'Study history' : 'Recorded', values, className:'recorded'},
-                    {label:'SARIMA prediction', comparisonLabel:'Full-month SARIMA study prediction', values:prediction, className:'predicted', bridge:split-1}
+                    {label:'SARIMA prediction', values:prediction, className:'predicted', bridge:split-1}
                 ];
-                if (comparisonIndex >= 0 && Number.isFinite(comparison.recorded)) lines.push({label:comparison.completeRecords ? 'Confirmed full-month count' : 'Cases in available barangay reports',
-                    className:'study-comparison-recorded', values:dates.map((_,i)=>i===comparisonIndex ? comparison.recorded : null)});
                 seriesChart(plot, dates, lines, {
                     split, selected: split + month, missingIndex: dates.indexOf(data.missing),
-                    comparisonIndex, annotate:usesMhoLayout,
+                    annotate:usesMhoLayout,
                     intervals: place === all || overviewAll ? [] : parts[0]?.estimates.map(e => usesMhoLayout ? e.probability?.range95 : e.probability?.range80) || [],
                     intervalLevel: usesMhoLayout ? 95 : 80,
                     ...(usesMhoLayout && { formatCount: value => number(value, 2) }),
@@ -1141,31 +1130,6 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 (overviewAll ? ' Scoring requires a saved prediction for every disease and barangay in the selected scope.' : '')+'</p></article>';
         }
 
-        function comparisonValues() {
-            const selectedPlaces = place === all ? places : [place];
-            const reports = selectedPlaces.map(name => comparisonReports.find(report => report.barangay === name));
-            const amounts = reports.map(report => report?.status === 'Unconfirmed' || !Number.isFinite(report?.cases) ? null
-                : overviewAll ? report.cases : report.counts?.[disease] ?? null);
-            const known = amounts.filter(Number.isFinite);
-            return { recorded:known.length ? known.reduce((sum, count) => sum + count, 0) : null,
-                completeRecords:reports.length > 0 && reports.every(report => report?.status === 'Confirmed') };
-        }
-
-        function loadComparisonReports() {
-            if (!hasStudyComparison || comparisonRequest) return;
-            const api = window.HealthIntel?.apiOrigin || 'http://localhost:3000';
-            const query = new URLSearchParams({period:comparisonMonth, disease:'all', barangay:'all', source:'operational'});
-            comparisonRequest = fetch(api + '/api/' + role + '/analytics/heatmap?' + query, {cache:'no-store', signal:AbortSignal.timeout(12000)})
-                .then(async response => {
-                    if (!response.ok) return;
-                    const result = await response.json();
-                    if (result.success && result.data?.period === comparisonMonth && Array.isArray(result.data.rows)) {
-                        comparisonReports = result.data.rows;
-                        if (workspace.isConnected) drawPlots();
-                    }
-                }).catch(() => {});
-        }
-
         function mhoOverview() {
             const active = periods[month];
             const ranked = ranking(place,month);
@@ -1193,8 +1157,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 predictionMonthCards() + '<div class="prediction-chart-dock" data-details="' + detailsVisible + '"><div class="prediction-chart-main">' +
                 '<div class="prediction-chart-toolbar"><div class="legend"><span class="prediction-history-key">' + (studyHistory ? 'Study history' : 'Recorded cases') + '</span><span class="prediction-sarima-key">SARIMA prediction</span>' +
                 (showIntervals ? '<span class="prediction-range-key">&#8597; COM-Poisson 95% prediction interval</span>' : '') +
-                (hasStudyComparison ? '<span class="study-comparison-recorded-key" data-study-recorded-key hidden>&#9670; ' +
-                    monthLabel(comparisonMonth,'long') + ' cases in reports</span>' : '') + '</div>' +
+                '</div>' +
                 select('History',[[12,'12 months'],[24,'24 months'],[60,'All months']],span,'span') + '</div>' +
                 '<div id="plot" class="prediction-plot" aria-label="Historical and predicted monthly case counts"></div>' +
                 '<div class="prediction-chart-selection">' + selectedMonthSummary + '</div></div>' + toggle +
@@ -1334,7 +1297,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const available = results.some(row => Number.isFinite(row.prediction));
             const display = (value, digits, unit = "") => Number.isFinite(value) ? number(value, digits) + unit : "Unavailable";
             const savedHorizons = new Set(scopes(selected, place).flatMap(row => row.performance.map(item => item.horizon)));
-            const horizons = (hasStudyComparison ? periods.map(period => period.horizon).filter(lead => savedHorizons.has(lead)) : [...savedHorizons]).sort((a,b) => a-b);
+            const horizons = (startsInDecemberStudy ? periods.map(period => period.horizon).filter(lead => savedHorizons.has(lead)) : [...savedHorizons]).sort((a,b) => a-b);
             const labels = [['Months ahead','horizon'],['Prediction availability','available'],['Within tolerance','tolerance'],
                 ['MAE','mae'],['RMSE','rmse'],['MAPE¹','mape']];
             const leadRows = horizons.map(lead => {
@@ -1408,7 +1371,6 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             $('root').innerHTML = content;
             if (view === 'Overview') {
                 if (detailsVisible || !usesMhoLayout) overviewDetails();
-                loadComparisonReports();
                 const toggle = $('toggleModels');
                 if (toggle) toggle.onclick = () => {
                     modelsOpen = !modelsOpen;

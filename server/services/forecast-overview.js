@@ -102,6 +102,8 @@ function createForecastDemo() {
 
 // Aggregate projection of the verified November 2026 study run.
 const MHO_STUDY_HASH = '13ef407e57eb507a4f6f5b5927eaa8714fb4b9e6dcf081b83e60a3b7f1a7ac8a';
+// December (lead time 1) extracted from the same frozen 47-month study run.
+const DECEMBER_CMP_HASH = 'c4a74185d68dc9c7d607b5400b07218e75c36d83455894b13bba173944111565';
 let mhoStudy;
 function mhoStudyOverview() {
     if (!mhoStudy) {
@@ -118,12 +120,29 @@ function mhoStudyOverview() {
         const firstTarget = H.shift(study.cutoff, 1);
         if (trace.cutoff !== study.cutoff || trace.model_version !== study.model_version || trace.dataset_version !== study.dataset_version)
             throw D.fail('The saved study calculation traces do not match the prediction version.', 503);
+        const cmpText = fs.readFileSync(path.join(__dirname, '../data/mho-study-cmp-2026-12.json'), 'utf8').replace(/\r\n/g, '\n');
+        if (crypto.createHash('sha256').update(cmpText).digest('hex') !== DECEMBER_CMP_HASH)
+            throw D.fail('The December study probabilities failed verification.', 503);
+        const december = JSON.parse(cmpText);
+        if (december.model_version !== study.model_version || december.dataset_version !== study.dataset_version ||
+            december.cutoff !== study.cutoff || december.target !== firstTarget || december.rows.length !== study.rows.length)
+            throw D.fail('The December probabilities do not match the saved study version.', 503);
+        const probabilities = new Map(december.rows.map(row => [H.keyFor(row.disease, row.barangay), row]));
+        if (probabilities.size !== study.rows.length)
+            throw D.fail('The December study probability scope is invalid.', 503);
         const rows = study.rows.map(row => {
             const firstStep = trace.rows[row.disease + '|' + row.barangay]?.steps[0];
             if (firstStep?.month !== firstTarget || !Number.isFinite(firstStep.mean))
                 throw D.fail('The saved first-month study prediction is unavailable.', 503);
-            const first = {target:firstTarget, horizon:1, status:'available', mean:Math.max(0, firstStep.mean),
-                lower:null, upper:null, probability:null, validation:'exploratory_probability'};
+            const mean = Math.max(0, firstStep.mean);
+            const probability = probabilities.get(H.keyFor(row.disease, row.barangay));
+            if (!probability || probability.target !== firstTarget || probability.horizon !== 1 ||
+                Math.abs(probability.mean - mean) > 1e-10)
+                throw D.fail('A December study probability does not match its SARIMA estimate.', 503);
+            const first = { target:firstTarget, horizon:1, status:'available', mean, lower:null, upper:null,
+                probability: { ...probabilityOf(probability), nu:probability.nu, zero:probability.probabilities[0],
+                    adjacent:probability.probabilities.slice(Math.max(0, probability.count-1), probability.count+2) },
+                validation:'exploratory_probability' };
             return { ...row, estimates:[first, ...row.estimates.slice(0, 2)] };
         });
         const targets = H.windowFrom(study.cutoff, firstTarget);

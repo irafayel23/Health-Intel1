@@ -151,12 +151,19 @@ test('automatic viewer selection replays the demo only with an opt-in and no pub
         assert.deepEqual(mho.targets.map(({target,horizon}) => [target,horizon]), [['2026-12',1],['2027-01',2],['2027-02',3]]);
         assert.equal(mho.rows.length, 70);
         assert.equal(mho.rows.flatMap(row => row.estimates).filter(estimate =>
-            Number.isFinite(estimate.mean) && Array.isArray(estimate.probability?.distribution)).length, 140);
+            Number.isFinite(estimate.mean) && Array.isArray(estimate.probability?.distribution)).length, 210);
         for (const [index, row] of mho.rows.entries()) {
             const saved = q1.rows[index];
             const december = studyTrace.rows[row.disease + '|' + row.barangay].steps[0];
             assert.equal(row.estimates[0].mean, Math.max(0, december.mean));
-            assert.equal(row.estimates[0].probability, null);
+            const p = row.estimates[0].probability;
+            const mass = p.distribution;
+            assert.equal(p.count, Math.round(december.mean));
+            assert.equal(p.exact, mass[p.count] || 0);
+            assert.ok(Math.abs(mass.reduce((total, value) => total + value, 0) - 1) < 1e-8);
+            assert.ok(Math.abs(mass.reduce((total, value, count) => total + count * value, 0) - december.mean) < 1e-8);
+            assert.ok(p.range95[0] <= p.range80[0] && p.range95[1] >= p.range80[1]);
+            assert.ok(p.nu > 0);
             assert.deepEqual(row.estimates.slice(1), saved.estimates.slice(0, 2));
             assert.deepEqual(row.history, saved.history);
             assert.deepEqual(row.performance, saved.performance);
