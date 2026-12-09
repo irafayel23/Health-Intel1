@@ -26,7 +26,7 @@
         const [year, month, day] = today.split('-').map(Number);
         const prior = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
         const finalDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-        return {current: today.slice(0, 7), prior, reviewWindow: day >= finalDay - 6};
+        return {current: today.slice(0, 7), prior, reviewWindow: day >= finalDay - 6, lastDay: day === finalDay};
     }
 
     async function request(selected, payload) {
@@ -47,8 +47,22 @@
 
     async function refreshAlert() {
         const id = ++alertId;
-        const {current, prior, reviewWindow} = calendar();
+        const {current, prior, reviewWindow, lastDay} = calendar();
         input.max = current;
+        if (lastDay) {
+            try {
+                const report = await request(current);
+                if (id !== alertId) return;
+                if (report.status === 'unsubmitted' || report.status === 'changed') {
+                    const title = monthLabel(current) + (report.status === 'changed' ? ' report changed.' : ' monthly report is due today.');
+                    const help = report.pending ? 'Resolve pending classifications before submitting.' : 'Review the latest totals before submitting.';
+                    setAlert(title, help, current);
+                    return;
+                }
+            } catch {
+                if (id !== alertId) return;
+            }
+        }
         if (prior >= input.min) {
             try {
                 const previous = await request(prior);
@@ -66,7 +80,7 @@
                 if (id !== alertId) return;
             }
         }
-        if (reviewWindow) setAlert('Review the ' + monthLabel(current) + ' monthly report.', 'You can submit it on the first day of the next month.', current);
+        if (reviewWindow && !lastDay) setAlert('Review the ' + monthLabel(current) + ' monthly report.', 'You can submit it on the last day of the month.', current);
         else setAlert('', '');
     }
 
@@ -101,11 +115,11 @@
         const label = report.barangay + ' · ' + monthLabel(report.month) + ' · ';
         if (confirmed) status.textContent = label + 'Confirmed by Admin.';
         else if (submitted) status.textContent = label + 'Submitted ' + timestamp(report.submitted_at) + ' · Awaiting Admin confirmation.';
-        else if (!report.closed) status.textContent = label + 'Review the case totals. Submission opens after the month ends.';
+        else if (!report.can_submit) status.textContent = label + 'Review the case totals. Submission opens on the last day of this month.';
         else if (report.pending) status.textContent = label + 'Resolve the pending classifications before submitting.';
         else if (changed) status.textContent = label + 'The report changed. Review the latest totals before resubmitting.';
         else status.textContent = label + 'Review the case totals before submitting.';
-        section.hidden = !report.closed || Boolean(report.pending) || submitted || confirmed;
+        section.hidden = !report.can_submit || Boolean(report.pending) || submitted || confirmed;
         send.textContent = changed ? 'Resubmit Monthly Report' : 'Submit Monthly Report';
         updateSend();
     }

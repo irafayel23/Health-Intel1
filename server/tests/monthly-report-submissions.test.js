@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { registerMonthlyReportSubmissions } = require('../routes/monthly-report-submissions');
 
-test('monthly report submission is scoped, closes at Philippine midnight and detects changes', async () => {
+test('monthly reports open on the last Philippine calendar day and detect later changes', async () => {
     const places = [{id:1,name:'Salvacion'}, {id:2,name:'Alegria'}];
     const cases = [
         {id:1, barangay:'Salvacion', date_recorded:'2026-12-31', disease:'Cough'},
@@ -12,7 +12,7 @@ test('monthly report submission is scoped, closes at Philippine midnight and det
     const saved = new Map();
     const confirmations = [];
     let writes = 0;
-    let clock = new Date('2026-12-31T15:59:59Z');
+    let clock = new Date('2026-12-30T15:59:59Z');
     const db = {
         async query(sql) {
             assert.match(sql, /information_schema/);
@@ -59,12 +59,16 @@ test('monthly report submission is scoped, closes at Philippine midnight and det
     assert.equal((await call('GET', bhwPath, admin)).status,403);
     const preview = (await call('GET', bhwPath, bhw)).body;
     assert.equal(preview.closed,false);
+    assert.equal(preview.can_submit,false);
     assert.equal(preview.barangay,'Salvacion');
     assert.equal(preview.counts.Cough,1);
     assert.equal(preview.counts.URTI,0);
     assert.deepEqual(preview.days,[{date:'2026-12-31',total:1,pending:0,other:0}]);
     assert.equal((await call('POST', bhwPath, bhw, {reviewed:true,digest:preview.digest})).status,400);
-    clock = new Date('2026-12-31T16:00:00Z');
+    clock = new Date('2026-12-30T16:00:00Z');
+    const finalDay = (await call('GET', bhwPath, bhw)).body;
+    assert.equal(finalDay.closed,false);
+    assert.equal(finalDay.can_submit,true);
     assert.equal((await call('POST', bhwPath, bhw, {digest:preview.digest})).status,400);
     assert.equal((await call('POST', bhwPath, bhw, {reviewed:true,digest:'outdated'})).status,409);
     const submitted = await call('POST', bhwPath, bhw, {reviewed:true,digest:preview.digest,barangay_id:2});
@@ -72,16 +76,20 @@ test('monthly report submission is scoped, closes at Philippine midnight and det
     assert.equal(saved.has(month + ':2'),false);
     assert.equal((await call('POST', bhwPath, bhw, {reviewed:true,digest:preview.digest})).body.status,'submitted');
     assert.equal(writes,1);
-    assert.equal((await call('GET', adminPath, admin)).body.data.find(r=>r.barangay==='Salvacion').submitted_total,1);
+    const inbox = (await call('GET', adminPath, admin)).body;
+    assert.equal(inbox.closed,false);
+    assert.equal(inbox.data.find(r=>r.barangay==='Salvacion').submitted_total,1);
 
     cases.push({id:3,barangay:'Salvacion',date_recorded:'2026-12-31',disease:'Cough',disease_review_status:'Pending'});
     const changed = (await call('GET', bhwPath, bhw)).body;
     assert.equal(changed.status,'changed');
     assert.equal(changed.pending,1);
     assert.equal((await call('POST', bhwPath, bhw, {reviewed:true,digest:changed.digest})).status,409);
+    clock = new Date('2026-12-31T16:00:00Z');
     cases.at(-1).disease_review_status = 'Recorded';
     const fresh = (await call('GET', bhwPath, bhw)).body;
     assert.equal((await call('POST', bhwPath, bhw, {reviewed:true,digest:fresh.digest})).body.submitted_total,2);
     confirmations.push({barangay:'Salvacion',digest:fresh.digest});
     assert.equal((await call('GET', bhwPath, bhw)).body.status,'confirmed');
+    assert.equal((await call('GET', adminPath, admin)).body.closed,true);
 });

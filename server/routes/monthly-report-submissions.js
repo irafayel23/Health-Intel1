@@ -1,6 +1,7 @@
 'use strict';
-const { month, currentMonth, closed, FIRST_REPORT_MONTH, BARANGAYS, summarize, fail } = require('../services/monthly-data');
+const { month, FIRST_REPORT_MONTH, BARANGAYS, summarize, fail } = require('../services/monthly-data');
 const { monthRows } = require('../services/monthly-report-counts');
+const { todayPeriod } = require('../services/report-periods');
 const { respond } = require('../services/service-errors');
 
 function registerMonthlyReportSubmissions(app, db, { now = () => new Date() } = {}) {
@@ -21,12 +22,16 @@ function registerMonthlyReportSubmissions(app, db, { now = () => new Date() } = 
         })().catch(error => { storage = undefined; throw error; });
     }
 
-    function period(value, allowCurrent) {
+    function period(value) {
         const selected = month(value);
-        if (selected < FIRST_REPORT_MONTH || selected > currentMonth(now())) {
+        if (selected < FIRST_REPORT_MONTH || selected > todayPeriod(now()).start.slice(0, 7)) {
             throw fail('Choose a month with operational reporting coverage.');
         }
-        return allowCurrent ? selected : closed(selected, now());
+        return selected;
+    }
+
+    function canSubmit(selected, today) {
+        return selected < today.end.slice(0, 7);
     }
 
     const route = (role, handler) => async (req, res) => {
@@ -81,21 +86,23 @@ function registerMonthlyReportSubmissions(app, db, { now = () => new Date() } = 
         });
         const [saved] = await submissions(selected, place.id);
         const confirmed = (await confirmations(selected)).get(place.name);
+        const today = todayPeriod(now());
         return {
             month: selected, ...current, days, ...receipt(saved, current, confirmed),
-            closed: selected < currentMonth(now())
+            closed: selected < today.start.slice(0, 7), can_submit: canSubmit(selected, today)
         };
     }
 
     const bhw = '/api/bhw/reports/monthly-submission';
     app.get(bhw, route('bhw', async req => {
-        const selected = period(req.query.month, true);
+        const selected = period(req.query.month);
         const place = await assignedBarangay(req.user);
         await ready();
         return bhwReport(selected, place);
     }));
     app.post(bhw, route('bhw', async req => {
-        const selected = period(req.body?.month, false);
+        const selected = period(req.body?.month);
+        if (!canSubmit(selected, todayPeriod(now()))) throw fail('Submission opens on the last day of the month in Philippine time.');
         if (req.body?.reviewed !== true) throw fail('Review and confirm the monthly case totals first.');
         const place = await assignedBarangay(req.user);
         await ready();
@@ -115,7 +122,9 @@ function registerMonthlyReportSubmissions(app, db, { now = () => new Date() } = 
     }));
 
     app.get('/api/admin/reports/monthly-submissions', route('admin', async req => {
-        const selected = period(req.query.month, false);
+        const selected = period(req.query.month);
+        const today = todayPeriod(now());
+        if (!canSubmit(selected, today)) throw fail('The inbox opens for this month on its last day.');
         await ready();
         const [[places], cases, saved, confirmed] = await Promise.all([
             db.execute('SELECT id,name FROM barangays'),
@@ -125,7 +134,7 @@ function registerMonthlyReportSubmissions(app, db, { now = () => new Date() } = 
         ]);
         const submitted = new Map(saved.map(row => [Number(row.barangay_id), row]));
         const ids = new Map(places.map(place => [place.name, Number(place.id)]));
-        return {month:selected, data: BARANGAYS.map(barangay => {
+        return {month:selected, closed:selected < today.start.slice(0, 7), data: BARANGAYS.map(barangay => {
             const current = summarize(cases, barangay);
             return {barangay, total:current.total, pending:current.pending,
                 ...receipt(submitted.get(ids.get(barangay)), current, confirmed.get(barangay))};
