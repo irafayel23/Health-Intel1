@@ -198,8 +198,9 @@ async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSiz
         conditions.push('i.barangay_id=?');
         params.push(positiveId(barangay,'barangay'));
     }
-    if (pageSize !== undefined && !['10','20','50'].includes(pageSize))
-        throw invalid('Choose 10, 20, or 50 referrals per page.');
+    const pageSizes = bhw ? ['5','10','15'] : ['10','20','50'];
+    if (pageSize !== undefined && !pageSizes.includes(pageSize))
+        throw invalid(bhw ? 'Choose 5, 10, or 15 visits per page.' : 'Choose 10, 20, or 50 referrals per page.');
     const limit = pageSize === undefined ? 20 : Number(pageSize);
     const offset = (page-1)*limit;
     const orderByView = {
@@ -210,10 +211,13 @@ async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSiz
     const order = patientHistory ? "i.visit_date DESC,i.id DESC" :
         (bhw && ['follow_up','today','past'].includes(status) ? orderByView.followups : !bhw && view && orderByView[view]) ||
         "(i.state IN ('saved','closed')),i.visit_date DESC,i.id DESC";
+    const milestones = ['sent_at','acknowledged_at','arrived_at','assessed_at','closed_at'];
+    // Interpret NOW() values in the MySQL session that owns their clock, before mysql2 converts DATETIME values.
+    const milestoneColumns = milestones.map(column => `UNIX_TIMESTAMP(i.${column}) AS ${column}`).join(',');
     // Older Azure user tables use a different collation from patient_intakes.
     const [rows] = await db.execute(`SELECT i.id,i.resident_id,i.barangay_id,i.source_case_id,i.state,
         DATE_FORMAT(i.visit_date,'%Y-%m-%d') AS visit_date,i.concern,i.destination,i.referral_reason,
-        i.sent_at,i.acknowledged_at,i.arrived_at,i.assessed_at,i.case_id,i.outcome,i.closed_at,
+        ${milestoneColumns},i.case_id,i.outcome,
         DATE_FORMAT(i.follow_up_due,'%Y-%m-%d') AS follow_up_due,i.follow_up_result,
         r.patient_name,b.name AS barangay_name
         ${bhw ? '' : ", i.assigned_mho, i.recorded_by AS referring_bhw_id, NULLIF(TRIM(CONCAT_WS(' ', owner.first_name, owner.last_name)), '') AS assigned_mho_name, (i.assigned_mho <=> ?) AS assigned_to_me"}
@@ -221,11 +225,17 @@ async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSiz
         ${bhw ? '' : 'LEFT JOIN users owner ON owner.system_id=CONVERT(i.assigned_mho USING utf8mb4) COLLATE utf8mb4_general_ci'}
         WHERE ${conditions.join(' AND ')} ORDER BY ${order} LIMIT ${limit+1} OFFSET ${offset}`,bhw ? params : [user.system_id,...params]);
     const result = { data:rows.slice(0,limit), has_more:rows.length>limit };
-    if (!bhw) {
+    for (const row of result.data) {
+        for (const column of milestones) {
+            if (row[column] !== null) row[column] = new Date(Number(row[column])*1000).toISOString();
+        }
+    }
+    if (!bhw || (bhw && !patientHistory && pageSize !== undefined)) {
         const [[{total}]] = await db.execute(`SELECT COUNT(*) AS total
             FROM patient_intakes i JOIN residents r ON r.id=i.resident_id JOIN barangays b ON b.id=i.barangay_id
             WHERE ${conditions.join(' AND ')}`,params);
         result.total_pages = Math.ceil(Number(total)/limit);
+        if (bhw) result.total = Number(total);
     }
     if (!bhw && result.data.some(row => row.state === 'arrived' && row.assigned_to_me)) {
         const [staff] = await db.execute(`SELECT system_id, NULLIF(TRIM(CONCAT_WS(' ', first_name, last_name)), '') AS name

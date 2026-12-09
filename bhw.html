@@ -23,7 +23,7 @@
 
     
     <!-- Separated CSS -->
-    <link rel="stylesheet" href="assets/css/bhw/bhw.css?v=20261209-monthly-submit" />
+    <link rel="stylesheet" href="assets/css/bhw/bhw.css?v=20261209-referral-pager" />
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261130-direct-slip" />
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -228,9 +228,17 @@
             <p data-referral-status role="status" class="bhw-visit-history-status"></p>
             <div class="bhw-visit-table">
               <div class="bhw-visit-columns" aria-hidden="true"><span>Patient</span><span>Visit date</span><span>Status</span></div>
-              <div data-referral-list class="hi-referral-list"></div>
+              <div data-referral-list class="hi-referral-list" tabindex="-1"></div>
             </div>
-            <div data-referral-pages class="hi-referral-pages"></div>
+            <div class="bhw-referral-pager" hidden>
+              <label>Rows per page
+                <select data-referral-page-size>
+                  <option value="5">5</option><option value="10" selected>10</option><option value="15">15</option>
+                </select>
+              </label>
+              <span data-referral-range role="status"></span>
+              <nav data-referral-pages aria-label="Visit and referral pages"></nav>
+            </div>
           </section>
         </section>
 
@@ -457,7 +465,7 @@
     <script src="assets/js/bhw/bhw-monthly-reminder.js?v=20261209-last-day"></script>
   <script src="assets/js/shared/pdf-export.js"></script>
   <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
-  <script src="assets/js/shared/patient-referrals.js?v=20261130-referral-cleanup"></script>
+  <script src="assets/js/shared/patient-referrals.js?v=20261209-referral-pager"></script>
   <script src="assets/js/bhw/bhw-dialogs.js?v=20261201-report-preview"></script>
     <script src="assets/js/shared/historical-reports.js?v=20261123-report-periods"></script>
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>

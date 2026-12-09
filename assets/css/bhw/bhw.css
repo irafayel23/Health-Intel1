@@ -916,6 +916,21 @@ body :is(.bhw-dashboard-popup, .bhw-dashboard-popup .swal2-html-container, .bhw-
 
 .bhw-visit-table { display: none; border: 1px solid hsl(var(--border)); border-radius: .75rem; overflow: hidden; }
 .bhw-visit-table:has(.bhw-visit-row) { display: block; }
+.bhw-referral-pager, .bhw-referral-pager nav {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .35rem;
+}
+.bhw-referral-pager { gap: .55rem; font-size: .8125rem; }
+.bhw-referral-pager[hidden] { display: none; }
+.bhw-referral-pager label { display: inline-flex; align-items: center; gap: .4rem; }
+.bhw-referral-pager nav { margin-inline-start: auto; }
+.bhw-referral-pager :is(button, select) {
+    min-width: 2rem; min-height: 2rem; padding: .25rem .45rem; border: 1px solid hsl(var(--border));
+    border-radius: .375rem; color: hsl(var(--foreground)); font: inherit;
+}
+.bhw-referral-pager select, .bhw-referral-pager button:not(:disabled):hover { background: hsl(var(--muted)); }
+.bhw-referral-pager button[aria-current="page"],
+.bhw-referral-pager button[aria-current="page"]:hover { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.bhw-referral-pager button:disabled { opacity: .55; }
 .bhw-visit-table .hi-referral-list { gap: 0; }
 .bhw-visit-columns, .bhw-visit-row {
   display: grid;

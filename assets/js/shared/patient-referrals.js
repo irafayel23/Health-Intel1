@@ -20,7 +20,11 @@
         parent.append(node);
         return node;
     }
-    const formatDate=value=>new Date(value).toLocaleString('en-PH',{timeZone:'Asia/Manila'});
+    const referralTime = new Intl.DateTimeFormat('en-PH',{
+        timeZone:'Asia/Manila',month:'short',day:'numeric',year:'numeric',
+        hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true
+    });
+    const formatDate=value=>referralTime.format(new Date(value))+' PHT';
     const formatDay=value=>new Date(value+'T00:00:00Z').toLocaleDateString('en-PH',
         {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
     const buttonStyle='hi-referral-action';
@@ -34,6 +38,9 @@
         const status=find('[data-referral-status]');
         const list=find('[data-referral-list]');
         const pages=find('[data-referral-pages]');
+        const pageSize=find('[data-referral-page-size]');
+        const pager=pageSize?.closest('.bhw-referral-pager');
+        const range=find('[data-referral-range]');
         const visitError=visitDialog?.querySelector('[data-visit-error]');
         let page=firstPage,revision=0,assignmentStaff=[];
         function action(parent,label,run,errorStatus=status) {
@@ -222,10 +229,34 @@
             if (typeof referral==='string') status.textContent=referral;
             else add(status,'span',stateLabel(referral),'hi-referral-badge').dataset.state=referral.state;
         }
+        function renderBhwPages(result) {
+            const limit=Number(pageSize.value);
+            range.textContent=result.total
+                ? 'Showing '+((page-1)*limit+1)+'–'+((page-1)*limit+result.data.length)+' of '+result.total+' visits'
+                : 'Showing 0 visits';
+            pager.hidden=false;
+            const total=Math.max(1,result.total_pages);
+            const first=Math.max(1,Math.min(page-2,total-4));
+            function pageButton(label,target,disabled=false) {
+                const button=add(pages,'button',label);
+                button.type='button';
+                button.disabled=disabled;
+                button.dataset.referralPage=target;
+                return button;
+            }
+            pageButton('Previous',page-1,page===1);
+            for(let number=first;number<=Math.min(total,first+4);number++){
+                const button=pageButton(number,number);
+                button.setAttribute('aria-label','Page '+number);
+                if(number===page)button.setAttribute('aria-current','page');
+            }
+            pageButton('Next',page+1,page===total);
+        }
         async function load(reset=false,targetPage=reset?1:page) {
             if(reset){page=1;list.replaceChildren();pages.replaceChildren();}
             const current=++revision;
             const query=new URLSearchParams({page:targetPage,...filters()});
+            if(pageSize)query.set('page_size',pageSize.value);
             status.textContent=patientHistory?'Loading visits…':'Loading…';
             if(targetPage===1)summarize();
             list.setAttribute('aria-busy','true');
@@ -233,7 +264,7 @@
                 const result=await request(base+'?'+query);
                 if(!root.isConnected||revision!==current)return;
                 if(!result.data.length&&targetPage>1)
-                    return load(false,mho?Math.max(1,Math.min(targetPage-1,result.total_pages||1)):targetPage-1);
+                    return load(false,Math.max(1,Math.min(targetPage-1,result.total_pages ?? targetPage-1)));
                 const focusedVisit=visitDialog ? document.activeElement?.closest('.bhw-visit-row')?.dataset.visitId : null;
                 page=targetPage;
                 list.replaceChildren();pages.replaceChildren();
@@ -244,6 +275,8 @@
                 if(focusedVisit)(list.querySelector('button[data-visit-id="'+focusedVisit+'"]')||refresh).focus({preventScroll:true});
                 if(mho){
                     if(result.total_pages>1)renderMhoPages(pages,page,Math.max(page,result.total_pages),'Referral pages');
+                } else if(pageSize) {
+                    renderBhwPages(result);
                 } else {
                     if(page>1)action(pages,'Previous',()=>load(false,page-1)).setAttribute('aria-label','Previous page');
                     if(result.has_more)action(pages,'Next',()=>load(false,page+1)).setAttribute('aria-label','Next page');
@@ -258,6 +291,14 @@
                 if(revision===current)list.setAttribute('aria-busy','false');
             }
         }
+        pageSize?.addEventListener('change',()=>load(true));
+        if(pageSize)pages.addEventListener('click',async event=>{
+            const button=event.target.closest('[data-referral-page]');
+            if(!button||button.disabled||button.getAttribute('aria-current')==='page'||list.getAttribute('aria-busy')==='true')return;
+            if(await load(false,Number(button.dataset.referralPage))){
+                pages.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
+            }
+        });
         if(mho)pages.addEventListener('click',async event=>{
             const button=event.target.closest('[data-mho-page]');
             if(!button||button.disabled||button.getAttribute('aria-current')==='page'||list.getAttribute('aria-busy')==='true')return;

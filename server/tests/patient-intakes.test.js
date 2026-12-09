@@ -137,7 +137,14 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         assert.deepEqual(await counts(),{to_issue:1,to_acknowledge:0,to_assess:0,to_complete:0});
         const receive=action=>request('mho','/mho/referrals/'+saved.id,'PUT',{action});
         assert.equal((await receive('arrive')).status,409);
+        const beforeIssue=Date.now();
         assert.equal((await receive('issue')).status,200);
+        for(const [role,path] of [['bhw',profilePath],['mho','/mho/referrals?view=incoming']]) {
+            const row=(await request(role,path)).data.find(item=>item.id===saved.id);
+            assert.match(row.sent_at,/Z$/);
+            assert.ok(Date.parse(row.sent_at)>=beforeIssue-1000 && Date.parse(row.sent_at)<=Date.now(),row.sent_at);
+            assert.equal(row.acknowledged_at,null);
+        }
         assert.equal((await counts()).to_acknowledge,1);
         assert.equal((await receive('acknowledge')).status,200);
         assert.deepEqual(await counts(),{to_issue:0,to_acknowledge:0,to_assess:0,to_complete:0});
@@ -273,6 +280,14 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         assert.equal(nextPage.has_more,false);
         assert.deepEqual([...firstPage.data,...nextPage.data].map(item=>item.id),largePage.data.map(item=>item.id));
         assert.equal((await request('mho','/mho/referrals?page_size=1000')).status,400);
+        const bhwFirst=await request('bhw','/bhw/intakes?status=open&page_size=5');
+        const bhwNext=await request('bhw','/bhw/intakes?status=open&page_size=5&page=2');
+        const bhwAll=await request('bhw','/bhw/intakes?status=open&page_size=15');
+        assert.equal(bhwFirst.data.length,5);
+        assert.equal(bhwFirst.total_pages,3);
+        assert.equal(bhwFirst.total,bhwAll.data.length);
+        assert.deepEqual([...bhwFirst.data,...bhwNext.data].map(item=>item.id),bhwAll.data.slice(0,10).map(item=>item.id));
+        assert.equal((await request('bhw','/bhw/intakes?page_size=1000')).status,400);
     } finally { await f.close(); }
 });
 
