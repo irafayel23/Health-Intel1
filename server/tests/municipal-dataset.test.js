@@ -68,9 +68,9 @@ test('MHO organizes descriptive panels into four views and keeps Predictions',()
     const analytics=html.slice(html.indexOf('id="view-analytics"'),html.indexOf('id="daily-bhw-template"'));
     assert.equal((analytics.match(/<select\b/g)||[]).length,4);
     assert.doesNotMatch(analytics,/dashboard barangay|Same as page filter/i);
-    assert.equal((analytics.match(/class="mho-chart-takeaway"/g)||[]).length,7);
+    assert.equal((analytics.match(/class="mho-chart-takeaway"/g)||[]).length,10);
     assert.doesNotMatch(analytics, /How to read these charts|Export CSV|descriptive-export/);
-    for (const [chart, note] of [['season','heatmap'], ['diseases','diseases'], ['years','years'], ['barangays','barangays'], ['matrix','matrix'], ['trends','trends']]) {
+    for (const [chart, note] of [['trajectory','trajectory'], ['stats','stats'], ['year-table','year-table'], ['season','heatmap'], ['diseases','diseases'], ['years','years'], ['barangays','barangays'], ['matrix','matrix'], ['trends','trends']]) {
         const panel = analytics.slice(analytics.indexOf('id="descriptive-' + chart + '"'));
         const footer = panel.slice(0, panel.indexOf('</footer>'));
         assert.match(footer, /<footer class="mho-descriptive-panel-body mho-descriptive-reading"/);
@@ -116,6 +116,9 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
     assert.equal(get('descriptive-view-overview').hidden,true);
     assert.equal(get('descriptive-view-seasonality').hidden,false);
     assert.match(get('descriptive-heatmap-takeaway').textContent, /190 cases in August 2023/);
+    assert.match(get('descriptive-trajectory-takeaway').textContent, /peak was 190 cases in August 2023.*November 2026 had 118 cases, down from 132 cases in October 2026/);
+    assert.match(get('descriptive-stats-takeaway').textContent, /median was 138 cases.*middle half/);
+    assert.match(get('descriptive-year-table-takeaway').textContent, /Cough had the highest count in January–November 2026 at 348 cases/);
     assert.match(get('descriptive-season-takeaway').textContent, /January–November.*highest monthly average/);
     assert.match(get('descriptive-diseases-takeaway').textContent, /Cough.*1,421 cases.*22%/);
     assert.match(get('descriptive-years-takeaway').textContent, /1,450 cases in January–November 2026/);
@@ -153,6 +156,7 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
     click({disease:'Cough'});
     assert.equal(yearly().data.labels.join(','),'Cough');
     assert.match(get('descriptive-years-takeaway').textContent, /^Cough had /);
+    assert.match(get('descriptive-trajectory-takeaway').textContent, /November 2026 had 30 cases, down from 33 cases/);
     assert.match(get('descriptive-summary').innerHTML,/1,421/);
     assert.equal(get('descriptive-disease').value,'Cough');
     assert.match(get('descriptive-share-scope').textContent, /Cough/);
@@ -187,15 +191,18 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
         get('filter-month').value=month;
         window.updateDynamicChart();
         assert.ok(get('descriptive-summary').innerHTML.includes('<strong>' + cases + '</strong>'));
+        assert.match(get('descriptive-trajectory-takeaway').textContent, /one covered month/);
+        assert.match(get('descriptive-stats-takeaway').textContent, /at least two months/);
         assert.match(get('descriptive-season-readout').textContent, /2026 count is synthetic/);
     }
     get('filter-month').value='12';
     window.updateDynamicChart();
     assert.match(get('descriptive-status').textContent,/No historical coverage/);
-    for (const name of ['diseases', 'barangays', 'matrix']) {
+    for (const name of ['diseases', 'barangays', 'matrix', 'trajectory', 'stats']) {
         assert.equal(get('descriptive-' + name + '-takeaway').textContent, 'No historical coverage for this period.');
     }
     assert.match(get('descriptive-summary').innerHTML, /<strong>—<\/strong>/);
+    assert.match(get('descriptive-year-table-takeaway').textContent, /No historical coverage for December 2026/);
     assert.equal((get('descriptive-matrix').innerHTML.match(/class="mho-heatmap-missing"/g)||[]).length,70);
     assert.match(get('descriptive-heatmap').innerHTML, /aria-label="November · 2023 · 141 cases"[^>]*>141<\/button>/);
     assert.match(get('descriptive-heatmap').innerHTML, /data-heat-readout/);

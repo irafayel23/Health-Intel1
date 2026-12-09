@@ -24,7 +24,7 @@
     <meta name="description" content="Health-Intel Epidemiological Profiling System" />
     <title>Portal | HEALTH-INTEL</title>
     <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261204-rows-per-page" />
-    <link rel="stylesheet" href="assets/css/mho/descriptive-analytics.css?v=20261209-mun-overview">
+    <link rel="stylesheet" href="assets/css/mho/descriptive-analytics.css?v=20261209-mun-takeaways">
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261208-heat-view-parity" />
     <link
       rel="stylesheet"
@@ -163,6 +163,7 @@
                   <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-trajectory-title">
                     <header class="mho-descriptive-panel-head"><h2 id="descriptive-trajectory-title">Monthly case trend</h2><p id="descriptive-trajectory-context"></p></header>
                     <div class="mho-descriptive-panel-body"><div id="descriptive-trajectory"></div></div>
+                    <footer class="mho-descriptive-panel-body mho-descriptive-reading"><div><h3>Peak and latest counts</h3><p id="descriptive-trajectory-takeaway" class="mho-chart-takeaway"></p></div></footer>
                   </section>
                   <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-disease-title">
                     <header class="mho-descriptive-panel-head"><h2 id="descriptive-disease-title">Cases by disease</h2><p id="descriptive-disease-scope"></p></header>
@@ -176,6 +177,7 @@
                     <button type="button" id="descriptive-stats-guide" class="mho-descriptive-action" aria-haspopup="dialog">Explain statistics</button>
                   </header>
                   <div class="mho-descriptive-panel-body" id="descriptive-stats"></div>
+                  <footer class="mho-descriptive-panel-body mho-descriptive-reading"><div><h3>Typical month</h3><p id="descriptive-stats-takeaway" class="mho-chart-takeaway"></p></div></footer>
                 </section>
               </div>
               <div id="descriptive-view-seasonality" class="mho-descriptive-content" role="tabpanel" aria-labelledby="descriptive-tab-seasonality" hidden>
@@ -238,6 +240,7 @@
                 <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-year-table-title">
                   <header class="mho-descriptive-panel-head"><h2 id="descriptive-year-table-title">Year comparison by disease</h2></header>
                   <div class="mho-descriptive-panel-body" id="descriptive-year-table"></div>
+                  <footer class="mho-descriptive-panel-body mho-descriptive-reading"><div><h3>Latest year by disease</h3><p id="descriptive-year-table-takeaway" class="mho-chart-takeaway"></p></div></footer>
                 </section>
               </div>
               <div id="descriptive-view-barangays" class="mho-descriptive-barangay-layout" role="tabpanel" aria-labelledby="descriptive-tab-barangays" hidden>
@@ -588,7 +591,7 @@
     </script>
     <script src="assets/js/mho/mho-shell.js?v=20261204-rows-per-page"></script>
     <script src="assets/js/mho/municipal-dataset.js?v=20261118-chart-month"></script>
-    <script src="assets/js/mho/mho-analytics.js?v=20261209-mun-overview"></script>
+    <script src="assets/js/mho/mho-analytics.js?v=20261209-mun-takeaways"></script>
     <script src="assets/js/mho/mho-daily-bhw.js?v=20261126-referral-workspace"></script>
     <script src="assets/js/mho/mho-reports.js?v=20261204-combined-report"></script>
     <script src="assets/js/shared/historical-reports.js?v=20261123-report-periods"></script>

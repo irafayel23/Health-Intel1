@@ -70,9 +70,7 @@
     background: var(--descriptive-card); color: var(--descriptive-accent-text);
     box-shadow: inset 0 -2px var(--descriptive-accent);
 }
-.mho-descriptive-overview-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-items: stretch; }
-.mho-descriptive-overview-grid .mho-descriptive-panel { display: flex; flex-direction: column; }
-.mho-descriptive-overview-grid .mho-descriptive-reading { margin-top: auto; }
+.mho-descriptive-overview-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-items: start; }
 #descriptive-trajectory .mho-descriptive-chart { height: clamp(16rem,32vh,24rem); }
 #descriptive-stats table :is(th,td) { white-space: nowrap; }
 #descriptive-stats table th:first-child { white-space: normal; }

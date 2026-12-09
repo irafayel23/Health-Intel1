@@ -73,7 +73,7 @@ function selectedAnalyticsFilters() {
         for (const [canvas, instance] of charts) if (current.contains(canvas)) instance.resize();
     }
 
-    function renderOverview(indexes, groups, filters, disease) {
+    function renderOverview(indexes, groups, filters, disease, stats) {
         const periods = indexes.map(index => dataset.months[index]);
         const counts = indexes.map(index => count(groups, [index]));
         const periodLabels = periods.map(period => monthLabel(period));
@@ -82,6 +82,28 @@ function selectedAnalyticsFilters() {
         byId('descriptive-trajectory-context').textContent = scope + ' · ' + coverage;
         byId('descriptive-stats-context').textContent = scope + ' · ' + coverage;
         byId('descriptive-disease-scope').textContent = scopeLabel(filters) + ' · Select a disease to update the overview';
+        const unavailable = 'No historical coverage for this period.';
+        let trendTakeaway = unavailable;
+        if (periods.length === 1) {
+            trendTakeaway = `${periodLabels[0]} had ${casesLabel(counts[0])}. This selection has one covered month.`;
+        } else if (periods.length > 1) {
+            const peakIndex = counts.indexOf(stats.max);
+            const latest = counts.at(-1);
+            const prior = counts.at(-2);
+            const recent = latest === prior
+                ? `${periodLabels.at(-1)} matched ${periodLabels.at(-2)} at ${casesLabel(latest)}.`
+                : `${periodLabels.at(-1)} had ${casesLabel(latest)}, ${latest > prior ? 'up' : 'down'} from ${casesLabel(prior)} in ${periodLabels.at(-2)}.`;
+            trendTakeaway = stats.max === stats.min ? `Every covered month had ${casesLabel(stats.max)}.`
+                : `The peak was ${casesLabel(stats.max)} in ${periodLabels[peakIndex]}. ${recent}`;
+        }
+        takeaway('trajectory', trendTakeaway);
+        let statisticsTakeaway = unavailable;
+        if (stats.n === 1) {
+            statisticsTakeaway = `The only covered month had ${casesLabel(stats.total)}. Standard deviation needs at least two months.`;
+        } else if (stats.n > 1) {
+            statisticsTakeaway = `The median was ${casesLabel(stats.median)}. Q1 to Q3 spans ${decimal(stats.q1)} to ${decimal(stats.q3)} cases and describes the middle half of monthly counts.`;
+        }
+        takeaway('stats', statisticsTakeaway);
         const target = byId('descriptive-trajectory');
         if (periods.length) {
             chart(target, {
@@ -94,15 +116,13 @@ function selectedAnalyticsFilters() {
             target.textContent = 'No historical coverage for this selection.';
         }
         const labels = disease === 'all' ? dataset.diseases : [disease];
-        const summaryRow = (name, values) => {
-            const {n,total,mean,median,sd,q1,q3,min,max} = monthlyStatistics(values);
-            return [name,n,total,mean,median,sd,q1,q3,min,max];
-        };
+        const summaryRow = (name, {n,total,mean,median,sd,q1,q3,min,max}) =>
+            [name,n,total,mean,median,sd,q1,q3,min,max];
         const diseaseRows = labels.map(name => {
             const subset = groups.filter(group => group.disease === name);
-            return summaryRow(name, indexes.map(index => count(subset, [index])));
+            return summaryRow(name, monthlyStatistics(indexes.map(index => count(subset, [index]))));
         });
-        const rows = disease === 'all' ? [summaryRow('All study diseases', counts), ...diseaseRows] : diseaseRows;
+        const rows = disease === 'all' ? [summaryRow('All study diseases', stats), ...diseaseRows] : diseaseRows;
         byId('descriptive-stats').innerHTML = rows.length
             ? table(statisticsHeaders, rows.map(([name, ...values]) => [escape(name), ...values.map(decimal)]), 'Monthly case statistics')
             : '';
@@ -378,6 +398,17 @@ function selectedAnalyticsFilters() {
             yearTakeaway += ` That was ${change} compared with the same months in ${earlierYear} (${casesLabel(before)}).`;
         }
         takeaway('years', yearTakeaway);
+        const highestLatest = Math.max(...series.map(row => row.counts.at(-1)));
+        const latestLeaders = series.filter(row => row.counts.at(-1) === highestLatest).map(row => row.disease);
+        const latestPeriod = `${comparisonMonths} ${latestYear}`;
+        let tableTakeaway = `No historical coverage for ${latestPeriod}.`;
+        if (after === 0) {
+            tableTakeaway = `The displayed diseases had zero cases in ${latestPeriod}.`;
+        } else if (after > 0) {
+            tableTakeaway = series.length === 1 ? yearTakeaway
+                : `${names.format(latestLeaders)} ${latestLeaders.length === 1 ? 'had the highest count' : 'tied for the highest count'} in ${latestPeriod} at ${casesLabel(highestLatest)}${latestLeaders.length > 1 ? ' each' : ''}.`;
+        }
+        takeaway('year-table', tableTakeaway);
         const yearColors = ['#94a3b8', '#3278ec', '#0f766e', '#c8780a'];
         const readout = byId('descriptive-year-readout');
         const describe = ({disease, counts}) => {
@@ -562,7 +593,7 @@ function selectedAnalyticsFilters() {
         }).join('');
         byId('descriptive-median-details').onclick = () => showMedianDetails(stats);
         byId('descriptive-stats-guide').onclick = () => showStatisticsGuide(stats);
-        renderOverview(indexes, diseases, filters, disease);
+        renderOverview(indexes, diseases, filters, disease, stats);
         renderMonthlyPanel();
         renderDiseasePanel();
         renderBarangayComparison();
