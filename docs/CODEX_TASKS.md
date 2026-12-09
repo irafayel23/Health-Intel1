@@ -1,5 +1,7 @@
 # Shared Codex task tracker
 
+> 2026-12-09 (Asia/Manila) | Identity unconfirmed | MONTHLY-INBOX-CURRENT-MONTH | Allowed Admin to select and preview the current reporting month before the BHW submission window. The page labels counts to date and keeps confirmation unavailable until the reporting month closes. Extended endpoint regression tests for the preview and closing-date boundaries. Writer released.
+
 > 2026-12-09 (Asia/Manila) | Identity unconfirmed | MONTHLY-INBOX-RECOVERY | Fixed full-width Admin inbox controls and hid the empty table on failed requests. Monthly submission receipts use the existing audit store so the application does not need runtime DDL privileges. Read any earlier dedicated-table receipts when present. Focused API and portal tests passed, and Chrome verified the error and retry layouts at two widths. Writer released.
 
 > 2026-12-09 (Asia/Manila) | Identity unconfirmed | BHW-MONTHLY-LAST-DAY | User corrected monthly submission timing. BHW can now submit from the last Philippine calendar day, including February 29 in leap years. Admin can see the submission in Report Management and confirms only after the month closes. A later case correction marks an existing receipt as changed. Focused API tests and two Chrome widths passed. Writer released.

@@ -124,7 +124,6 @@ function registerMonthlyReportSubmissions(app, db, { now = () => new Date() } = 
     app.get('/api/admin/reports/monthly-submissions', route('admin', async req => {
         const selected = period(req.query.month);
         const today = todayPeriod(now());
-        if (!canSubmit(selected, today)) throw fail('The inbox opens for this month on its last day.');
         const [[places], cases, saved, confirmed] = await Promise.all([
             db.execute('SELECT id,name FROM barangays'),
             monthRows(db, selected),
@@ -133,7 +132,7 @@ function registerMonthlyReportSubmissions(app, db, { now = () => new Date() } = 
         ]);
         const submitted = new Map(saved.map(row => [Number(row.barangay_id), row]));
         const ids = new Map(places.map(place => [place.name, Number(place.id)]));
-        return {month:selected, closed:selected < today.start.slice(0, 7), data: BARANGAYS.map(barangay => {
+        return {month:selected, closed:selected < today.start.slice(0, 7), can_submit:canSubmit(selected, today), data: BARANGAYS.map(barangay => {
             const current = summarize(cases, barangay);
             return {barangay, total:current.total, pending:current.pending,
                 ...receipt(submitted.get(ids.get(barangay)), current, confirmed.get(barangay))};

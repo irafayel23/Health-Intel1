@@ -12,8 +12,11 @@
         const today = HealthIntelDate.todayInManila();
         const [year, current, day] = today.split('-').map(Number);
         const finalDay = new Date(Date.UTC(year, current, 0)).getUTCDate();
-        month.max = day === finalDay ? today.slice(0, 7) : new Date(Date.UTC(year, current - 2, 1)).toISOString().slice(0, 7);
-        if (!month.value) month.value = month.max;
+        month.max = today.slice(0, 7);
+        if (!month.value) {
+            month.value = day === finalDay ? month.max
+                : new Date(Date.UTC(year, current - 2, 1)).toISOString().slice(0, 7);
+        }
     }
 
     async function refresh() {
@@ -34,7 +37,8 @@
             if (id !== requestId) return;
             if (!response.ok) throw Error(result.error || 'Monthly submissions unavailable.');
             review.disabled = !result.closed;
-            const labels = {confirmed:'Confirmed by Admin',submitted:'Submitted',changed:'Cases changed · Needs review',unsubmitted:'Awaiting BHW submission'};
+            const labels = {confirmed:'Confirmed by Admin',submitted:'Submitted',changed:'Cases changed · Needs review',
+                unsubmitted:result.can_submit ? 'Awaiting BHW submission' : 'Open for review'};
             const format = new Intl.DateTimeFormat('en-PH', {dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Manila'});
             for (const row of result.data) {
                 const tr = document.createElement('tr');
@@ -51,9 +55,11 @@
                 body.append(tr);
             }
             table.hidden = false;
-            status.textContent = result.data.filter(row => row.submitted_at && row.status !== 'changed').length +
-                ' of ' + result.data.length + ' barangays have a current BHW submission.' +
-                (result.closed ? '' : ' Admin confirmation opens after the month closes.');
+            status.textContent = result.can_submit
+                ? result.data.filter(row => row.submitted_at && row.status !== 'changed').length +
+                    ' of ' + result.data.length + ' barangays have a current BHW submission.' +
+                    (result.closed ? '' : ' Admin confirmation opens after the month closes.')
+                : 'Counts so far. BHW submission opens on the last day of the month. Admin confirmation opens after the month closes.';
         } catch (error) {
             if (id === requestId) {
                 status.textContent = error.message;

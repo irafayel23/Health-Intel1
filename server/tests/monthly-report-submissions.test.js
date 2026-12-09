@@ -70,6 +70,11 @@ test('monthly reports open on the last Philippine calendar day and detect later 
     assert.equal(preview.counts.Cough,1);
     assert.equal(preview.counts.URTI,0);
     assert.deepEqual(preview.days,[{date:'2026-12-31',total:1,pending:0,other:0}]);
+    const currentMonthInbox = await call('GET', adminPath, admin);
+    assert.equal(currentMonthInbox.status,200);
+    assert.equal(currentMonthInbox.body.closed,false);
+    assert.equal(currentMonthInbox.body.can_submit,false);
+    assert.equal(currentMonthInbox.body.data.find(r=>r.barangay==='Salvacion').total,1);
     assert.equal((await call('POST', bhwPath, bhw, {reviewed:true,digest:preview.digest})).status,400);
     clock = new Date('2026-12-30T16:00:00Z');
     const finalDay = (await call('GET', bhwPath, bhw)).body;
@@ -84,6 +89,7 @@ test('monthly reports open on the last Philippine calendar day and detect later 
     assert.equal(writes,1);
     const inbox = (await call('GET', adminPath, admin)).body;
     assert.equal(inbox.closed,false);
+    assert.equal(inbox.can_submit,true);
     assert.equal(inbox.data.find(r=>r.barangay==='Salvacion').submitted_total,1);
     const legacy = (await call('GET', bhwPath, {...bhw,barangay_id:2})).body;
     legacyTable = true;
