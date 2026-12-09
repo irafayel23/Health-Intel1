@@ -59,16 +59,16 @@ test('month selection matches recorded dates across the dataset panels and live 
     assert.deepEqual(caseWhere(december,{includeYear:false}).params,[]);
 });
 
-test('MHO exposes the requested descriptive panels without prototype controls and keeps Predictions',()=>{
+test('MHO organizes descriptive panels into four views and keeps Predictions',()=>{
     const html=fs.readFileSync(require('node:path').join(__dirname,'../../mho.html'),'utf8');
     for (const id of ['descriptive-heatmap','descriptive-season','descriptive-diseases','descriptive-years',
-        'descriptive-barangays','descriptive-matrix','descriptive-mix','descriptive-trends']) assert(html.includes('id="'+id+'"'),id);
+        'descriptive-barangays','descriptive-matrix','descriptive-share-scope','descriptive-trends']) assert(html.includes('id="'+id+'"'),id);
     assert.match(html, /id="mho-descriptive-title">Mun\. Analytics<\/h1>/);
     assert.match(html, /data-forecast-board="mho"/);
     const analytics=html.slice(html.indexOf('id="view-analytics"'),html.indexOf('id="daily-bhw-template"'));
     assert.equal((analytics.match(/<select\b/g)||[]).length,4);
     assert.doesNotMatch(analytics,/dashboard barangay|Same as page filter/i);
-    assert.equal((analytics.match(/class="mho-chart-takeaway"/g)||[]).length,8);
+    assert.equal((analytics.match(/class="mho-chart-takeaway"/g)||[]).length,7);
     assert.doesNotMatch(analytics, /How to read these charts/);
     for (const [chart, note] of [['season','heatmap'], ['diseases','diseases'], ['years','years'], ['barangays','barangays'], ['matrix','matrix'], ['trends','trends']]) {
         const panel = analytics.slice(analytics.indexOf('id="descriptive-' + chart + '"'));
@@ -76,8 +76,10 @@ test('MHO exposes the requested descriptive panels without prototype controls an
         assert.match(footer, /<footer class="mho-descriptive-panel-body mho-descriptive-reading"/);
         assert.ok(footer.includes('id="descriptive-' + note + '-takeaway"'));
     }
-    assert.doesNotMatch(analytics, /Barangay × disease matrix/);
-    assert.match(analytics, /Rows show barangays and columns show diseases/);
+    assert.equal((analytics.match(/role="tab"/g)||[]).length,4);
+    assert.equal((analytics.match(/role="tabpanel"/g)||[]).length,4);
+    assert.match(analytics, /class="mho-descriptive-source-label">Historical study dataset<\/span>/);
+    assert.match(analytics, /Select a barangay name for its full disease breakdown/);
     assert.doesNotMatch(analytics, /<details|<summary|data-lucide="chevron/);
     assert.doesNotMatch(html, /id="(?:analytics-scope|stat-risk|stat-total|descriptive-source|dataset-analytics)"|Export Filtered CSV|Display Metric|Dataset Audit/);
 });
@@ -86,7 +88,8 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
     const vm=require('node:vm'),path=require('node:path');
     const elements=new Map();
     const get=id=>{
-        if(!elements.has(id))elements.set(id,{value:'all',innerHTML:'',textContent:'',children:[],options:[{}],events:{},classList:{contains:()=>false},add(){},
+        if(!elements.has(id))elements.set(id,{value:'all',innerHTML:'',textContent:'',children:[],options:[{}],events:{},attributes:{},classList:{contains:()=>false},add(){},
+            setAttribute(name,value){this.attributes[name]=value;},focus(){},
             replaceChildren(){this.children=[];this.innerHTML="";},addEventListener(name,fn){this.events[name]=fn;},querySelector(){return {getContext(){return {};}};},contains:()=>false});
         return elements.get(id);
     };
@@ -105,7 +108,13 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
     await new Promise(resolve=>setImmediate(resolve));
     assert.match(get('descriptive-summary').innerHTML, /6,450/);
     assert.match(get('descriptive-summary').innerHTML, /Jan–Nov 2025 vs. 2026/);
-    assert.match(get('descriptive-status').textContent, /Synthetic extension: October 2026 and November 2026/);
+    assert.match(get('descriptive-status').textContent, /47 covered months/);
+    assert.match(get('descriptive-summary').innerHTML, /Median monthly cases<\/span><strong>138<\/strong><small>Monthly variation \(SD\) · 16\.2 cases/);
+    assert.match(get('descriptive-stats').innerHTML, /All study diseases.*47.*6,450/s);
+    get('descriptive-tab-overview').events.keydown({key:'ArrowRight',preventDefault(){}});
+    assert.equal(get('descriptive-tab-seasonality').attributes['aria-selected'],'true');
+    assert.equal(get('descriptive-view-overview').hidden,true);
+    assert.equal(get('descriptive-view-seasonality').hidden,false);
     assert.match(get('descriptive-heatmap-takeaway').textContent, /190 cases in August 2023/);
     assert.match(get('descriptive-season-takeaway').textContent, /January–November.*highest monthly average/);
     assert.match(get('descriptive-diseases-takeaway').textContent, /Cough.*1,421 cases.*22%/);
@@ -115,10 +124,11 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
     const trendNotes = get('descriptive-trends').innerHTML;
     assert.equal((trendNotes.match(/class="mho-card-takeaway"/g) || []).length, 10);
     assert.match(trendNotes, /Monthly counts ranged from 23 to 37 cases\. In November 2026, cases fell from 33 to 30\./);
-    const barangayCards = get('descriptive-mix').innerHTML;
-    assert.equal((barangayCards.match(/data-barangay-disease=/g)||[]).length,10);
-    assert.doesNotMatch(barangayCards,/Other study diseases/);
-    for (const disease of history.diseases) assert.ok(barangayCards.includes('data-barangay-disease="'+disease+'"'));
+    const matrix = get('descriptive-matrix').innerHTML;
+    assert.match(matrix, /<tfoot>.*1,421.*6,450.*<\/tfoot>/s);
+    assert.equal((matrix.match(/data-matrix-place=/g)||[]).length,7);
+    assert.match(matrix, /data-matrix-place="Salvacion" aria-haspopup="dialog"/);
+    assert.match(get('descriptive-share-scope').textContent, /All study diseases/);
     assert.match(get('descriptive-years').innerHTML, /^<div class="mho-descriptive-chart mho-year-comparison-chart">/);
     assert.doesNotMatch(get('descriptive-years').innerHTML, /mho-descriptive-chart-scroll/);
     const yearly = () => chartConfigs.filter(config=>config.type==='bar').at(-1);
@@ -143,25 +153,32 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
     click({disease:'Cough'});
     assert.equal(yearly().data.labels.join(','),'Cough');
     assert.match(get('descriptive-years-takeaway').textContent, /^Cough had /);
-    assert.equal(get('descriptive-mix').innerHTML,barangayCards);
+    assert.match(get('descriptive-summary').innerHTML,/1,421/);
+    assert.equal(get('descriptive-disease').value,'Cough');
+    assert.match(get('descriptive-share-scope').textContent, /Cough/);
+    assert.match(get('descriptive-barangays').innerHTML, /Blumentritt.*219.*15\.4%/s);
+    click({disease:'Cough'});
+    assert.match(get('descriptive-share-scope').textContent, /All study diseases/);
     assert.equal(get('descriptive-summary').innerHTML,dashboard);
     assert.equal(get('descriptive-disease').value,'all');
     click({barangay:'Blumentritt'});
-    assert.equal(get('descriptive-mix').innerHTML, barangayCards);
     const distribution = get('descriptive-barangays').innerHTML;
     assert.match(distribution, /data-barangay="Blumentritt"\s+aria-haspopup="dialog" data-selected="true"/);
     assert.equal(dialogs[0].titleText, 'Blumentritt');
     assert.match(dialogs[0].html, /947.*14\.7%/s);
     assert.match(dialogs[0].html, /Cases by disease/);
     click({disease:'URTI',barangay:'Caliban'});
-    assert.equal((get('descriptive-mix').innerHTML.match(/data-barangay-disease=/g)||[]).length,1);
-    assert.equal(get('descriptive-barangays').innerHTML, distribution);
-    assert.equal(yearly().data.labels.join(','),'Cough');
+    assert.match(get('descriptive-share-scope').textContent, /URTI/);
+    assert.match(get('descriptive-barangays').innerHTML, /data-barangay="Caliban"\s+aria-haspopup="dialog" data-selected="true"/);
+    assert.equal(yearly().data.labels.length,10);
+    assert.equal(dialogs.at(-1).titleText,'Caliban');
+    assert.match(dialogs.at(-1).html,/URTI/);
     assert.equal(get('filter-barangay').value,'all');
     get('filter-year').value='2023';get('filter-month').value='11';get('filter-barangay').value='Blumentritt';
     get('filter-year').events.change();
     assert.equal(yearly().data.labels.length,10);
     assert.match(get('descriptive-summary').innerHTML, /<strong>18<\/strong>/);
+    assert.match(get('descriptive-summary').innerHTML, /Monthly variation \(SD\) · Unavailable/);
     assert.match(get('descriptive-trends').innerHTML,/Cough/);
     assert.equal((get('descriptive-trends').innerHTML.match(/mho-descriptive-trend-title/g)||[]).length,10);
     get('filter-year').value='2026';
@@ -175,12 +192,12 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
     get('filter-month').value='12';
     window.updateDynamicChart();
     assert.match(get('descriptive-status').textContent,/No historical coverage/);
-    for (const name of ['diseases', 'barangays', 'mix', 'matrix']) {
+    for (const name of ['diseases', 'barangays', 'matrix']) {
         assert.equal(get('descriptive-' + name + '-takeaway').textContent, 'No historical coverage for this period.');
     }
     assert.match(get('descriptive-summary').innerHTML, /<strong>—<\/strong>/);
     assert.equal((get('descriptive-matrix').innerHTML.match(/class="mho-heatmap-missing"/g)||[]).length,70);
-    assert.match(get('descriptive-heatmap').innerHTML, /aria-label="November · 2023 · 141 cases"[^>]*><\/button>/);
+    assert.match(get('descriptive-heatmap').innerHTML, /aria-label="November · 2023 · 141 cases"[^>]*>141<\/button>/);
     assert.match(get('descriptive-heatmap').innerHTML, /data-heat-readout/);
     for (const id of ['descriptive-heatmap','descriptive-matrix','descriptive-season','descriptive-years','descriptive-trends']) {
         assert.doesNotMatch(get(id).innerHTML, /<details|View chart data|View exact counts/);

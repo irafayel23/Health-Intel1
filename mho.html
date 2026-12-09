@@ -24,7 +24,7 @@
     <meta name="description" content="Health-Intel Epidemiological Profiling System" />
     <title>Portal | HEALTH-INTEL</title>
     <link rel="stylesheet" href="assets/css/shared/mho.css?v=20261204-rows-per-page" />
-    <link rel="stylesheet" href="assets/css/mho/descriptive-analytics.css?v=20261209-mun-chart-fit">
+    <link rel="stylesheet" href="assets/css/mho/descriptive-analytics.css?v=20261209-mun-comparison">
     <link rel="stylesheet" href="assets/css/shared/health-map.css?v=20261208-heat-view-parity" />
     <link
       rel="stylesheet"
@@ -130,6 +130,11 @@
             <h1 id="mho-descriptive-title">Mun. Analytics</h1>
             <p>Compare historical disease case counts across Murcia’s seven pilot barangays.</p>
           </header>
+          <div class="mho-descriptive-source-row">
+            <span class="mho-descriptive-source-label">Historical study dataset</span>
+            <span id="descriptive-coverage"></span><span>Case counts</span>
+            <button type="button" class="mho-descriptive-action" id="descriptive-guide" aria-haspopup="dialog">How to read this</button>
+          </div>
 
           <div id="operational-analytics" class="mho-descriptive-content">
             <section class="mho-descriptive-card mho-descriptive-filter-card" aria-label="Historical case filters">
@@ -139,12 +144,41 @@
                 <label>Month<select id="filter-month" disabled><option value="all">All months</option></select></label>
                 <label>Disease<select id="descriptive-disease" disabled><option value="all">All ten study diseases</option></select></label>
               </div>
-              <p id="descriptive-status" class="mho-descriptive-muted" role="status">Loading historical study data…</p>
+              <div class="mho-descriptive-filter-meta"><p id="descriptive-status" class="mho-descriptive-muted" role="status">Loading historical study data…</p>
+                <button type="button" id="descriptive-reset" class="mho-descriptive-action" disabled>Reset filters</button>
+              </div>
               <button type="button" id="descriptive-retry" class="hi-vital-button" hidden>Try again</button>
             </section>
 
             <div id="descriptive-results" class="mho-descriptive-content" hidden>
-              <div id="descriptive-summary" class="mho-descriptive-summary" aria-label="Historical case summary"></div>
+              <nav class="mho-descriptive-tabs" id="descriptive-tabs" role="tablist" aria-label="Municipal Analytics views">
+                <button type="button" id="descriptive-tab-overview" role="tab" aria-controls="descriptive-view-overview" aria-selected="true" tabindex="0">Overview</button>
+                <button type="button" id="descriptive-tab-seasonality" role="tab" aria-controls="descriptive-view-seasonality" aria-selected="false" tabindex="-1">Seasonality</button>
+                <button type="button" id="descriptive-tab-years" role="tab" aria-controls="descriptive-view-years" aria-selected="false" tabindex="-1">Year comparison</button>
+                <button type="button" id="descriptive-tab-barangays" role="tab" aria-controls="descriptive-view-barangays" aria-selected="false" tabindex="-1">Barangay comparison</button>
+              </nav>
+              <div id="descriptive-view-overview" class="mho-descriptive-content" role="tabpanel" aria-labelledby="descriptive-tab-overview">
+                <div id="descriptive-summary" class="mho-descriptive-summary" aria-label="Historical case summary"></div>
+                <div class="mho-descriptive-overview-grid">
+                  <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-trajectory-title">
+                    <header class="mho-descriptive-panel-head"><h2 id="descriptive-trajectory-title">Monthly case trend</h2><p id="descriptive-trajectory-context"></p></header>
+                    <div class="mho-descriptive-panel-body"><div id="descriptive-trajectory"></div></div>
+                  </section>
+                  <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-disease-title">
+                    <header class="mho-descriptive-panel-head"><h2 id="descriptive-disease-title">Cases by disease</h2><p id="descriptive-disease-scope"></p></header>
+                    <div class="mho-descriptive-panel-body"><div id="descriptive-diseases"></div></div>
+                    <footer class="mho-descriptive-panel-body mho-descriptive-reading"><div><h4>Share of cases</h4><p id="descriptive-diseases-takeaway" class="mho-chart-takeaway"></p></div></footer>
+                  </section>
+                </div>
+                <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-stats-title">
+                  <header class="mho-descriptive-panel-head mho-descriptive-subhead">
+                    <div><h2 id="descriptive-stats-title">Monthly case statistics</h2><p id="descriptive-stats-context"></p></div>
+                    <button type="button" id="descriptive-export" class="mho-descriptive-action">Export CSV</button>
+                  </header>
+                  <div class="mho-descriptive-panel-body" id="descriptive-stats"></div>
+                </section>
+              </div>
+              <div id="descriptive-view-seasonality" class="mho-descriptive-content" role="tabpanel" aria-labelledby="descriptive-tab-seasonality" hidden>
               <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-month-title">
                 <header class="mho-descriptive-panel-head"><h2 id="descriptive-month-title">Monthly and seasonal patterns</h2></header>
                 <div class="mho-descriptive-panel-body mho-descriptive-split mho-descriptive-temporal">
@@ -176,78 +210,6 @@
                   </div>
                 </footer>
               </section>
-
-              <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-disease-title">
-                <header class="mho-descriptive-panel-head"><h2 id="descriptive-disease-title">Disease profile and year comparison</h2></header>
-                <div class="mho-descriptive-panel-body mho-descriptive-split mho-descriptive-disease-comparison">
-                  <section class="mho-descriptive-figure">
-                    <h3>Cases by disease</h3>
-                    <p>Select a disease to focus the comparison. Select it again to clear the focus.</p>
-                    <div id="descriptive-diseases"></div>
-                    <footer class="mho-descriptive-panel-body mho-descriptive-reading">
-                      <div>
-                        <h4>Share of cases</h4>
-                        <p id="descriptive-diseases-takeaway" class="mho-chart-takeaway"></p>
-                      </div>
-                    </footer>
-                  </section>
-                  <section class="mho-descriptive-figure">
-                    <h3>Year-over-year comparison</h3>
-                    <p id="descriptive-comparison-note"></p>
-                    <p id="descriptive-year-readout" class="mho-chart-readout"></p>
-                    <div id="descriptive-years"></div>
-                    <footer class="mho-descriptive-panel-body mho-descriptive-reading">
-                      <div>
-                        <h4>Change between years</h4>
-                        <p id="descriptive-years-takeaway" class="mho-chart-takeaway"></p>
-                      </div>
-                    </footer>
-                  </section>
-                </div>
-              </section>
-
-              <section class="mho-descriptive-card mho-descriptive-panel" id="sec-spatial" aria-labelledby="descriptive-barangay-title">
-                <header class="mho-descriptive-panel-head"><h2 id="descriptive-barangay-title">Barangay distribution</h2></header>
-                <div class="mho-descriptive-panel-body">
-                  <section class="mho-descriptive-figure">
-                    <h3>Cases by barangay</h3>
-                    <p>Compare case totals and shares across the seven pilot barangays. Select a barangay to see its disease breakdown.</p>
-                    <div id="descriptive-barangays"></div>
-                  </section>
-                </div>
-                <footer class="mho-descriptive-panel-body mho-descriptive-reading" aria-label="Barangay distribution notes">
-                  <div>
-                    <h3>Case totals by barangay</h3>
-                    <p id="descriptive-barangays-takeaway" class="mho-chart-takeaway"></p>
-                    <p class="mho-reading-context">Comparing population rates would require population figures for each barangay.</p>
-                  </div>
-                </footer>
-              </section>
-
-              <section class="mho-descriptive-card mho-descriptive-panel" id="descriptive-barangay-comparison" aria-labelledby="descriptive-barangay-comparison-title">
-                <header class="mho-descriptive-panel-head"><h2 id="descriptive-barangay-comparison-title">Compare barangays by disease</h2></header>
-                <div class="mho-descriptive-panel-body">
-                  <section class="mho-descriptive-figure">
-                    <p id="descriptive-mix-note"></p>
-                    <div id="descriptive-mix"></div>
-                  </section>
-                  <section class="mho-descriptive-figure mho-descriptive-matrix-figure">
-                    <p>Rows show barangays and columns show diseases for the selected period. Select a cell to focus the disease cards above.</p>
-                    <div id="descriptive-matrix"></div>
-                  </section>
-                </div>
-                <footer class="mho-descriptive-panel-body mho-descriptive-reading" aria-label="Barangay disease comparison notes">
-                  <div>
-                    <h3>How to compare disease cards</h3>
-                    <p id="descriptive-mix-takeaway" class="mho-chart-takeaway"></p>
-                  </div>
-                  <div>
-                    <h3>Highest count in the matrix</h3>
-                    <p id="descriptive-matrix-takeaway" class="mho-chart-takeaway"></p>
-                  </div>
-                </footer>
-              </section>
-
               <section class="mho-descriptive-card mho-descriptive-panel" id="descriptive-trends-panel" aria-labelledby="descriptive-trends-title">
                 <header class="mho-descriptive-panel-head">
                   <div class="mho-descriptive-subhead">
@@ -266,6 +228,42 @@
                   </div>
                 </footer>
               </section>
+              </div>
+              <div id="descriptive-view-years" class="mho-descriptive-content" role="tabpanel" aria-labelledby="descriptive-tab-years" hidden>
+                <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-year-title">
+                  <header class="mho-descriptive-panel-head"><h2 id="descriptive-year-title">Year-over-year comparison</h2><p id="descriptive-comparison-note"></p></header>
+                  <div class="mho-descriptive-panel-body"><p id="descriptive-year-readout" class="mho-chart-readout"></p><div id="descriptive-years"></div></div>
+                  <footer class="mho-descriptive-panel-body mho-descriptive-reading"><div><h3>Change between years</h3><p id="descriptive-years-takeaway" class="mho-chart-takeaway"></p></div></footer>
+                </section>
+                <section class="mho-descriptive-card mho-descriptive-panel" aria-labelledby="descriptive-year-table-title">
+                  <header class="mho-descriptive-panel-head"><h2 id="descriptive-year-table-title">Year comparison by disease</h2></header>
+                  <div class="mho-descriptive-panel-body" id="descriptive-year-table"></div>
+                </section>
+              </div>
+              <div id="descriptive-view-barangays" class="mho-descriptive-barangay-layout" role="tabpanel" aria-labelledby="descriptive-tab-barangays" hidden>
+                <section class="mho-descriptive-card mho-descriptive-panel" id="descriptive-barangay-comparison" aria-labelledby="descriptive-barangay-comparison-title">
+                  <header class="mho-descriptive-panel-head">
+                    <h2 id="descriptive-barangay-comparison-title">Barangay × disease matrix</h2>
+                    <p>Historical counts for seven barangays and ten diseases in the selected period. Select a barangay name for its full disease breakdown or a count to focus the ranking on that disease.</p>
+                  </header>
+                  <div class="mho-descriptive-panel-body"><div id="descriptive-matrix"></div></div>
+                  <footer class="mho-descriptive-panel-body mho-descriptive-reading" aria-label="Barangay disease comparison notes">
+                    <div><h3>Highest count in the matrix</h3><p id="descriptive-matrix-takeaway" class="mho-chart-takeaway"></p></div>
+                  </footer>
+                </section>
+                <section class="mho-descriptive-card mho-descriptive-panel" id="sec-spatial" aria-labelledby="descriptive-barangay-title">
+                  <header class="mho-descriptive-panel-head mho-descriptive-subhead">
+                    <div><h2 id="descriptive-barangay-title" tabindex="-1">Barangay distribution &amp; shares</h2><p id="descriptive-share-scope"></p></div>
+                    <button type="button" id="descriptive-clear-spatial" class="mho-descriptive-action" hidden>Clear focus</button>
+                  </header>
+                  <div class="mho-descriptive-panel-body"><div id="descriptive-barangays"></div></div>
+                  <footer class="mho-descriptive-panel-body mho-descriptive-reading" aria-label="Barangay distribution notes">
+                    <div><h3>Case totals by barangay</h3><p id="descriptive-barangays-takeaway" class="mho-chart-takeaway"></p>
+                      <p class="mho-reading-context">Case share is the barangay’s count divided by the total across all seven barangays for the disease and period shown.</p>
+                    </div>
+                  </footer>
+                </section>
+              </div>
             </div>
           </div>
 <template id="daily-bhw-template">
@@ -590,7 +588,7 @@
     </script>
     <script src="assets/js/mho/mho-shell.js?v=20261204-rows-per-page"></script>
     <script src="assets/js/mho/municipal-dataset.js?v=20261118-chart-month"></script>
-    <script src="assets/js/mho/mho-analytics.js?v=20261209-mun-chart-fit"></script>
+    <script src="assets/js/mho/mho-analytics.js?v=20261209-mun-comparison"></script>
     <script src="assets/js/mho/mho-daily-bhw.js?v=20261126-referral-workspace"></script>
     <script src="assets/js/mho/mho-reports.js?v=20261204-combined-report"></script>
     <script src="assets/js/shared/historical-reports.js?v=20261123-report-periods"></script>
