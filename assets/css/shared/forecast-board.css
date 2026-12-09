@@ -1066,30 +1066,6 @@
     .mho-prediction-heading .forecast-meta-entry strong { font-size: .78rem; }
 }
 
-.prediction-workspace .chart-first-geography .barangay-table-guide { margin:.2rem 0; color:var(--muted); font-size:.81rem; }
-.barangay-table-scroll-hint { display:none; }
-.prediction-workspace .chart-first-geography .prediction-matrix { margin-top:.38rem; }
-.prediction-workspace .chart-first-geography .prediction-matrix table { min-width:42rem; }
-.prediction-workspace .chart-first-geography .prediction-matrix th:first-child { width:26%; }
-.prediction-workspace .chart-first-geography .prediction-matrix tbody tr:nth-child(even):not([data-selected="true"]) :is(td,th) {
-    background:color-mix(in srgb,var(--bg) 58%,var(--panel));
-}
-.prediction-workspace .chart-first-geography .prediction-matrix tbody td { padding:0 .22rem; font-variant-numeric:tabular-nums; }
-.prediction-workspace .chart-first-geography .prediction-matrix td button {
-    width:100%; min-height:1.8rem; padding:.12rem .2rem; line-height:1.25; color:var(--blue); font-weight:650;
-}
-.prediction-workspace .chart-first-geography .prediction-matrix td button:hover {
-    background:var(--soft); text-decoration:underline;
-}
-.prediction-workspace .chart-first-geography .prediction-matrix td button:focus-visible { outline-offset:-2px; }
-@media (pointer:coarse) {
-    .prediction-workspace .chart-first-geography .prediction-matrix td button { min-height:2rem; }
-}
-@media (max-width:48em) {
-    .prediction-workspace .chart-first-geography .prediction-matrix th:first-child { width:8rem; }
-    .barangay-table-scroll-hint { display:inline; }
-}
-
 .prediction-workspace .prediction-action-checks { display:grid; gap:.35rem; padding-inline-start:1.15rem; margin:.55rem 0 .75rem; list-style:disc; max-width:74ch; }
 .prediction-workspace .prediction-action-checks li::marker { color:var(--teal); }
 .prediction-workspace .prediction-action-footer { display:grid; gap:.28rem; padding-top:.55rem; border-top:1px solid var(--line); }
