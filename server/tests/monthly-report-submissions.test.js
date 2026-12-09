@@ -10,13 +10,15 @@ test('monthly reports open on the last Philippine calendar day and detect later 
         {id:2, barangay:'Alegria', date_recorded:'2026-12-31', disease:'URTI'}
     ];
     const saved = new Map();
+    const audit = [];
+    let legacyTable = false;
     const confirmations = [];
     let writes = 0;
     let clock = new Date('2026-12-30T15:59:59Z');
     const db = {
         async query(sql) {
             assert.match(sql, /information_schema/);
-            return [[{exists:1}]];
+            return [legacyTable ? [{exists:1}] : []];
         },
         async execute(sql, params = []) {
             if (sql.startsWith('SELECT id,name FROM barangays')) return [params.length ? places.filter(p => p.id === params[0]) : places];
@@ -25,13 +27,17 @@ test('monthly reports open on the last Philippine calendar day and detect later 
                     (params[2] === undefined || places[params[2]-1]?.name === row.barangay))];
             }
             if (sql.includes('FROM prediction_month_reports')) return [confirmations];
+            if (sql.includes('FROM system_audit_logs')) {
+                return [audit.filter(row => JSON.parse(row.details).report_month === params[1]).slice().reverse()];
+            }
             if (sql.includes('FROM barangay_monthly_submissions')) {
                 return [[...saved.values()].filter(row => row.month === params[0] && (params[1] === undefined || params[1] === row.barangay_id))];
             }
-            if (sql.includes('INSERT INTO barangay_monthly_submissions')) {
-                const [month, barangay_id, digest, summary] = params;
+            if (sql.includes('INSERT INTO system_audit_logs')) {
+                const [user, role, action, details] = params;
+                assert.deepEqual([user, role, action], ['BHW-TEST','BHW','Monthly Barangay Report Submitted']);
                 ++writes;
-                saved.set(month + ':' + barangay_id, { month, barangay_id, digest, summary, submitted_at:clock.toISOString() });
+                audit.push({details});
                 return [{affectedRows:1}];
             }
             throw Error('Unexpected fixture query');
@@ -73,12 +79,16 @@ test('monthly reports open on the last Philippine calendar day and detect later 
     assert.equal((await call('POST', bhwPath, bhw, {reviewed:true,digest:'outdated'})).status,409);
     const submitted = await call('POST', bhwPath, bhw, {reviewed:true,digest:preview.digest,barangay_id:2});
     assert.equal(submitted.body.status,'submitted');
-    assert.equal(saved.has(month + ':2'),false);
+    assert.equal(JSON.parse(audit[0].details).barangay_id,1);
     assert.equal((await call('POST', bhwPath, bhw, {reviewed:true,digest:preview.digest})).body.status,'submitted');
     assert.equal(writes,1);
     const inbox = (await call('GET', adminPath, admin)).body;
     assert.equal(inbox.closed,false);
     assert.equal(inbox.data.find(r=>r.barangay==='Salvacion').submitted_total,1);
+    const legacy = (await call('GET', bhwPath, {...bhw,barangay_id:2})).body;
+    legacyTable = true;
+    saved.set(month+':2',{month,barangay_id:2,digest:legacy.digest,summary:'{"total":1}',submitted_at:clock.toISOString()});
+    assert.equal((await call('GET', bhwPath, {...bhw,barangay_id:2})).body.status,'submitted');
 
     cases.push({id:3,barangay:'Salvacion',date_recorded:'2026-12-31',disease:'Cough',disease_review_status:'Pending'});
     const changed = (await call('GET', bhwPath, bhw)).body;

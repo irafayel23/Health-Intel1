@@ -3,6 +3,7 @@
     const view = byId('view-report-management');
     const month = byId('admin-monthly-inbox-month');
     const body = byId('admin-monthly-inbox-rows');
+    const table = byId('admin-monthly-inbox-table');
     const status = byId('admin-monthly-inbox-status');
     const review = byId('admin-monthly-inbox-review');
     let requestId = 0;
@@ -19,6 +20,8 @@
         const id = ++requestId;
         refreshCalendar();
         body.replaceChildren();
+        table.hidden = true;
+        status.dataset.error = 'false';
         review.disabled = true;
         if (!month.value || !month.validity.valid) {
             status.textContent = 'Choose an available reporting month.';
@@ -47,11 +50,15 @@
                 });
                 body.append(tr);
             }
+            table.hidden = false;
             status.textContent = result.data.filter(row => row.submitted_at && row.status !== 'changed').length +
                 ' of ' + result.data.length + ' barangays have a current BHW submission.' +
                 (result.closed ? '' : ' Admin confirmation opens after the month closes.');
         } catch (error) {
-            if (id === requestId) status.textContent = error.message;
+            if (id === requestId) {
+                status.textContent = error.message;
+                status.dataset.error = 'true';
+            }
         }
     }
     month.addEventListener('change', refresh);

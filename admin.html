@@ -28,7 +28,7 @@
     
     <!-- Built with npm --prefix tools/styles run build:portals. -->
     <link rel="stylesheet" href="assets/css/admin/admin-utilities.css?v=20261107-account-pages" />
-    <link rel="stylesheet" href="assets/css/admin/admin-page.css?v=20261204-admin-datasets" />
+    <link rel="stylesheet" href="assets/css/admin/admin-page.css?v=20261209-monthly-inbox" />
 
       <link rel="stylesheet" href="assets/css/shared/encoding-controls.css?v=20261101-chevron">
     <script src="assets/js/shared/encoding-controls.js?v=20261130-condition-classification"></script>
@@ -602,13 +602,13 @@
             <section class="admin-list-card mt-5" aria-labelledby="admin-monthly-inbox-title">
               <header class="admin-list-header"><div><h2 id="admin-monthly-inbox-title">Monthly Barangay Reports</h2>
                 <p>See BHW submissions from the last day of the month. Confirm totals after the month closes.</p></div></header>
-              <div class="admin-report-filters px-5 py-4">
+              <div class="admin-report-filters admin-monthly-inbox-filters px-5 py-4">
                 <label class="flex flex-col gap-2 text-sm font-semibold">Reporting month<input type="month" id="admin-monthly-inbox-month" min="2026-10" class="rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"></label>
-                <button type="button" id="admin-monthly-inbox-refresh" class="admin-monthly-button">Refresh</button>
-                <button type="button" id="admin-monthly-inbox-review" class="admin-monthly-button admin-monthly-primary">Review and confirm totals</button>
+                <button type="button" id="admin-monthly-inbox-refresh" class="admin-monthly-inbox-button">Refresh</button>
+                <button type="button" id="admin-monthly-inbox-review" class="admin-monthly-inbox-button admin-monthly-inbox-primary" disabled>Review and confirm totals</button>
               </div>
               <p id="admin-monthly-inbox-status" class="px-5 pb-3 text-sm" role="status"></p>
-              <div class="overflow-x-auto px-5 pb-5">
+              <div id="admin-monthly-inbox-table" class="overflow-x-auto px-5 pb-5" hidden>
                 <table class="w-full text-left text-sm">
                   <thead class="bg-slate-100 dark:bg-slate-800"><tr><th scope="col" class="p-3">Barangay</th><th scope="col" class="p-3">Status</th><th scope="col" class="p-3">Submitted cases</th><th scope="col" class="p-3">Current eligible cases</th><th scope="col" class="p-3">Last submitted</th></tr></thead>
                   <tbody id="admin-monthly-inbox-rows"></tbody>
@@ -734,7 +734,7 @@
     <script src="assets/js/shared/role-overview.js?v=20261206-training-tabs"></script>
     <script src="assets/js/admin/admin-shell.js?v=20261125-polish"></script>
     <script src="assets/js/admin/operational-monthly.js?v=20261206-reporting-month"></script>
-    <script src="assets/js/admin/monthly-submissions.js?v=20261209-last-day"></script>
+    <script src="assets/js/admin/monthly-submissions.js?v=20261209-inbox"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261208-single-disease"></script>

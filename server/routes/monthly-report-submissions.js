@@ -3,25 +3,11 @@ const { month, FIRST_REPORT_MONTH, BARANGAYS, summarize, fail } = require('../se
 const { monthRows } = require('../services/monthly-report-counts');
 const { todayPeriod } = require('../services/report-periods');
 const { respond } = require('../services/service-errors');
+const { createSystemAudit } = require('../services/system-audit');
+
+const submissionAction = 'Monthly Barangay Report Submitted';
 
 function registerMonthlyReportSubmissions(app, db, { now = () => new Date() } = {}) {
-    let storage;
-    function ready() {
-        return storage ??= (async () => {
-            const [tables] = await db.query("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='barangay_monthly_submissions'");
-            if (tables.length) return;
-            await db.query(`CREATE TABLE IF NOT EXISTS barangay_monthly_submissions (
-                month CHAR(7) NOT NULL,
-                barangay_id INT NOT NULL,
-                digest CHAR(64) NOT NULL,
-                summary JSON NOT NULL,
-                submitted_by VARCHAR(50) NOT NULL,
-                submitted_at DATETIME NOT NULL,
-                PRIMARY KEY (month, barangay_id)
-            ) ENGINE=InnoDB`);
-        })().catch(error => { storage = undefined; throw error; });
-    }
-
     function period(value) {
         const selected = month(value);
         if (selected < FIRST_REPORT_MONTH || selected > todayPeriod(now()).start.slice(0, 7)) {
@@ -55,11 +41,28 @@ function registerMonthlyReportSubmissions(app, db, { now = () => new Date() } = 
     }
 
     async function submissions(selected, id) {
-        const scope = id === undefined ? '' : ' AND barangay_id=?';
-        const params = id === undefined ? [selected] : [selected, id];
-        const [rows] = await db.execute(`SELECT barangay_id,digest,summary,DATE_FORMAT(submitted_at,'%Y-%m-%dT%H:%i:%sZ') AS submitted_at
-            FROM barangay_monthly_submissions WHERE month=?${scope}`, params);
-        return rows;
+        // Use the existing append-only audit store for receipts. Read older receipts
+        // from the initial release when its table exists. No runtime DDL is needed.
+        const [events] = await db.execute(`SELECT details FROM system_audit_logs
+            WHERE action=? AND JSON_UNQUOTE(JSON_EXTRACT(IF(JSON_VALID(details),details,'{}'),'$.report_month'))=?
+            ORDER BY id DESC`, [submissionAction, selected]);
+        const receipts = new Map();
+        for (const {details} of events) {
+            const event = JSON.parse(details);
+            const barangayId = Number(event.barangay_id);
+            if ((id === undefined || barangayId === Number(id)) && !receipts.has(barangayId)) {
+                receipts.set(barangayId, {...event, summary:event.report_summary});
+            }
+        }
+        const [tables] = await db.query("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='barangay_monthly_submissions'");
+        if (tables.length) {
+            const scope = id === undefined ? '' : ' AND barangay_id=?';
+            const params = id === undefined ? [selected] : [selected, id];
+            const [legacy] = await db.execute(`SELECT barangay_id,digest,summary,DATE_FORMAT(submitted_at,'%Y-%m-%dT%H:%i:%sZ') AS submitted_at
+                FROM barangay_monthly_submissions WHERE month=?${scope}`, params);
+            for (const row of legacy) if (!receipts.has(Number(row.barangay_id))) receipts.set(Number(row.barangay_id), row);
+        }
+        return [...receipts.values()];
     }
 
     function receipt(saved, current, confirmedDigest) {
@@ -97,7 +100,6 @@ function registerMonthlyReportSubmissions(app, db, { now = () => new Date() } = 
     app.get(bhw, route('bhw', async req => {
         const selected = period(req.query.month);
         const place = await assignedBarangay(req.user);
-        await ready();
         return bhwReport(selected, place);
     }));
     app.post(bhw, route('bhw', async req => {
@@ -105,19 +107,17 @@ function registerMonthlyReportSubmissions(app, db, { now = () => new Date() } = 
         if (!canSubmit(selected, todayPeriod(now()))) throw fail('Submission opens on the last day of the month in Philippine time.');
         if (req.body?.reviewed !== true) throw fail('Review and confirm the monthly case totals first.');
         const place = await assignedBarangay(req.user);
-        await ready();
         const report = await bhwReport(selected, place);
         if (report.digest !== req.body.digest) throw fail('The case totals changed. Review the refreshed report before submitting.', 409);
         if (report.pending) throw fail('Resolve pending disease classifications before submitting this report.', 409);
         if (report.status === 'confirmed' || report.status === 'submitted') return report;
-        const { counts, total, other } = report;
-        await db.execute(`INSERT INTO barangay_monthly_submissions(month,barangay_id,digest,summary,submitted_by,submitted_at)
-            VALUES (?,?,?,?,?,UTC_TIMESTAMP())
-            ON DUPLICATE KEY UPDATE
-            submitted_at=IF(digest=VALUES(digest),submitted_at,UTC_TIMESTAMP()),
-            submitted_by=IF(digest=VALUES(digest),submitted_by,VALUES(submitted_by)),
-            summary=VALUES(summary),digest=VALUES(digest)`,
-            [selected, place.id, report.digest, JSON.stringify({counts,total,other}), req.user.system_id]);
+        const { counts, total, other, digest } = report;
+        await createSystemAudit(db).record(req.user, submissionAction, {
+            summary: 'BHW reviewed and submitted the monthly case totals.',
+            report_summary: {counts, total, other}, report_month: selected, barangay_id: Number(place.id),
+            digest, submitted_at: now().toISOString(), target_type: 'Monthly report',
+            target_id: selected + ' / ' + place.name, outcome: 'Succeeded'
+        });
         return bhwReport(selected, place);
     }));
 
@@ -125,7 +125,6 @@ function registerMonthlyReportSubmissions(app, db, { now = () => new Date() } = 
         const selected = period(req.query.month);
         const today = todayPeriod(now());
         if (!canSubmit(selected, today)) throw fail('The inbox opens for this month on its last day.');
-        await ready();
         const [[places], cases, saved, confirmed] = await Promise.all([
             db.execute('SELECT id,name FROM barangays'),
             monthRows(db, selected),

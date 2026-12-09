@@ -326,6 +326,34 @@
   width: 2.5rem;
 }
 
+.admin-monthly-inbox-filters > .admin-monthly-inbox-button {
+  width: auto;
+  height: auto;
+  min-height: 2.5rem;
+  padding: .45rem .75rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: .55rem;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: .875rem;
+  font-weight: 600;
+}
+.admin-monthly-inbox-filters > .admin-monthly-inbox-primary {
+  background: #1d4ed8;
+  color: #fff;
+  border-color: transparent;
+}
+.admin-monthly-inbox-filters > .admin-monthly-inbox-button:disabled {
+  cursor: not-allowed;
+  opacity: .65;
+}
+#admin-monthly-inbox-status[data-error="true"] {
+  color: #9a3412;
+}
+.dark #admin-monthly-inbox-status[data-error="true"] {
+  color: #fdba74;
+}
+
 #admin-report-rows tr { cursor: pointer; }
 #admin-report-rows tr:is(:hover, :focus-within) { background: #eff6ff; }
 .dark #admin-report-rows tr:is(:hover, :focus-within) { background: #172b49; }
