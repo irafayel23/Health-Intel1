@@ -1229,32 +1229,36 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 ${role === 'mho' ? '<article id="actionBox"></article>' : ''}`;
         }
         function barangayAnalysis() {
-            const count = barangay => mean(disease, barangay, month);
-            const sorted = places.slice().sort((a,b)=>(count(b)??-Infinity)-(count(a)??-Infinity)||a.localeCompare(b));
-            const comparison = bars(sorted, count, barangay =>
-                'aria-haspopup="dialog" data-d="' + esc(disease) + '" data-p="' + esc(barangay) + '" data-i="' + month + '"', false);
-            if (usesMhoLayout) {
-                return '<article class="prediction-barangay-panel">' +
-                    sectionHeading('Predicted cases by barangay') +
-                    '<p class="prediction-section-context">' + esc(disease) + ' · ' +
-                    monthLabel(periods[month].target, 'long') + ' · Select a barangay for details.</p>' +
-                    comparison + '</article>';
-            }
-            const max = Math.max(0, ...rows.map(row => mean(row.disease, row.barangay, month)));
-            const matrix = diseases.map(name => [esc(name), ...places.map(barangay => {
+            const counts = (name, barangay) => {
                 const value = mean(name, barangay, month);
+                return usesMhoLayout && value != null ? Math.round(value) : value;
+            };
+            const max = usesMhoLayout ? 0 : Math.max(0, ...rows.map(row => counts(row.disease, row.barangay)));
+            const matrix = diseases.map(name => [esc(name), ...places.map(barangay => {
+                const value = counts(name, barangay);
                 if (value == null) return 'Unavailable';
                 const detailButton = cell(name, barangay, month, fmt(value));
+                if (usesMhoLayout) return detailButton;
                 return '<span class="matrixCell" style="background:color-mix(in srgb,var(--teal) ' +
                     (10 + 40 * value / Math.max(1, max)) + '%,var(--panel))">' + detailButton + '</span>';
             })]);
             const table = htmlTable(['Disease', ...places.map(esc)], matrix,
-                {region:'Predicted cases by barangay'});
-            return '<article>' + sectionHeading('Predicted cases by barangay', months()) +
-                '<p class="note">Select a count to view its prediction details. Shading uses unrounded estimates.</p>' +
-                '<div class="matrixLegend"><small>0 cases</small><span class="matrixRamp" aria-hidden="true"></span><small>' +
-                fixed(max) + ' expected cases</small></div>' + table + '</article>' +
-                '<article>' + sectionHeading('Barangay comparison', ds()) + comparison + '</article>';
+                {region:'Predicted cases by barangay', currentRow:usesMhoLayout ? diseases.indexOf(disease) : -1});
+            if (!usesMhoLayout) {
+                const count = barangay => counts(disease, barangay);
+                const sorted = places.slice().sort((a,b)=>(count(b)??-Infinity)-(count(a)??-Infinity)||a.localeCompare(b));
+                const comparison = bars(sorted, count, barangay =>
+                    'aria-haspopup="dialog" data-d="' + esc(disease) + '" data-p="' + esc(barangay) + '" data-i="' + month + '"', false);
+                return '<article>' + sectionHeading('Predicted cases by barangay', months()) +
+                    '<p class="note">Select a count to view its prediction details. Shading uses unrounded estimates.</p>' +
+                    '<div class="matrixLegend"><small>0 cases</small><span class="matrixRamp" aria-hidden="true"></span><small>' +
+                    fixed(max) + ' expected cases</small></div>' + table + '</article>' +
+                    '<article>' + sectionHeading('Barangay comparison', ds()) + comparison + '</article>';
+            }
+            return '<article class="prediction-barangay-panel chart-first-geography">' +
+                sectionHeading('Predicted cases by barangay') +
+                '<p class="barangay-table-guide">All study diseases · ' + monthLabel(periods[month].target, 'long') +
+                ' · Select a count for details. <span class="barangay-table-scroll-hint">Swipe to see all barangays.</span></p>' + table + '</article>';
         }
         function actionEvidence(row) {
             const estimate = row.estimates[month];
@@ -1359,7 +1363,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             if (usesMhoLayout) {
                 const scope = view === 'Overview' || view === 'Performance' ? ps() : view === geography ? '' : ls();
                 const outlook = view === 'Overview' ? '<button type="button" class="prediction-action prediction-outlook-button" data-info="municipal-outlook" aria-haspopup="dialog"><span aria-hidden="true">i</span> Municipal outlook</button>' : '';
-                $('filters').innerHTML = scope + ds() + months() + outlook;
+                const diseaseFilter = view === geography ? '' : ds();
+                $('filters').innerHTML = scope + diseaseFilter + months() + outlook;
             }
             $('nav').innerHTML=tabNames.map(t=>'<button data-tab="'+t+'" aria-current="'+(view===t)+'">'+t+'</button>').join('');
             const content = view === 'Overview' ? (usesMhoLayout ? mhoOverview() : overview()) : view === geography ? barangayAnalysis() : view === 'Performance' && usesMhoLayout
