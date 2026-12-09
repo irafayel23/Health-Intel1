@@ -42,7 +42,6 @@ function selectedAnalyticsFilters() {
     const charts = new Map();
     let dataset;
     let loading;
-    let exportRows = [];
     const statisticsHeaders = ['Disease', 'Covered months', 'Total cases', 'Mean', 'Median', 'Standard deviation', 'Q1', 'Q3', 'Minimum', 'Maximum'];
 
     function monthlyStatistics(values) {
@@ -104,28 +103,9 @@ function selectedAnalyticsFilters() {
             return summaryRow(name, indexes.map(index => count(subset, [index])));
         });
         const rows = disease === 'all' ? [summaryRow('All study diseases', counts), ...diseaseRows] : diseaseRows;
-        exportRows = indexes.length ? rows : [];
-        byId('descriptive-export').disabled = !exportRows.length;
         byId('descriptive-stats').innerHTML = rows.length
             ? table(statisticsHeaders, rows.map(([name, ...values]) => [escape(name), ...values.map(decimal)]), 'Monthly case statistics')
             : '';
-    }
-
-    function exportStatistics() {
-        if (!exportRows.length) return;
-        const filters = selectedAnalyticsFilters();
-        const csv = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
-        const metadata = [scopeLabel(filters), filters.year === 'all' ? 'All years' : filters.year,
-            filters.month ? monthNames[Number(filters.month) - 1] : 'All months'];
-        const rows = [['Barangay scope','Year','Calendar month',...statisticsHeaders],
-            ...exportRows.map(row => [...metadata, ...row.map(value => typeof value === 'number' ? Math.round(value * 100) / 100 : value)])];
-        const file = new Blob([rows.map(row => row.map(csv).join(',')).join('\r\n') + '\r\n'], {type:'text/csv;charset=utf-8'});
-        const url = URL.createObjectURL(file);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'health-intel-monthly-case-statistics.csv';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function table(headers, rows, caption, footer) {
@@ -495,6 +475,40 @@ function selectedAnalyticsFilters() {
         });
     }
 
+    function showMedianDetails(stats) {
+        const median = stats.n ? `The median was ${decimal(stats.median)} cases across ${stats.n} covered ${stats.n === 1 ? 'month' : 'months'}.`
+            : 'There are no covered months for these filters.';
+        const sd = stats.sd == null ? 'Standard deviation needs at least two covered months.'
+            : `The standard deviation was ${decimal(stats.sd)} cases.`;
+        Swal.fire({
+            titleText: 'Median monthly cases', width: 460,
+            customClass: {popup:'hi-dialog mho-barangay-dialog', confirmButton:'hi-vital-button'},
+            confirmButtonText: 'Close', buttonsStyling: false,
+            html: `<p class="mho-barangay-dialog-context"><strong>Median.</strong> Sort the monthly case counts and find the middle value. If there are two middle values, average them. ${median}</p>
+                <p class="mho-barangay-dialog-context"><strong>Standard deviation (SD).</strong> This measures how much the monthly counts vary around their average. ${sd}</p>`
+        });
+    }
+
+    function showStatisticsGuide(stats) {
+        const example = stats.n
+            ? `<p class="mho-barangay-dialog-context"><strong>With your current filters.</strong> ${display(stats.total)} cases ÷ ${stats.n} covered ${stats.n === 1 ? 'month' : 'months'} gives a mean of ${decimal(stats.mean)} cases per month. The median is ${decimal(stats.median)}. Q1 and Q3 are ${decimal(stats.q1)} and ${decimal(stats.q3)}.</p>`
+            : '<p class="mho-barangay-dialog-context">There are no covered months for these filters.</p>';
+        Swal.fire({
+            titleText: 'Monthly case statistics', width: 540,
+            customClass: {popup:'hi-dialog mho-barangay-dialog', confirmButton:'hi-vital-button'},
+            confirmButtonText: 'Close', buttonsStyling: false,
+            html: `${example}<dl class="mho-stat-definitions">
+                <dt>Mean</dt><dd>Total cases divided by the number of covered months.</dd>
+                <dt>Median</dt><dd>The middle monthly count after sorting. Average the two middle counts if there is an even number of months.</dd>
+                <dt>Standard deviation</dt><dd>How much monthly counts vary around the mean, measured in cases. Higher values mean more variation. At least two covered months are required.</dd>
+                <dt>Q1</dt><dd>The 25th percentile of monthly counts.</dd>
+                <dt>Q3</dt><dd>The 75th percentile. Together, Q1 and Q3 mark the boundaries of the middle half of monthly values.</dd>
+                <dt>Minimum</dt><dd>The lowest monthly count in the selected period.</dd>
+                <dt>Maximum</dt><dd>The highest monthly count in the selected period.</dd>
+            </dl>`
+        });
+    }
+
     function render() {
         if (!dataset) return;
         const filters = selectedAnalyticsFilters();
@@ -533,15 +547,21 @@ function selectedAnalyticsFilters() {
         const comparisonDetail = before == null || after == null ? 'Comparable months unavailable'
             : `${comparisonPeriod} ${comparisonYears.join(' vs. ')} · ${display(before)} to ${display(after)} cases`;
         byId('descriptive-summary').innerHTML = [
-            ['Historical cases', indexes.length ? display(total) : '—', indexes.length ? `Mean ${decimal(stats.mean)} cases per month` : 'No coverage'],
-            ['Median monthly cases', decimal(stats.median), stats.sd == null ? 'Monthly variation (SD) · Unavailable' : `Monthly variation (SD) · ${decimal(stats.sd)} cases`],
+            ['Historical cases', indexes.length ? display(total) : '—', indexes.length ? `Average per month · ${decimal(stats.mean)} cases` : 'No coverage'],
+            ['Median monthly cases', decimal(stats.median), stats.sd == null ? 'SD · Unavailable' : `SD · ${decimal(stats.sd)} cases`, true],
             ['Year-over-year change', difference, comparisonDetail],
             ['Leading disease', leaders.length ? leaders.map(([name]) => name).join(' / ') : '—', leaders.length ? `${display(leaders[0][1])} cases${leaders.length > 1 ? ' each' : ''}` : 'No matching cases'],
             ['Peak month', peakCount ? monthLabel(peak) : '—', !peakCount ? 'No matching cases'
                 : filters.barangay === 'all' && placeCount ? `${display(peakCount)} peak cases · Top barangay for period: ${place} (${display(placeCount)})`
                     : `${display(peakCount)} historical cases`]
-        ].map(([label, value, detail]) => `<div class="mho-descriptive-card mho-descriptive-stat">
-            <span>${escape(label)}</span><strong>${escape(value)}</strong><small>${escape(detail)}</small></div>`).join('');
+        ].map(([label, value, detail, hasDetails]) => {
+            const content = `<span>${escape(label)}</span><strong>${escape(value)}</strong><small>${escape(detail)}</small>`;
+            return hasDetails
+                ? `<button type="button" id="descriptive-median-details" class="mho-descriptive-card mho-descriptive-stat mho-descriptive-stat-button" aria-haspopup="dialog">${content}<span class="mho-stat-info" aria-hidden="true">i</span></button>`
+                : `<div class="mho-descriptive-card mho-descriptive-stat">${content}</div>`;
+        }).join('');
+        byId('descriptive-median-details').onclick = () => showMedianDetails(stats);
+        byId('descriptive-stats-guide').onclick = () => showStatisticsGuide(stats);
         renderOverview(indexes, diseases, filters, disease);
         renderMonthlyPanel();
         renderDiseasePanel();
@@ -690,7 +710,6 @@ function selectedAnalyticsFilters() {
         for (const select of filterControls) select.value = 'all';
         resetDrilldowns();
     });
-    byId('descriptive-export').addEventListener('click', exportStatistics);
     byId('descriptive-clear-spatial').addEventListener('click', () => {
         spatialFocus = {};
         renderBarangayComparison();

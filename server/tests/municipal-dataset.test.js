@@ -69,7 +69,7 @@ test('MHO organizes descriptive panels into four views and keeps Predictions',()
     assert.equal((analytics.match(/<select\b/g)||[]).length,4);
     assert.doesNotMatch(analytics,/dashboard barangay|Same as page filter/i);
     assert.equal((analytics.match(/class="mho-chart-takeaway"/g)||[]).length,7);
-    assert.doesNotMatch(analytics, /How to read these charts/);
+    assert.doesNotMatch(analytics, /How to read these charts|Export CSV|descriptive-export/);
     for (const [chart, note] of [['season','heatmap'], ['diseases','diseases'], ['years','years'], ['barangays','barangays'], ['matrix','matrix'], ['trends','trends']]) {
         const panel = analytics.slice(analytics.indexOf('id="descriptive-' + chart + '"'));
         const footer = panel.slice(0, panel.indexOf('</footer>'));
@@ -109,7 +109,7 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
     assert.match(get('descriptive-summary').innerHTML, /6,450/);
     assert.match(get('descriptive-summary').innerHTML, /Jan–Nov 2025 vs. 2026/);
     assert.match(get('descriptive-status').textContent, /47 covered months/);
-    assert.match(get('descriptive-summary').innerHTML, /Median monthly cases<\/span><strong>138<\/strong><small>Monthly variation \(SD\) · 16\.2 cases/);
+    assert.match(get('descriptive-summary').innerHTML, /Median monthly cases<\/span><strong>138<\/strong><small>SD · 16\.2 cases/);
     assert.match(get('descriptive-stats').innerHTML, /All study diseases.*47.*6,450/s);
     get('descriptive-tab-overview').events.keydown({key:'ArrowRight',preventDefault(){}});
     assert.equal(get('descriptive-tab-seasonality').attributes['aria-selected'],'true');
@@ -178,7 +178,7 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
     get('filter-year').events.change();
     assert.equal(yearly().data.labels.length,10);
     assert.match(get('descriptive-summary').innerHTML, /<strong>18<\/strong>/);
-    assert.match(get('descriptive-summary').innerHTML, /Monthly variation \(SD\) · Unavailable/);
+    assert.match(get('descriptive-summary').innerHTML, /SD · Unavailable/);
     assert.match(get('descriptive-trends').innerHTML,/Cough/);
     assert.equal((get('descriptive-trends').innerHTML.match(/mho-descriptive-trend-title/g)||[]).length,10);
     get('filter-year').value='2026';
@@ -205,4 +205,13 @@ test('descriptive selection uses the historical dataset and keeps uncovered mont
     assert.match(get('descriptive-trends').innerHTML, /Latest · November 2026/);
     assert.match(get('descriptive-trends').innerHTML, /Peak · /);
     assert.match(get('descriptive-season-readout').textContent, /2023/);
+    get('descriptive-median-details').onclick();
+    assert.equal(dialogs.at(-1).titleText, 'Median monthly cases');
+    assert.match(dialogs.at(-1).html, /no covered months.*at least two covered months/s);
+    get('descriptive-reset').events.click();
+    get('descriptive-median-details').onclick();
+    assert.match(dialogs.at(-1).html, /138 cases across 47 covered months.*16\.2 cases/s);
+    get('descriptive-stats-guide').onclick();
+    assert.match(dialogs.at(-1).html, /6,450 cases ÷ 47 covered months gives a mean of 137\.2 cases per month/);
+    assert.match(dialogs.at(-1).html, /<dt>Q1<\/dt>.*<dt>Q3<\/dt>/s);
 });
