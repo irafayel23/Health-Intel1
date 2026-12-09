@@ -1645,3 +1645,6 @@ ADMIN-TRAINING-DRAFT-ARCHIVE | Replaced Hidden drafts with a browser-local archi
 
 
 > 2026-12-08T09:12:04+08:00 | Identity unconfirmed | FORECAST-NUMERICAL-EXPLANATIONS | Admin and MHO use one shared dialog. Added expandable training history, kept the seasonal comparison, and replayed the frozen demonstration SARIMA and COM-Poisson calculations at saved parameters. Verified all 210 estimates and distributions, including URTI in Caliban at 1.6153820791. New synthetic-only trace asset and read-only replay generator. Other SARIMA versions retain verified equations where possible and require matching saved traces for a full replay. All 16 forecast regressions passed. Writer released.
+
+
+> 2026-12-09 (Asia/Manila) | Identity unconfirmed | PREDICTION-OVERVIEW-REDESIGN | User authorized the shared Admin and MHO Overview update and Azure release through GitHub. The chart and Model Details panel are larger. The disease breakdown now shows trends, year-over-year change, the highest predicted barangay for municipal scope, and row-level model details. Model output, calculation explanations, and Barangay Analysis retain their existing behavior. Browser checks passed for both roles at desktop and narrow widths. The legacy October suite has the same 11 failures on the previous release. Implemented and verified in an isolated checkout. Writer released.

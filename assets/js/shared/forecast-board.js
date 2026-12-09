@@ -453,7 +453,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
 
     function seriesChart(container, dates, series, { split = dates.length, selected = -1, missingIndex = -1, intervals = [], intervalLevel = 80, formatCount = value => number(value, 4), annotate = false, pairedTests = false, onSelect } = {}) {
         const width = Math.max(235, Math.floor(container.clientWidth));
-        const height = container.classList.contains('prediction-performance-chart') ? 222 : Math.min(390, Math.max(268, Math.round(width * .31)));
+        const height = annotate
+            ? Math.min(460, Math.max(300, Math.round(width * .43)))
+            : container.classList.contains('prediction-performance-chart') ? 222 : Math.min(390, Math.max(268, Math.round(width * .31)));
         const left = 33, right = width - 22, top = annotate ? 35 : 20, bottom = height - 40;
         const max = Math.max(4, ...series.flatMap(line => line.values), ...intervals.flatMap(value => value || []));
         const step = Math.ceil(max / 4);
@@ -1130,10 +1132,33 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 (overviewAll ? ' Scoring requires a saved prediction for every disease and barangay in the selected scope.' : '')+'</p></article>';
         }
 
+        function diseaseTrend(history, forecast) {
+            const counts = new Map(history.map(({month, cases}) => [month, cases]));
+            const cutoff = data.cutoff;
+            const recent = Array.from({length: 6}, (_, index) => counts.get(shiftMonth(cutoff, index - 5)));
+            const values = [...recent, ...forecast];
+            const available = values.filter(Number.isFinite);
+            if (!available.length) return '<span aria-label="Trend unavailable">—</span>';
+            const min = Math.min(...available);
+            const range = Math.max(...available) - min;
+            const point = index => [3 + index * 90 / (values.length - 1), range ? 23 - 18 * (values[index] - min) / range : 14];
+            const segments = values.map((value, index) => {
+                if (!Number.isFinite(value)) return '';
+                const [x, y] = point(index);
+                const cls = index < recent.length ? 'trend-history' : 'trend-forecast';
+                if (index === recent.length || !Number.isFinite(values[index - 1])) {
+                    return '<circle class="' + cls + '" cx="' + x + '" cy="' + y + '" r="1.75"/>';
+                }
+                return '<path class="' + cls + '" d="M' + point(index - 1).join(' ') + ' L' + x + ' ' + y + '"/>';
+            }).join('');
+            return '<svg class="prediction-disease-trend" viewBox="0 0 96 28" aria-hidden="true">' + segments + '</svg>';
+        }
+
         function mhoOverview() {
             const active = periods[month];
             const ranked = ranking(place,month);
-            const captions = periods.map((item,index) => index === month ? '<strong>' + monthLabel(item.target) + '</strong>' : monthLabel(item.target));
+            const captions = periods.map((item, index) =>
+                '<span' + (index === month ? ' aria-current="true"' : '') + '>' + monthLabel(item.target) + '</span>');
             const selected = overviewDisease();
             const estimate = mean(selected, place, month);
             const showIntervals = place !== all && !overviewAll;
@@ -1144,27 +1169,54 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 '<span>SARIMA prediction · ' + monthLabel(active.target) + ' <strong>' +
                 (estimate == null ? 'Unavailable' : number(estimate,2) + ' cases') + '</strong></span>' +
                 (interval ? '<span>95% COM-Poisson interval <strong>' + interval.join('–') + ' cases</strong></span>' : '');
-            const breakdown = (sort ? ranked : diseases.slice().sort()).map(name => [esc(name),...periods.map((item,index)=>{
-                const value = mean(name,place,index);
-                return value==null?'Unavailable':cell(name,place,index,fmt(value));
-            })]);
-            const toggleLabel = detailsVisible ? 'Hide model details' : 'Show model details';
+            const priorMonth = shiftMonth(active.target, -12);
+            const breakdownNames = sort ? ranked : diseases.slice().sort((a, b) => a.localeCompare(b));
+            const breakdown = breakdownNames.map(name => {
+                const history = historyFor(name, place);
+                const forecast = periods.map((_, index) => mean(name, place, index));
+                const priorCount = history.find(item => item.month === priorMonth)?.cases;
+                const current = forecast[month];
+                const change = Number.isFinite(priorCount) && priorCount > 0 && Number.isFinite(current)
+                    ? 100 * (current - priorCount) / priorCount : null;
+                const changeLabel = change == null ? '—' : new Intl.NumberFormat('en-PH', {
+                    style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero'
+                }).format(change / 100);
+                const unavailable = '<span aria-label="Unavailable">—</span>';
+                const highest = place === all && Number.isFinite(current) ? Math.max(...places.map(p => mean(name, p, month))) : null;
+                const leaders = highest == null ? [] : places.filter(p => mean(name, p, month) === highest);
+                const diseaseButton = (label, action, cls, description) => '<button type="button" class="' + cls +
+                    '" data-overview-' + action + '="' + esc(name) + '" aria-label="' + esc(description) + '">' + label + '</button>';
+                return [
+                    diseaseButton(esc(name), 'disease', 'prediction-breakdown-disease', 'Show ' + name + ' on the chart'),
+                    diseaseTrend(history, forecast),
+                    ...forecast.map((value, index) => '<span' + (index === month ? ' class="prediction-active-estimate"' : '') +
+                        '>' + (value == null ? unavailable : cell(name, place, index, fmt(value))) + '</span>'),
+                    changeLabel === '—' ? unavailable : changeLabel,
+                    ...(place === all ? [leaders.length ? esc(leaders.join(', ')) + ' (' + fmt(highest) + ')' : unavailable] : []),
+                    diseaseButton('Model details', 'details', 'prediction-breakdown-details', 'Model details for ' + name)
+                ];
+            });
+            const toggleLabel = detailsVisible ? 'Hide model details' : 'Model details';
             const toggle = '<button type="button" class="prediction-panel-toggle prediction-action" id="overview-model-toggle" aria-controls="detailsBox" aria-expanded="' +
-                detailsVisible + '" aria-label="' + toggleLabel + '" title="' + toggleLabel + '"><span class="prediction-panel-arrow" aria-hidden="true"></span>' +
-                '<span class="prediction-panel-label">' + toggleLabel + '</span></button>';
-            return '<article class="prediction-compact-history"><div class="prediction-chart-title"><h2>Historical and predicted cases</h2>' +
-                '<p class="prediction-section-context">' + esc(selected) + ' · ' + esc(place) + ' · Monthly case counts</p></div>' +
+                detailsVisible + '">' + toggleLabel + '</button>';
+            return '<article class="prediction-compact-history"><div class="prediction-chart-heading"><div class="prediction-chart-title"><h2>Historical and predicted cases</h2>' +
+                '<p class="prediction-section-context">' + esc(selected) + ' · ' + esc(place) + ' · Monthly case counts</p></div>' + toggle + '</div>' +
                 predictionMonthCards() + '<div class="prediction-chart-dock" data-details="' + detailsVisible + '"><div class="prediction-chart-main">' +
                 '<div class="prediction-chart-toolbar"><div class="legend"><span class="prediction-history-key">' + (studyHistory ? 'Study history' : 'Recorded cases') + '</span><span class="prediction-sarima-key">SARIMA prediction</span>' +
                 (showIntervals ? '<span class="prediction-range-key">&#8597; COM-Poisson 95% prediction interval</span>' : '') +
                 '</div>' +
                 select('History',[[12,'12 months'],[24,'24 months'],[60,'All months']],span,'span') + '</div>' +
                 '<div id="plot" class="prediction-plot" aria-label="Historical and predicted monthly case counts"></div>' +
-                '<div class="prediction-chart-selection">' + selectedMonthSummary + '</div></div>' + toggle +
-                '<aside id="detailsBox" class="prediction-model-sidebar" aria-label="Model details"' + (detailsVisible ? '' : ' hidden') + '></aside></div></article>' +
+                '<div class="prediction-chart-selection">' + selectedMonthSummary + '</div></div>' +
+                '<aside id="detailsBox" class="prediction-model-sidebar" tabindex="-1" aria-label="Model details"' + (detailsVisible ? '' : ' hidden') + '></aside></div></article>' +
                 overviewPerformance() + '<article class="prediction-compact-breakdown">' +
                 sectionHeading('Disease breakdown by month','<button id="sort" class="prediction-action">Sort by ' + (sort ? 'name' : 'estimate') + '</button>') +
-                htmlTable(['Disease',...captions],breakdown,{region:'Monthly prediction breakdown'}) + '</article>';
+                '<p class="prediction-section-context">' + esc(place) + ' · Select a disease to update the chart. Trends show the last six months of ' +
+                (studyHistory ? 'study history' : 'recorded counts') + ' (solid) and the predictions (dashed).</p>' +
+                htmlTable(['Disease', 'Trend', ...captions, 'Vs. ' + monthLabel(priorMonth), ...(place === all ? ['Highest predicted barangay'] : []), 'Details'],
+                    breakdown, {region:'Monthly prediction breakdown', currentRow:breakdownNames.indexOf(selected)}) +
+                '<p class="note">Case estimates are rounded for display. The year-over-year change uses the unrounded estimate for ' +
+                monthLabel(active.target) + '. A dash indicates an unavailable value or a zero prior-year count for the comparison.</p></article>';
         }
 
         function overview() {
@@ -1489,6 +1541,17 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             }
             if (button.hasAttribute('data-close')) return button.closest('dialog').close();
             if (button.hasAttribute('data-month-details')) return openMonthSummary();
+            const overviewAction = button.dataset.overviewDetails ?? button.dataset.overviewDisease;
+            if (overviewAction !== undefined) {
+                disease = overviewAction;
+                overviewAll = false;
+                if (button.dataset.overviewDetails !== undefined) detailsVisible = true;
+                renderView();
+                const destination = button.dataset.overviewDetails !== undefined ? $('detailsBox') : $('overview-model-toggle');
+                destination.focus({preventScroll: true});
+                destination.scrollIntoView({block: 'nearest'});
+                return;
+            }
             if (button.id === 'overview-model-toggle') {
                 detailsVisible = !detailsVisible;
                 renderView();
