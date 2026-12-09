@@ -786,11 +786,12 @@ test('pagination focuses the visible table and reveals its header',()=>{
 
 test('MHO directory reveals new results after a successful page request and keeps the old page on failure',async()=>{
     const p=page('mho.html'),base=p.s.response;
-    let pageNumber=2, fail=false;
+    let pageNumber=2, fail=false, directoryParams;
     p.s.response=url=>{
         if(url.includes('/walk-in-options'))return {success:true,data:{barangays:[],diseases:[]}};
         if(url.includes('/api/mho/patients?')){
-            const target=Number(new URL(url).searchParams.get('page'));
+            directoryParams=new URL(url).searchParams;
+            const target=Number(directoryParams.get('page'));
             if(fail)return {success:false,error:'Fixture failure'};
             return {success:true,page:target,page_count:3,page_size:1,total:3,data:[{id:target,kind:'resident',patient_name:'Fixture '+target}]};
         }
@@ -808,6 +809,12 @@ test('MHO directory reveals new results after a successful page request and keep
     await pager.emit('click');await settle();
     assert.match(results.innerHTML,/Fixture 2/);assert.equal(seen.length,1);
     assert.match(p.elements['mho-patient-count'].textContent,/Still showing page 2/);
+    fail=false;
+    const visitType=p.elements['mho-patient-visit-type'];
+    visitType.value='Follow-up visit';
+    await visitType.emit('change');await settle();
+    assert.equal(directoryParams.get('visit_type'),'Follow-up visit');
+    assert.equal(directoryParams.get('page'),'1');
 });
 
 

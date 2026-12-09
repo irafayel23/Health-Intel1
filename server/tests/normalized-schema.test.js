@@ -29,6 +29,17 @@ test('physical clinical schema separates facts and migration is idempotent',asyn
  assert.ok(directory.data.every(row=>row.case_count>0));
  const withoutCase=await api('mho','/mho/patients?q=RES-'+f.residents[2]);
  assert.equal(withoutCase.total,0);
+ const followups=await api('mho','/mho/patients?'+new URLSearchParams({visit_type:'Follow-up visit',page_size:'1',page:'2'}));
+ assert.equal(followups.status,200);
+ assert.equal(followups.total,1);
+ assert.equal(followups.page,1);
+ assert.equal(followups.data[0].id,f.residents[0]);
+ assert.equal(followups.data[0].last_visit_type,'Follow-up visit');
+ const admissions=await api('mho','/mho/patients?'+new URLSearchParams({visit_type:'New admission'}));
+ assert.equal(admissions.total,0,'A previous admission does not match the latest visit type');
+ const assessments=await api('mho','/mho/patients?'+new URLSearchParams({visit_type:'New consultation/case'}));
+ assert.equal(assessments.total,0);
+ assert.equal((await api('mho','/mho/patients?visit_type=invalid')).status,400);
  await f.db.rawDatabase.execute('UPDATE health_cases SET created_at=? WHERE id IN (?,?)',['2025-01-01 00:00:00', ...f.legacy]);
  const newest=await api('mho','/mho/patients?page_size=5');
  assert.equal(newest.data[0].kind,'resident');

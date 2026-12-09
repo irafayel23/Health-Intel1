@@ -451,6 +451,14 @@
           <form id="mho-patient-filters" class="walkin-card p-5 mb-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
             <label class="grid gap-2 text-sm font-semibold text-foreground" for="mho-patient-search">Patient name or record ID<input id="mho-patient-search" type="search" maxlength="100" placeholder="Search name, RES-12 or REC-34" class="w-full min-h-[48px] px-3 py-2 rounded-lg border border-border bg-background text-foreground font-normal"></label>
             <label class="grid gap-2 text-sm font-semibold text-foreground" for="mho-patient-barangay">Barangay<select id="mho-patient-barangay" class="w-full min-h-[48px] px-3 py-2 rounded-lg border border-border bg-background text-foreground font-normal"><option value="all">All barangays</option></select></label>
+            <label class="grid gap-2 text-sm font-semibold text-foreground" for="mho-patient-visit-type">Latest visit type
+              <select id="mho-patient-visit-type" class="w-full min-h-[48px] px-3 py-2 rounded-lg border border-border bg-background text-foreground font-normal">
+                <option value="all">All visit types</option>
+                <option value="New consultation/case">New assessment / case</option>
+                <option value="New admission">New admission</option>
+                <option value="Follow-up visit">Follow-up visit</option>
+              </select>
+            </label>
             <div><button id="mho-patient-reset" type="button" class="hi-vital-button">Reset</button></div>
           </form>
           <p class="hi-vital-note">Each linked resident appears once. Older cases without a resident link are listed separately as unlinked records; matching names are not merged automatically. Archived cases remain in the history.</p>
@@ -584,7 +592,7 @@
     <div id="mho-cursor-tooltip" aria-hidden="true"></div>
     <script src="assets/js/mho/mho-disease-review.js?v=20261115-review-refresh"></script>
     <script src="assets/js/shared/patient-case-download.js?v=20261120-placeholder"></script>
-    <script src="assets/js/mho/mho-patients.js?v=20261209-newest-case-first"></script>
+    <script src="assets/js/mho/mho-patients.js?v=20261209-visit-type"></script>
     <script src="assets/js/shared/followup-tracking.js?v=20261126-referral-workspace"></script>
     <script>
       lucide.createIcons();

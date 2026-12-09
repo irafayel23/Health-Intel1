@@ -34,7 +34,7 @@
                 for(const row of result.data.barangays)field('mho-patient-barangay').add(new Option(row.name,String(row.id)));
                 choicesLoaded=true;
             }
-            const result=await request('/mho/patients?'+new URLSearchParams({q:field('mho-patient-search').value.trim(),barangay_id:field('mho-patient-barangay').value,page:requestedPage,page_size:requestedSize}),active.signal);
+            const result=await request('/mho/patients?'+new URLSearchParams({q:field('mho-patient-search').value.trim(),barangay_id:field('mho-patient-barangay').value,visit_type:field('mho-patient-visit-type').value,page:requestedPage,page_size:requestedSize}),active.signal);
             if(current!==version)return;rows=result.data;page=result.page;pages=result.page_count;pageSize=requestedSize;
             field('mho-patient-count').textContent=`${result.total} directory ${result.total===1?'entry':'entries'}. Open a history to see recorded details.`;
             field('mho-patient-body').innerHTML=rows.length?rows.map(row=>{
@@ -229,6 +229,7 @@
             searchTimer=setTimeout(()=>refresh(true),250);
         });
         field('mho-patient-barangay').addEventListener('change',()=>refresh(true));
+        field('mho-patient-visit-type').addEventListener('change',()=>refresh(true));
         field('mho-patient-reset').addEventListener('click',()=>{field('mho-patient-filters').reset();refresh(true);});
         field('mho-patient-pager').addEventListener('change',event=>{
             if(!event.target.hasAttribute('data-mho-page-size'))return;

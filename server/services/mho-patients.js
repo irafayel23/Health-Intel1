@@ -1,6 +1,8 @@
 const {invalid}=require('./service-errors');
 const {createCaseRecords}=require('./case-records');
 const {reportingExcluded}=require('./case-reporting');
+const visitTypes=['all','New consultation/case','New admission','Follow-up visit'];
+const latestVisitOrder='v.consultation_date DESC, v.consultation_time DESC, v.id DESC';
 
 function positive(value,label) {
     if(!/^\d+$/.test(String(value))||!Number.isSafeInteger(Number(value))||Number(value)<1)throw invalid('Select a valid '+label+'.');
@@ -15,6 +17,8 @@ function createMhoPatients(db) {
             if(typeof input.q!=='undefined' && typeof input.q!=='string')throw invalid('Enter a text search.');
             const search=(input.q||'').trim();if(search.length>100)throw invalid('Search using no more than 100 characters.');
             const barangay=input.barangay_id && input.barangay_id!=='all'?positive(input.barangay_id,'barangay'):null;
+            const visitType=input.visit_type===undefined ? 'all' : input.visit_type;
+            if(!visitTypes.includes(visitType))throw invalid('Choose a valid visit type.');
             if (input.vital && input.vital !== 'all') throw invalid('This directory filter is no longer available.');
             const base=`SELECT 'resident' AS kind,r.id,r.patient_name,r.first_name,r.last_name,r.suffix,
                 DATE_FORMAT(r.birthdate,'%Y-%m-%d') AS birthdate,r.age,r.purok,r.barangay_id,b.name AS barangay_name,
@@ -28,6 +32,16 @@ function createMhoPatients(db) {
             const conditions=[],params=[];
             if(barangay){conditions.push('d.barangay_id=?');params.push(barangay);}
             if(search){conditions.push("(COALESCE(d.patient_name,CONCAT_WS(' ',d.first_name,d.last_name,d.suffix)) LIKE ? ESCAPE '!' OR CONCAT(IF(d.kind='resident','RES-','REC-'),d.id) LIKE ? ESCAPE '!')");const pattern='%'+search.replace(/[!%_]/g,c=>'!'+c)+'%';params.push(pattern,pattern);}
+            if(visitType!=='all'){
+                // Match the displayed visit type. A more recent case with no visit leaves that type blank.
+                const latestType=key=>`(SELECT v.nature_of_visit FROM health_cases h JOIN case_visits v ON v.case_id=h.id
+                    WHERE h.${key}=d.id AND NOT EXISTS (
+                        SELECT 1 FROM health_cases newer WHERE newer.${key}=d.id AND newer.date_recorded>v.consultation_date
+                    ) ORDER BY ${latestVisitOrder} LIMIT 1)`;
+                conditions.push(`CASE d.kind WHEN 'resident' THEN ${latestType('resident_id')}
+                    ELSE ${latestType('id')} END = ?`);
+                params.push(visitType);
+            }
             const where=conditions.length?' WHERE '+conditions.join(' AND '):'';
             const [[count]]=await db.execute('SELECT COUNT(*) AS total FROM ('+base+') d'+where,params);
             const pages=Math.max(1,Math.ceil(count.total/size)),current=Math.min(page,pages);
@@ -53,7 +67,7 @@ function createMhoPatients(db) {
                     `SELECT lookup_id, assessment_date, nature_of_visit FROM (
                         SELECT h.${key} AS lookup_id, DATE_FORMAT(v.consultation_date,'%Y-%m-%d') AS assessment_date,
                             v.nature_of_visit, ROW_NUMBER() OVER (
-                                PARTITION BY h.${key} ORDER BY v.consultation_date DESC, v.consultation_time DESC, v.id DESC
+                                PARTITION BY h.${key} ORDER BY ${latestVisitOrder}
                             ) AS visit_rank
                         FROM health_cases h JOIN case_visits v ON v.case_id=h.id
                         WHERE h.${key} IN (${selected.map(()=>'?').join(',')})
