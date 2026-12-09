@@ -40,7 +40,7 @@ document.addEventListener('DOMContentLoaded', () => {
 const mhoPageSizes = [5, 10, 15];
 const mhoDefaultPageSize = 10;
 
-function renderMhoPages(host, page, total, label, pageSize) {
+function renderMhoPages(host, page, total, label, pageSize, resultRange) {
     const first = Math.max(1, Math.min(page - 2, total - 4));
     const last = Math.min(total, first + 4);
     const controls = [];
@@ -48,11 +48,13 @@ function renderMhoPages(host, page, total, label, pageSize) {
         controls.push(`<button type="button" data-mho-page="${number}" aria-label="Page ${number}" ${number === page ? 'aria-current="page"' : ''}>${number}</button>`);
     }
     const status = `<span${pageSize === undefined ? '' : ' class="sr-only"'} role="status">Page ${page} of ${total}</span>`;
+    const span = resultRange?.total ? `${resultRange.first}–${resultRange.last} of ${resultRange.total}` : '0';
+    const range = resultRange ? `<span role="status">Showing ${span} referrals</span>` : '';
     const sizeOptions = pageSize === undefined ? '' : `<label class="mho-page-size">
         Rows per page
         <select data-mho-page-size>${mhoPageSizes.map(size => `<option value="${size}"${size === pageSize ? ' selected' : ''}>${size}</option>`).join('')}</select>
     </label>`;
-    host.innerHTML = `${sizeOptions}${status}<nav aria-label="${label}">
+    host.innerHTML = `${sizeOptions}${status}${range}<nav aria-label="${label}">
         <button type="button" data-mho-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>Previous</button>
         ${controls.join('')}
         <button type="button" data-mho-page="${page + 1}" ${page === total ? 'disabled' : ''}>Next</button>

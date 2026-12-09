@@ -42,7 +42,7 @@
         const pager=pageSize?.closest('.bhw-referral-pager');
         const range=find('[data-referral-range]');
         const visitError=visitDialog?.querySelector('[data-visit-error]');
-        let page=firstPage,revision=0,assignmentStaff=[];
+        let page=firstPage,revision=0,assignmentStaff=[],mhoPageSize;
         function action(parent,label,run,errorStatus=status) {
             const button=add(parent,'button',label,buttonStyle);
             button.type='button';
@@ -252,10 +252,11 @@
             }
             pageButton('Next',page+1,page===total);
         }
-        async function load(reset=false,targetPage=reset?1:page) {
+        async function load(reset=false,targetPage=reset?1:page,targetSize=mhoPageSize) {
             if(reset){page=1;list.replaceChildren();pages.replaceChildren();}
             const current=++revision;
             const query=new URLSearchParams({page:targetPage,...filters()});
+            if(mho)query.set('page_size',targetSize??mhoDefaultPageSize);
             if(pageSize)query.set('page_size',pageSize.value);
             status.textContent=patientHistory?'Loading visits…':'Loading…';
             if(targetPage===1)summarize();
@@ -264,8 +265,9 @@
                 const result=await request(base+'?'+query);
                 if(!root.isConnected||revision!==current)return;
                 if(!result.data.length&&targetPage>1)
-                    return load(false,Math.max(1,Math.min(targetPage-1,result.total_pages ?? targetPage-1)));
+                    return load(false,Math.max(1,Math.min(targetPage-1,result.total_pages ?? targetPage-1)),targetSize);
                 const focusedVisit=visitDialog ? document.activeElement?.closest('.bhw-visit-row')?.dataset.visitId : null;
+                const restoreSizeFocus=mho && document.activeElement===pages.querySelector('[data-mho-page-size]');
                 page=targetPage;
                 list.replaceChildren();pages.replaceChildren();
                 status.textContent=result.data.length?'':emptyMessage();
@@ -274,7 +276,14 @@
                 result.data.forEach(render);
                 if(focusedVisit)(list.querySelector('button[data-visit-id="'+focusedVisit+'"]')||refresh).focus({preventScroll:true});
                 if(mho){
-                    if(result.total_pages>1)renderMhoPages(pages,page,Math.max(page,result.total_pages),'Referral pages');
+                    mhoPageSize=targetSize??mhoDefaultPageSize;
+                    const total=Number(result.total);
+                    const offset=(page-1)*mhoPageSize;
+                    const range=Number.isSafeInteger(total) ? {
+                        first:result.data.length ? offset+1 : 0, last:offset+result.data.length, total
+                    } : undefined;
+                    renderMhoPages(pages,page,Math.max(page,result.total_pages),'Referral pages',mhoPageSize,range);
+                    if(restoreSizeFocus)pages.querySelector('[data-mho-page-size]')?.focus({preventScroll:true});
                 } else if(pageSize) {
                     renderBhwPages(result);
                 } else {
@@ -285,6 +294,10 @@
             }catch(error){
                 if(revision===current){
                     status.textContent=patientHistory?'Visit history could not be loaded. Use Refresh to try again.':error.message;
+                    if(mho){
+                        const control=pages.querySelector('[data-mho-page-size]');
+                        if(control)control.value=String(mhoPageSize??mhoDefaultPageSize);
+                    }
                     if(targetPage===1)summarize();
                 }
             }finally{
@@ -298,6 +311,11 @@
             if(await load(false,Number(button.dataset.referralPage))){
                 pages.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
             }
+        });
+        if(mho)pages.addEventListener('change',event=>{
+            if(!event.target.hasAttribute('data-mho-page-size'))return;
+            const size=Number(event.target.value);
+            if(mhoPageSizes.includes(size))load(false,1,size);
         });
         if(mho)pages.addEventListener('click',async event=>{
             const button=event.target.closest('[data-mho-page]');
@@ -371,7 +389,7 @@
         let view='incoming';
         const buttons=[...section.querySelectorAll('[data-referral-view]')];
         const queue=mountQueue(document.getElementById('mho-referral-queue'),{
-            role:'mho',filters:()=>({view,barangay_id:barangay.value,page_size:10}),emptyMessage:()=>procedures[view][2]
+            role:'mho',filters:()=>({view,barangay_id:barangay.value}),emptyMessage:()=>procedures[view][2]
         });
         const clinical=document.getElementById('mho-followup-panel');
         const heading=document.getElementById('mho-referral-list-title');

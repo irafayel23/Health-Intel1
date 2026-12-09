@@ -9,6 +9,7 @@ const { migratePatientIntakes } = require('../services/patient-intakes');
 const { registerPatientIntakeRoutes } = require('../routes/patient-intake-routes');
 const { registerFollowupTracking } = require('../routes/followup-tracking');
 const { rules } = require('../middleware/access-control');
+const { createMhoPatients } = require('../services/mho-patients');
 const { migrateCaseVisits } = require('../services/case-visits');
 const { migrateResidentVital } = require('../services/resident-vital');
 const { todayInManila } = require('../services/patient-validation');
@@ -37,7 +38,7 @@ async function createFixture() {
         await db.query('CREATE TABLE residents (id INT AUTO_INCREMENT PRIMARY KEY,first_name VARCHAR(100),last_name VARCHAR(100),patient_name VARCHAR(255),birthdate DATE,age INT,purok VARCHAR(100),barangay_id INT,suffix VARCHAR(20))');
         await db.query('CREATE TABLE disease_registry (id INT PRIMARY KEY,name VARCHAR(100),status VARCHAR(20),is_archived BOOLEAN)');
         await db.query("INSERT INTO disease_registry VALUES (1,'Synthetic disease','Active',0)");
-        await db.query(`CREATE TABLE health_cases (id INT AUTO_INCREMENT PRIMARY KEY,resident_id INT,first_name VARCHAR(100),last_name VARCHAR(100),patient_name VARCHAR(255),birthdate DATE,age INT,purok VARCHAR(100),disease VARCHAR(255),remarks TEXT,status VARCHAR(20),encoded_by VARCHAR(50),barangay_id INT,date_recorded DATE,severity VARCHAR(20),disease_id INT,disease_review_status VARCHAR(30),disease_reported VARCHAR(255),condition_source VARCHAR(500),suffix VARCHAR(20),is_archived BOOLEAN DEFAULT 0,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)`);
+        await db.query(`CREATE TABLE health_cases (id INT AUTO_INCREMENT PRIMARY KEY,resident_id INT,first_name VARCHAR(100),last_name VARCHAR(100),patient_name VARCHAR(255),birthdate DATE,age INT,purok VARCHAR(100),disease VARCHAR(255),remarks TEXT,status VARCHAR(20),encoded_by VARCHAR(50),barangay_id INT,date_recorded DATE,severity VARCHAR(20),disease_id INT,disease_review_status VARCHAR(30),disease_reported VARCHAR(255),condition_source VARCHAR(500),suffix VARCHAR(20),is_archived BOOLEAN DEFAULT 0,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)`);
         await db.query('CREATE TABLE system_audit_logs (id INT AUTO_INCREMENT PRIMARY KEY,timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,user_id VARCHAR(50),role VARCHAR(30),action VARCHAR(100),details TEXT)');
         await db.query('CREATE TABLE users (system_id VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci PRIMARY KEY,first_name VARCHAR(50),last_name VARCHAR(50),role VARCHAR(20),status VARCHAR(20))');
         await db.query("INSERT INTO users VALUES ('QA-mho','First','Clinician','mho','approved'),('QA-mho-other','Second','Clinician','mho','approved'),('QA-suspended','Suspended','Clinician','mho','suspended')");
@@ -121,6 +122,9 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         const queue=await request('mho','/mho/referrals?view=incoming&barangay_id=1');
         assert.equal(queue.status,200,queue.error);
         const record=queue.data.find(row=>row.id===saved.id);
+        const directory=createMhoPatients(f.db);
+        const directorySearch={q:'RES-'+record.resident_id};
+        assert.equal((await directory.list(directorySearch)).total,0);
         assert.ok(record);
         assert.equal(record.barangay_id,f.own);
         const profilePath='/bhw/intakes?resident_id='+record.resident_id;
@@ -147,6 +151,7 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         }
         assert.equal((await counts()).to_acknowledge,1);
         assert.equal((await receive('acknowledge')).status,200);
+        assert.equal((await directory.list(directorySearch)).total,0);
         assert.deepEqual(await counts(),{to_issue:0,to_acknowledge:0,to_assess:0,to_complete:0});
         assert.equal((await receive('arrive')).status,200);
         assert.equal((await counts()).to_assess,1);
@@ -182,6 +187,9 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         const [assignmentAudit]=await f.db.execute("SELECT action FROM system_audit_logs WHERE action IN ('Referral Claimed','Referral Handed Over') ORDER BY id");
         assert.deepEqual(assignmentAudit.map(event=>event.action),['Referral Claimed','Referral Handed Over']);
         assert.equal(assessed.status,201,assessed.error);
+        const firstDirectoryEntry=(await directory.list({page_size:'5'})).data[0];
+        assert.equal(firstDirectoryEntry.id,record.resident_id);
+        assert.equal(firstDirectoryEntry.case_count,1);
         assert.equal((await request('mho','/mho/walk-in-cases','POST',assessment)).status,409);
         assert.equal(await count(),before+1);
         assert.equal((await counts()).to_complete,1);
@@ -273,6 +281,12 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         const nextPage=await request('mho','/mho/referrals?view=incoming&page_size=10&page=2');
         const largePage=await request('mho','/mho/referrals?view=incoming&page_size=50');
         assert.equal(firstPage.data.length,10);
+        const smallPage=await request('mho','/mho/referrals?view=incoming&page_size=5');
+        const mediumPage=await request('mho','/mho/referrals?view=incoming&page_size=15');
+        assert.equal(smallPage.data.length,5);
+        assert.equal(smallPage.total_pages,3);
+        assert.equal(smallPage.total,mediumPage.data.length);
+        assert.equal(mediumPage.total_pages,1);
         assert.equal(firstPage.has_more,true);
         assert.equal(firstPage.total_pages,2);
         assert.equal(nextPage.total_pages,2);

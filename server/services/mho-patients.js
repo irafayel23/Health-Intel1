@@ -20,6 +20,7 @@ function createMhoPatients(db) {
                 DATE_FORMAT(r.birthdate,'%Y-%m-%d') AS birthdate,r.age,r.purok,r.barangay_id,b.name AS barangay_name,
                 COALESCE(v.is_deceased,0) AS is_deceased,DATE_FORMAT(v.death_date,'%Y-%m-%d') AS death_date
                 FROM residents r LEFT JOIN barangays b ON b.id=r.barangay_id LEFT JOIN resident_vital_status v ON v.resident_id=r.id
+                WHERE EXISTS (SELECT 1 FROM health_cases recorded WHERE recorded.resident_id=r.id)
                 UNION ALL
                 SELECT 'legacy',h.id,h.patient_name,h.first_name,h.last_name,h.suffix,
                 DATE_FORMAT(h.birthdate,'%Y-%m-%d'),h.age,h.purok,h.barangay_id,b.name,NULL,NULL
@@ -30,7 +31,14 @@ function createMhoPatients(db) {
             const where=conditions.length?' WHERE '+conditions.join(' AND '):'';
             const [[count]]=await db.execute('SELECT COUNT(*) AS total FROM ('+base+') d'+where,params);
             const pages=Math.max(1,Math.ceil(count.total/size)),current=Math.min(page,pages);
-            const [rows]=await db.execute('SELECT d.* FROM ('+base+') d'+where+' ORDER BY d.last_name,d.first_name,d.kind,d.id LIMIT '+size+' OFFSET '+((current-1)*size),params);
+            // Resolve the most recent saved case or assessment before paging.
+            const latestActivity=key=>`(SELECT MAX(GREATEST(
+                COALESCE(h.created_at,h.date_recorded,v.created_at),
+                COALESCE(v.created_at,h.created_at,h.date_recorded)
+            )) FROM health_cases h LEFT JOIN case_visits v ON v.case_id=h.id WHERE h.${key}=d.id)`;
+            const order=`ORDER BY CASE d.kind WHEN 'resident' THEN ${latestActivity('resident_id')}
+                ELSE ${latestActivity('id')} END DESC, d.id DESC, d.kind`;
+            const [rows]=await db.execute(`SELECT d.* FROM (${base}) d${where} ${order} LIMIT ${size} OFFSET ${(current-1)*size}`,params);
             // History totals are calculated only for this page, rather than loading every patient history.
             for(const kind of ['resident','legacy']){
                 const selected=rows.filter(row=>row.kind===kind);if(!selected.length)continue;

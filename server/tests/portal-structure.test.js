@@ -757,6 +757,11 @@ test('MHO pagers show five numbered pages and Previous and Next',()=>{
     assert.match(host.innerHTML,/aria-label="Page 5"/);
     p.s.renderMhoPages(host,131,131,'Patient directory pages');
     assert.match(host.innerHTML,/data-mho-page="132" disabled>Next/);
+    p.s.renderMhoPages(host,1,1,'Referral pages',10,{first:1,last:3,total:3});
+    assert.match(host.innerHTML,/Showing 1–3 of 3 referrals/);
+    assert.match(host.innerHTML,/<option value="5">5/);
+    assert.match(host.innerHTML,/<option value="10" selected>10/);
+    assert.match(host.innerHTML,/<option value="15">15/);
     p.s.renderMhoPages(host,1,1,'Recent consultation pages');
     assert.match(host.innerHTML,/Page 1 of 1/);
     assert.match(host.innerHTML,/disabled>Previous/);

@@ -221,7 +221,7 @@
     window.HealthIntelMhoPatients={open:dossier};
     document.addEventListener('DOMContentLoaded',()=>{
         if(!field('view-patient-directory'))return;
-        document.querySelector('[data-target="view-patient-directory"]')?.addEventListener('click',()=>refresh());
+        document.querySelector('[data-target="view-patient-directory"]')?.addEventListener('click',()=>refresh(true));
         field('mho-patient-filters').addEventListener('submit',event=>{event.preventDefault();refresh(true);});
         field('mho-patient-search').addEventListener('input',event=>{
             if(event.isComposing)return;
@@ -242,6 +242,6 @@
             if(Number.isInteger(target)&&target>=1&&target<=pages&&target!==page)refresh(false,target);
         });
         field('mho-patient-body').addEventListener('click',event=>{const row=event.target.closest('[data-patient-id]');if(row)dossier(row.dataset.patientKind,Number(row.dataset.patientId));});
-        for(const event of ['health-intel:cases-changed'])window.addEventListener(event,()=>{if(!field('view-patient-directory').classList.contains('hidden'))refresh();});
+        for(const event of ['health-intel:cases-changed'])window.addEventListener(event,()=>{if(!field('view-patient-directory').classList.contains('hidden'))refresh(true);});
     });
 })();

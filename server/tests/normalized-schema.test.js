@@ -23,6 +23,16 @@ test('physical clinical schema separates facts and migration is idempotent',asyn
  const [residentColumns]=await f.db.query('SHOW COLUMNS FROM residents');assert.ok(!residentColumns.some(c=>['age','patient_name'].includes(c.Field)));
  assert.equal((await require('../services/normalize-clinical-schema').normalizeClinicalSchema(f.db.rawDatabase)).alreadyApplied,true);
  const [[counts]]=await f.db.execute('SELECT COUNT(*) AS cases_count FROM health_cases');assert.equal(counts.cases_count,4);
+ const directory=await api('mho','/mho/patients?page_size=5');
+ assert.equal(directory.status,200);
+ assert.equal(directory.total,3);
+ assert.ok(directory.data.every(row=>row.case_count>0));
+ const withoutCase=await api('mho','/mho/patients?q=RES-'+f.residents[2]);
+ assert.equal(withoutCase.total,0);
+ await f.db.rawDatabase.execute('UPDATE health_cases SET created_at=? WHERE id IN (?,?)',['2025-01-01 00:00:00', ...f.legacy]);
+ const newest=await api('mho','/mho/patients?page_size=5');
+ assert.equal(newest.data[0].kind,'resident');
+ assert.equal(newest.data[0].id,f.residents[0]);
  const dossier=await api('mho','/mho/patients/resident/'+f.residents[0]);assert.equal(dossier.status,200);assert.equal(dossier.history.length,2);assert.equal(dossier.visits.length,12);
  const legacy=await api('mho','/mho/patients/legacy/'+f.legacy[0]);assert.equal(legacy.status,200);assert.equal(legacy.history[0].patient_name,'Historical Same Name');
 });

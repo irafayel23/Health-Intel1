@@ -198,9 +198,9 @@ async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSiz
         conditions.push('i.barangay_id=?');
         params.push(positiveId(barangay,'barangay'));
     }
-    const pageSizes = bhw ? ['5','10','15'] : ['10','20','50'];
+    const pageSizes = bhw ? ['5','10','15'] : ['5','10','15','20','50'];
     if (pageSize !== undefined && !pageSizes.includes(pageSize))
-        throw invalid(bhw ? 'Choose 5, 10, or 15 visits per page.' : 'Choose 10, 20, or 50 referrals per page.');
+        throw invalid(bhw ? 'Choose 5, 10, or 15 visits per page.' : 'Choose 5, 10, 15, 20, or 50 referrals per page.');
     const limit = pageSize === undefined ? 20 : Number(pageSize);
     const offset = (page-1)*limit;
     const orderByView = {
@@ -235,7 +235,7 @@ async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSiz
             FROM patient_intakes i JOIN residents r ON r.id=i.resident_id JOIN barangays b ON b.id=i.barangay_id
             WHERE ${conditions.join(' AND ')}`,params);
         result.total_pages = Math.ceil(Number(total)/limit);
-        if (bhw) result.total = Number(total);
+        result.total = Number(total);
     }
     if (!bhw && result.data.some(row => row.state === 'arrived' && row.assigned_to_me)) {
         const [staff] = await db.execute(`SELECT system_id, NULLIF(TRIM(CONCAT_WS(' ', first_name, last_name)), '') AS name

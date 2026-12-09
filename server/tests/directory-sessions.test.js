@@ -20,10 +20,10 @@ test('session checks tolerate different collations on users and session epochs',
 });
 test('municipal directory is MHO-only, paged, and includes other barangays and archived legacy entries',async()=>{
     for(const role of ['bhw','admin','superadmin',null])for(const route of ['/mho/patients','/mho/patients/resident/'+fixture.residents[0],'/mho/patients/legacy/'+fixture.legacy[0]])assert.equal((await request(route,role)).status,role?403:401);
-    const first=await (await request('/mho/patients')).json(),second=await (await request('/mho/patients?page=2')).json();assert.equal(first.total,34);assert.equal(first.data.length,25);assert.equal(second.data.length,9);assert.equal(first.page_count,2);
-    const all=[...first.data,...second.data];assert.equal(new Set(all.map(r=>r.kind+':'+r.id)).size,34);assert.equal(all.filter(r=>r.kind==='legacy').length,2);
+    const first=await (await request('/mho/patients?page_size=2')).json(),second=await (await request('/mho/patients?page_size=2&page=2')).json();assert.equal(first.total,3);assert.equal(first.data.length,2);assert.equal(second.data.length,1);assert.equal(first.page_count,2);
+    const all=[...first.data,...second.data];assert.equal(new Set(all.map(r=>r.kind+':'+r.id)).size,3);assert.equal(all.filter(r=>r.kind==='legacy').length,2);
     const person=all.find(r=>r.kind==='resident'&&r.id===fixture.residents[0]);assert.equal(person.case_count,2);assert.equal(person.active_count,1);assert.equal(person.archived_count,1);assert.equal(person.last_consultation,'2025-01-12');
-    const filtered=await (await request('/mho/patients?barangay_id='+fixture.other)).json();assert.equal(filtered.total,18);assert.ok(filtered.data.every(r=>r.barangay_id===fixture.other));
+    const filtered=await (await request('/mho/patients?barangay_id='+fixture.other)).json();assert.equal(filtered.total,2);assert.ok(filtered.data.every(r=>r.barangay_id===fixture.other));
 });
 test('directory searches treat wildcard characters literally and validate filters',async()=>{
     for(const q of ['%','_','!'])assert.equal((await (await request('/mho/patients?q='+encodeURIComponent(q))).json()).total,0);
