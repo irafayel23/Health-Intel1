@@ -157,7 +157,15 @@ async function activateStaffAccount(reset = false) {
             });
             return response.json();
         };
-        try {
+        const browserSession = window.HealthIntel?.browserSession;
+        async function login() {
+            if (browserSession?.occupied()) {
+                await Swal.fire({icon:'info', title:'This browser already has an account signed in',
+                    text:'Sign out of the current account first, or use another browser profile or an Incognito window.',
+                    customClass:{popup:'hi-dialog'}});
+                return;
+            }
+            let requestedAt = Date.now();
             let result = await signIn({});
             if (result.code === 'SESSION_CONFLICT') {
                 const answer = await Swal.fire({icon:'warning', title:'This account has an active session',
@@ -165,6 +173,7 @@ async function activateStaffAccount(reset = false) {
                     showCancelButton:true, cancelButtonText:'Cancel', confirmButtonText:'Sign out other session and continue',
                     focusCancel:true, allowOutsideClick:false, confirmButtonColor:'#b91c1c', cancelButtonColor:'#475569', customClass:{popup:'hi-dialog'}});
                 if (!answer.isConfirmed) return;
+                requestedAt = Date.now();
                 result = await signIn({replace_existing:true, takeover_token:result.takeover_token});
             }
             if (Number.isSafeInteger(result.retry_after_seconds) && result.retry_after_seconds > 0) {
@@ -178,6 +187,7 @@ async function activateStaffAccount(reset = false) {
                     await Swal.fire({icon:'info', title:'Sign-in changed in this tab', text:'Reload the sign-in page before continuing.', customClass:{popup:'hi-dialog'}});
                     return;
                 }
+                browserSession?.register(result, requestedAt);
                 sessionStorage.setItem('health_intel_token',result.token);
                 sessionStorage.setItem('active_user_id',result.system_id);
                 if (document.getElementById('remember_me').checked) localStorage.setItem('remembered_system_id',systemId);
@@ -189,6 +199,10 @@ async function activateStaffAccount(reset = false) {
                     text:result.code === 'SESSION_CONFLICT' ? 'The other session changed. Please sign in again and review the new warning.' : result.error,
                     customClass:{popup:'hi-dialog'}});
             }
+        }
+        try {
+            if (browserSession) await browserSession.runSignIn(login);
+            else await login();
         } catch {
             await Swal.fire({icon:'error', title:'Connection Error', text:'Could not complete sign-in. Check your connection and try again.'});
         } finally {

@@ -3,6 +3,43 @@
     const apiOrigin = window.HEALTH_INTEL_API_ORIGIN ||
         (window.location.protocol === 'https:' ? window.location.origin : 'http://localhost:3000');
     const tokenKey = 'health_intel_token';
+    const azureProfilePolicy = window.location.origin === 'https://health-intel.eastasia.cloudapp.azure.com';
+    const profileKey = 'health_intel_browser_session';
+    const tabKey = 'health_intel_browser_session_owner';
+    const idleWindowMs = 15 * 60 * 1000;
+    const profileLock = work => navigator.locks.request(profileKey, work);
+    function profileSession() {
+        try { return JSON.parse(localStorage.getItem(profileKey)); }
+        catch { return null; }
+    }
+    function writeProfileSession(id, expires) {
+        // Only a random owner ID and expiry are shared. Tokens remain in sessionStorage.
+        localStorage.setItem(profileKey, JSON.stringify({id, expires}));
+    }
+    const browserSession = azureProfilePolicy ? {
+        runSignIn: profileLock,
+        occupied() { return profileSession()?.expires > Date.now(); },
+        register(result, requestedAt) {
+            const id = crypto.randomUUID();
+            const expires = Number.isFinite(result.idle_expires_at) && Number.isFinite(result.server_time)
+                ? requestedAt + Math.max(0, result.idle_expires_at - result.server_time) * 1000 : Date.now() + idleWindowMs;
+            writeProfileSession(id, expires);
+            sessionStorage.setItem(tabKey, id);
+        }
+    } : null;
+    function allowedProfile() {
+        return !azureProfilePolicy || (!!sessionStorage.getItem(tabKey) && profileSession()?.id === sessionStorage.getItem(tabKey));
+    }
+    async function adoptProfile() {
+        if (!azureProfilePolicy || sessionStorage.getItem(tabKey)) return allowedProfile();
+        return profileLock(() => {
+            const owner = sessionStorage.getItem(tabKey);
+            if (owner) return allowedProfile();
+            if (browserSession.occupied()) return false;
+            browserSession.register({}, Date.now());
+            return true;
+        });
+    }
     localStorage.removeItem(tokenKey);
     localStorage.removeItem('active_user_id');
     const publicPaths = new Set(['/api/login', '/api/activate-staff', '/api/redeem-staff-reset',
@@ -23,6 +60,13 @@
         if (sessionEnded || token !== pageToken || !Number.isFinite(result?.idle_expires_at) || !Number.isFinite(result.server_time)) return;
         const nextDeadline = sentAt + Math.max(0, result.idle_expires_at - result.server_time) * 1000;
         idleDeadline = Math.max(idleDeadline, nextDeadline);
+        if (azureProfilePolicy && allowedProfile()) {
+            const id = sessionStorage.getItem(tabKey);
+            const deadline = idleDeadline;
+            void profileLock(() => {
+                if (!sessionEnded && allowedProfile() && profileSession()?.id === id) writeProfileSession(id, deadline);
+            }).catch(() => {});
+        }
         showIdleStatus();
     }
     function showIdleStatus() {
@@ -185,8 +229,17 @@
         else document.addEventListener('DOMContentLoaded',render,{once:true});
     };
     const clearSession = () => {
+        let released;
+        if (azureProfilePolicy) {
+            const id = sessionStorage.getItem(tabKey);
+            sessionStorage.removeItem(tabKey);
+            if (id) released = profileLock(() => {
+                if (profileSession()?.id === id) localStorage.removeItem(profileKey);
+            }).catch(() => {});
+        }
         sessionStorage.removeItem(tokenKey);
         sessionStorage.removeItem('active_user_id');
+        return released;
     };
     const signInAgain = () => {
         clearSession();
@@ -207,6 +260,7 @@
         const token = sessionStorage.getItem(tokenKey);
         if (pageRole && (sessionEnded || token !== pageToken)) { lockPortal(); throw new Error('This browser session has ended.'); }
         if (!token) { signInAgain(); throw new Error('Please sign in to continue.'); }
+        if (azureProfilePolicy && !await adoptProfile()) { lockPortal(); throw new Error('This browser session has ended.'); }
         const headers = new Headers(input instanceof Request ? input.headers : undefined);
         new Headers(options.headers).forEach((value, name) => headers.set(name, value));
         headers.set('Authorization', `Bearer ${token}`);
@@ -215,7 +269,7 @@
         if (pageRole && token !== pageToken) throw new Error('An older session response was discarded.');
         if (pageRole && url.pathname === '/api/change-password' && response.ok && !sessionEnded && sessionStorage.getItem(tokenKey) === pageToken) {
             const updated = await response.clone().json();
-            if (sessionEnded || pageToken !== token || sessionStorage.getItem(tokenKey) !== token) { lockPortal(); throw new Error('Sign-in changed during password update.'); }
+            if (sessionEnded || pageToken !== token || sessionStorage.getItem(tokenKey) !== token || !allowedProfile()) { lockPortal(); throw new Error('Sign-in changed during password update.'); }
             if (updated.success && typeof updated.token === 'string' && updated.token) {
                 pageToken = updated.token;
                 sessionStorage.setItem(tokenKey, pageToken);
@@ -226,7 +280,7 @@
                 applyIdleDeadline(updated, pageToken, Date.now());
             } else throw new Error('Session renewal failed. Please sign in again.');
         }
-        if (pageRole && (sessionEnded || sessionStorage.getItem(tokenKey) !== pageToken)) { lockPortal(); throw new Error('This browser session has ended.'); }
+        if (pageRole && (sessionEnded || sessionStorage.getItem(tokenKey) !== pageToken || !allowedProfile())) { lockPortal(); throw new Error('This browser session has ended.'); }
         if (!response.ok) {
             let detail = {};
             try { detail = await response.clone().json(); } catch { /* A non-JSON failure still needs a useful message. */ }
@@ -256,7 +310,7 @@
     function logout() {
         if(logoutRequest)return logoutRequest;
         const token=sessionStorage.getItem(tokenKey);
-        if(pageRole && (sessionEnded || token !== pageToken)){lockPortal();return Promise.reject(new Error('This browser session has ended.'));}
+        if(pageRole && (sessionEnded || token !== pageToken || !allowedProfile())){lockPortal();return Promise.reject(new Error('This browser session has ended.'));}
         if(!token){clearSession();return Promise.resolve();}
         logoutRequest=(async()=>{
             const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),10000);
@@ -264,12 +318,12 @@
                 const response=await originalFetch(`${apiOrigin}/api/logout`,{method:'POST',headers:{Authorization:`Bearer ${token}`},signal:controller.signal});
                 if(!response.ok && response.status!==401)throw Error('Sign out could not be completed. Please try again.');
                 // Do not erase a newer login created by another browser tab.
-                if(sessionStorage.getItem(tokenKey)===token)clearSession();
+                if(sessionStorage.getItem(tokenKey)===token)await clearSession();
             }finally{clearTimeout(deadline);logoutRequest=null;}
         })();
         return logoutRequest;
     }
-    window.HealthIntel = { clearSession, logout, download, apiOrigin };
+    window.HealthIntel = { clearSession, logout, download, apiOrigin, browserSession };
     document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('a.sign-out').forEach(link => link.addEventListener('click', async event => {
             event.preventDefault();
@@ -282,6 +336,7 @@
     });
     if (pageRole) {
         window.addEventListener?.('storage',event=>{
+            if (azureProfilePolicy && event.storageArea === localStorage && (event.key === null || event.key === profileKey) && !allowedProfile()) lockPortal();
             if (event.storageArea === sessionStorage && (event.key === null || event.key === tokenKey)) {
                 if (sessionStorage.getItem(tokenKey) !== pageToken) lockPortal();
             }

@@ -38,7 +38,7 @@ test('a newer login in another tab is never overwritten by a delayed login respo
  await p.submitForm();assert.equal(p.storage.get('health_intel_token'),'newer-fixture');assert.equal(p.sandbox.window.location.href,'index.html');assert.match(p.dialogs.at(-1).title,/this tab/);
 });
 
-function portal(role='bhw'){
+function portal(role='bhw',profile=null){
  const storage=new Map([['health_intel_token','original-fixture'],['active_user_id','SESSION-'+role.toUpperCase()]]),events={},docEvents={},calls=[],timers=[];
  const node=tag=>({tag,children:[],textContent:'',className:'',append(...nodes){this.children.push(...nodes);},replaceChildren(...nodes){this.children=nodes;},setAttribute(){},addEventListener(type,fn){this[type]=fn;},focus(){this.focused=true;}});
  const body=node('body');body.append({...node('main'),textContent:'Private synthetic fixture form'});
@@ -49,10 +49,53 @@ function portal(role='bhw'){
  window:{location:{href:'http://localhost:3000/'+role+'.html',pathname:'/'+role+'.html',replace:()=>{}},
  fetch:async(input,options)=>{calls.push({input,options});return responder(input,options);},addEventListener:(type,fn)=>events[type]=fn,
  setInterval:(fn,ms)=>{timers.push({fn,ms});return 1;},clearInterval(){}}};
- sandbox.localStorage={getItem:()=>null,removeItem(){},setItem(){}};
+ sandbox.localStorage=profile?.storage || {getItem:()=>null,removeItem(){},setItem(){}};
+ if(profile){
+  const origin='https://health-intel.eastasia.cloudapp.azure.com';
+  Object.assign(sandbox.window.location,{origin,protocol:'https:',href:origin+'/'+role+'.html'});
+  sandbox.navigator={locks:profile.locks};
+  sandbox.crypto={randomUUID:require('node:crypto').randomUUID};
+ }
  vm.runInNewContext(fs.readFileSync(path.join(root,'assets/js/shared/api-session.js'),'utf8'),sandbox);
  return {storage,events,docEvents,calls,timers,body,sandbox,setResponse:fn=>responder=fn,locked:()=>JSON.stringify(body).includes('ACCOUNT SECURITY')};
 }
+function azureProfile(){
+ const entries=new Map();
+ let tail=Promise.resolve();
+ return {entries,storage:{getItem:key=>entries.get(key)||null,setItem:(key,value)=>entries.set(key,value),removeItem:key=>entries.delete(key)},
+  locks:{request:(_key,work)=>{const result=tail.then(work);tail=result.catch(()=>{});return result;}}};
+}
+
+test('Azure shares one browser profile across tabs, but a separated profile can use a different account',async()=>{
+ const shared=azureProfile();
+ const original=portal('bhw',shared);
+ await settle();
+ const gate=original.sandbox.window.HealthIntel.browserSession;
+ assert.equal(gate.occupied(),true);
+ assert.ok([...shared.entries.values()].every(value=>!value.includes('original-fixture')));
+ const competing=portal('mho',shared);
+ const separate=portal('mho',azureProfile());
+ await settle();
+ assert.equal(competing.locked(),true);
+ assert.equal(competing.calls.length,0);
+ assert.equal(separate.locked(),false);
+ assert.ok(separate.calls.length>0);
+ await original.sandbox.window.HealthIntel.logout();
+ assert.equal(gate.occupied(),false);
+});
+
+test('an occupied Azure profile blocks other account sign-in before contacting the API',async()=>{
+ const shared=azureProfile();
+ const p=loginPage([]);
+ const owner=portal('mho',shared);
+ await settle();
+ p.sandbox.window.HealthIntel=owner.sandbox.window.HealthIntel;
+ await p.submitForm();
+ assert.equal(p.calls.length,0);
+ assert.match(p.dialogs.at(-1).text,/Incognito/);
+ assert.equal(p.fields.login_password.value,'');
+});
+
 for(const role of ['bhw','mho','admin','superadmin'])test(role+': another-tab sign-in hides the form, preserves newer credentials and blocks POST',async()=>{
  const p=portal(role);await settle();p.storage.set('health_intel_token','newer-fixture');p.events.storage({storageArea:p.sandbox.sessionStorage,key:'health_intel_token',newValue:'newer-fixture'});
  assert.equal(p.locked(),true);assert.equal(p.storage.get('health_intel_token'),'newer-fixture');const before=p.calls.length;
