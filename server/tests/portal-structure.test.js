@@ -114,6 +114,46 @@ function page(file) {
     return {s,html,elements,events,requests,errors,downloads,navigation,load,start,hooks,storage};
 }
 
+test('BHW monthly reminders and the default reporting month follow the Philippine calendar',async()=>{
+    const p=page('bhw.html'), elements=p.elements;
+    let today='2026-12-10', currentStatus='unsubmitted';
+    p.s.HealthIntelDate={todayInManila:()=>today,formatCaseDate:date=>date};
+    p.s.response=url=>{
+        const month=new URL(url,'https://fixture.invalid').searchParams.get('month');
+        return {month,barangay:'Fixture barangay',status:currentStatus,total:0,pending:0,other:0,counts:{},days:[{date:month+'-01',total:0,pending:0,other:0}],can_submit:today==='2026-12-31'};
+    };
+    const badge=elements['bhw-monthly-badge'], notice=elements['bhw-monthly-alert'];
+    const panel=elements['bhw-monthly-panel'], input=elements['bhw-monthly-period'];
+    input.validity={valid:true};
+    panel.hidden=true;
+    vm.runInNewContext(fs.readFileSync(scriptPath('bhw/bhw-monthly-reminder.js'),'utf8'),p.s);
+    await settle();
+    assert.equal(badge.hidden,true);
+    assert.equal(p.requests.length,0,'November is not fetched as an automatic reminder');
+    await elements['bhw-monthly-mode'].emit('click');
+    await settle();
+    assert.equal(input.value,'2026-12');
+    assert.match(elements['bhw-monthly-status'].textContent,/December 2026.*Submission opens/);
+    input.value='2026-11';
+    await input.emit('change');
+    await settle();
+    assert.match(p.requests.at(-1).url,/month=2026-11$/,'Earlier months remain selectable manually');
+    today='2026-12-25';
+    await p.events.focus[0]();
+    assert.equal(badge.hidden,false);
+    assert.match(notice.textContent,/Review the December 2026 monthly report/);
+    today='2026-12-31';
+    await p.events.focus[0]();
+    assert.match(notice.textContent,/December 2026 monthly report is due today/);
+    currentStatus='submitted';
+    await p.events.focus[0]();
+    assert.equal(badge.hidden,true);
+    today='2027-01-01';
+    await p.events.focus[0]();
+    assert.equal(input.max,'2027-01');
+    assert.equal(badge.hidden,true);
+});
+
 test('BHW profile shows patient-scoped visits without opening a clinical dossier',async()=>{
     const p=page('bhw.html');p.load();
     const history=p.elements['bhw-profile-history'];

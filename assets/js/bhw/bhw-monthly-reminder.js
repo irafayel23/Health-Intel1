@@ -18,15 +18,13 @@
     let requestId = 0;
     let alertId = 0;
     let report = null;
-    let alertMonth = '';
     let saving = false;
 
     function calendar() {
         const today = HealthIntelDate.todayInManila();
         const [year, month, day] = today.split('-').map(Number);
-        const prior = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
         const finalDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-        return {current: today.slice(0, 7), prior, reviewWindow: day >= finalDay - 6, lastDay: day === finalDay};
+        return {current: today.slice(0, 7), reviewWindow: day >= finalDay - 6, lastDay: day === finalDay};
     }
 
     async function request(selected, payload) {
@@ -37,9 +35,8 @@
         return result;
     }
 
-    function setAlert(text, help, selected = '') {
-        alertMonth = selected;
-        alert.hidden = reminder.hidden = byId('bhw-monthly-badge').hidden = !selected;
+    function setAlert(text = '', help = '') {
+        alert.hidden = reminder.hidden = byId('bhw-monthly-badge').hidden = !text;
         alert.textContent = [text, help].filter(Boolean).join(' ');
         byId('bhw-monthly-reminder-title').textContent = text;
         byId('bhw-monthly-reminder-date').textContent = help;
@@ -47,41 +44,24 @@
 
     async function refreshAlert() {
         const id = ++alertId;
-        const {current, prior, reviewWindow, lastDay} = calendar();
+        const {current, reviewWindow, lastDay} = calendar();
         input.max = current;
-        if (lastDay) {
-            try {
-                const report = await request(current);
-                if (id !== alertId) return;
-                if (report.status === 'unsubmitted' || report.status === 'changed') {
-                    const title = monthLabel(current) + (report.status === 'changed' ? ' report changed.' : ' monthly report is due today.');
-                    const help = report.pending ? 'Resolve pending classifications before submitting.' : 'Review the latest totals before submitting.';
-                    setAlert(title, help, current);
-                    return;
-                }
-            } catch {
-                if (id !== alertId) return;
-            }
+        if (!lastDay) {
+            if (reviewWindow) setAlert('Review the ' + monthLabel(current) + ' monthly report.', 'You can submit it on the last day of the month.');
+            else setAlert();
+            return;
         }
-        if (prior >= input.min) {
-            try {
-                const previous = await request(prior);
-                if (id !== alertId) return;
-                if (previous.status === 'changed') {
-                    setAlert(monthLabel(prior) + ' report changed.', 'Review the updated totals.', prior);
-                    return;
-                }
-                if (previous.status === 'unsubmitted') {
-                    const help = previous.pending ? 'Resolve pending classifications before submitting.' : 'Review the final totals before submitting.';
-                    setAlert(monthLabel(prior) + ' monthly report is awaiting submission.', help, prior);
-                    return;
-                }
-            } catch {
-                if (id !== alertId) return;
-            }
+        try {
+            const currentReport = await request(current);
+            if (id !== alertId) return;
+            if (currentReport.status === 'unsubmitted' || currentReport.status === 'changed') {
+                const title = monthLabel(current) + (currentReport.status === 'changed' ? ' report changed.' : ' monthly report is due today.');
+                const help = currentReport.pending ? 'Resolve pending classifications before submitting.' : 'Review the latest totals before submitting.';
+                setAlert(title, help);
+            } else setAlert();
+        } catch {
+            if (id === alertId) setAlert();
         }
-        if (reviewWindow && !lastDay) setAlert('Review the ' + monthLabel(current) + ' monthly report.', 'You can submit it on the last day of the month.', current);
-        else setAlert('', '');
     }
 
     function appendRow(values, options = {}) {
@@ -147,10 +127,9 @@
         }
     }
 
-    function showMonthly(selected) {
+    function showMonthly() {
         if (saving) return;
-        if (selected) input.value = selected;
-        else if (!input.value) input.value = alertMonth || calendar().current;
+        input.value = calendar().current;
         daily.setAttribute('aria-pressed', 'false');
         monthly.setAttribute('aria-pressed', 'true');
         byId('bhw-daily-panel').hidden = true;
@@ -165,12 +144,12 @@
         panel.hidden = true;
     });
     monthly.addEventListener('click', () => {
-        if (panel.hidden) showMonthly(alertMonth);
+        if (panel.hidden) showMonthly();
     });
-    alert.addEventListener('click', () => { showMonthly(alertMonth); input.focus(); });
+    alert.addEventListener('click', () => { showMonthly(); input.focus(); });
     byId('bhw-open-monthly-report').addEventListener('click', () => {
         if (byId('view-reports').classList.contains('hidden')) document.querySelector('.nav-menu [data-target="view-reports"]')?.click();
-        showMonthly(alertMonth);
+        showMonthly();
         input.focus();
     });
     input.addEventListener('change', () => loadReport());
