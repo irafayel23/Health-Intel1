@@ -245,6 +245,66 @@
         clearSession();
         if (!leaving) { leaving = true; window.location.replace('index.html'); }
     };
+    const profileChannel = azureProfilePolicy && typeof BroadcastChannel === 'function'
+        ? new BroadcastChannel(profileKey) : null;
+    if (profileChannel) profileChannel.addEventListener('message', ({data}) => {
+        if (data?.type !== 'request' || !browserSession.occupied() || !allowedProfile()) return;
+        const token = sessionStorage.getItem(tokenKey);
+        const owner = sessionStorage.getItem(tabKey);
+        if (token && data.owner === owner) {
+            profileChannel.postMessage({type:'response', owner, request:data.request, token});
+        }
+    });
+    function resumeProfileSession() {
+        if (!browserSession?.occupied()) return null;
+        const existingToken = sessionStorage.getItem(tokenKey);
+        if (existingToken && !pageRole && allowedProfile()) {
+            return originalFetch(apiOrigin + '/api/session', {headers:{Authorization:'Bearer '+existingToken}, signal:AbortSignal.timeout(4000), cache:'no-store'})
+                .then(async response => {
+                    if (!response.ok || !allowedProfile()) return false;
+                    const {user} = await response.json();
+                    if (!allowedProfile() || !['bhw','mho','admin','superadmin'].includes(user?.role)) return false;
+                    window.location.replace(user.role + '.html');
+                    return true;
+                }).catch(() => false);
+        }
+        if (!profileChannel || existingToken) return null;
+        const owner = profileSession().id;
+        const request = crypto.randomUUID();
+        return new Promise(resolve => {
+            let finished = false;
+            function finish(restored) {
+                if (finished) return;
+                finished = true;
+                clearTimeout(timer);
+                profileChannel.removeEventListener('message', receive);
+                resolve(restored);
+            }
+            async function receive({data}) {
+                if (finished || data?.type !== 'response' || data.owner !== owner || data.request !== request ||
+                    typeof data.token !== 'string' || profileSession()?.id !== owner) return;
+                try {
+                    const response = await originalFetch(apiOrigin + '/api/session', {
+                        headers:{Authorization:'Bearer '+data.token}, signal:AbortSignal.timeout(3500), cache:'no-store'
+                    });
+                    if (!response.ok) return;
+                    const {user} = await response.json();
+                    if (finished || profileSession()?.id !== owner || sessionStorage.getItem(tokenKey) ||
+                        !user?.system_id || !['bhw','mho','admin','superadmin'].includes(user.role)) return;
+                    sessionStorage.setItem(tokenKey, data.token);
+                    sessionStorage.setItem(tabKey, owner);
+                    sessionStorage.setItem('active_user_id', user.system_id);
+                    finish(true);
+                    if (pageRole === user.role) window.location.reload();
+                    else window.location.replace(user.role + '.html');
+                } catch { /* Another tab may offer a newer valid session. */ }
+            }
+            const timer = setTimeout(() => finish(false), 4000);
+            profileChannel.addEventListener('message', receive);
+            profileChannel.postMessage({type:'request', owner, request});
+        });
+    }
+    const resumedProfile = resumeProfileSession();
     const isApiUrl = url => url.origin === new URL(apiOrigin).origin && url.pathname.startsWith('/api/');
     window.fetch = async (input, options = {}) => {
         const url = new URL(input instanceof Request ? input.url : input, window.location.href);
@@ -257,6 +317,7 @@
             target = input instanceof Request ? new Request(url.href, input) : url.href;
         }
         if (!isApiUrl(url) || publicPaths.has(url.pathname)) return originalFetch(target, options);
+        if (resumedProfile && await resumedProfile) throw new Error('Opening the signed-in account.');
         const token = sessionStorage.getItem(tokenKey);
         if (pageRole && (sessionEnded || token !== pageToken)) { lockPortal(); throw new Error('This browser session has ended.'); }
         if (!token) { signInAgain(); throw new Error('Please sign in to continue.'); }
@@ -271,6 +332,10 @@
             const updated = await response.clone().json();
             if (sessionEnded || pageToken !== token || sessionStorage.getItem(tokenKey) !== token || !allowedProfile()) { lockPortal(); throw new Error('Sign-in changed during password update.'); }
             if (updated.success && typeof updated.token === 'string' && updated.token) {
+                if (azureProfilePolicy) await profileLock(() => {
+                    if (!allowedProfile()) throw new Error('The browser session ended during password update.');
+                    browserSession.register(updated, Date.now());
+                });
                 pageToken = updated.token;
                 sessionStorage.setItem(tokenKey, pageToken);
                 idleDeadline = 0;
@@ -323,7 +388,7 @@
         })();
         return logoutRequest;
     }
-    window.HealthIntel = { clearSession, logout, download, apiOrigin, browserSession };
+    window.HealthIntel = { clearSession, logout, download, apiOrigin, browserSession, resumedProfile };
     document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('a.sign-out').forEach(link => link.addEventListener('click', async event => {
             event.preventDefault();

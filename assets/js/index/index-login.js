@@ -159,6 +159,7 @@ async function activateStaffAccount(reset = false) {
         };
         const browserSession = window.HealthIntel?.browserSession;
         async function login() {
+            if (await window.HealthIntel?.resumedProfile) return;
             if (browserSession?.occupied()) {
                 await Swal.fire({icon:'info', title:'This browser already has an account signed in',
                     text:'Sign out of the current account first, or use another browser profile or an Incognito window.',
