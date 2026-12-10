@@ -204,7 +204,8 @@ async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSiz
     const limit = pageSize === undefined ? 20 : Number(pageSize);
     const offset = (page-1)*limit;
     const orderByView = {
-        incoming: "(i.state='acknowledged'),i.id DESC",
+        // Keep an incoming referral in place as its status changes.
+        incoming: 'i.id DESC',
         followups: "(i.state='follow_up'),i.follow_up_due,i.id DESC",
         completed: 'i.closed_at DESC,i.id DESC'
     };

@@ -293,6 +293,13 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         assert.equal(largePage.total_pages,1);
         assert.equal(nextPage.has_more,false);
         assert.deepEqual([...firstPage.data,...nextPage.data].map(item=>item.id),largePage.data.map(item=>item.id));
+        const latest=firstPage.data[0].id;
+        for(const action of ['issue','acknowledge']){
+            assert.equal((await request('mho','/mho/referrals/'+latest,'PUT',{action})).status,200);
+        }
+        const acknowledgedPage=await request('mho','/mho/referrals?view=incoming&page_size=10');
+        assert.deepEqual(acknowledgedPage.data.map(item=>item.id),firstPage.data.map(item=>item.id));
+        assert.equal(acknowledgedPage.data[0].state,'acknowledged');
         assert.equal((await request('mho','/mho/referrals?page_size=1000')).status,400);
         const bhwFirst=await request('bhw','/bhw/intakes?status=open&page_size=5');
         const bhwNext=await request('bhw','/bhw/intakes?status=open&page_size=5&page=2');
