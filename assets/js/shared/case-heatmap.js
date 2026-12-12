@@ -69,18 +69,7 @@
         return element;
     }
 
-    const thresholdBands = [
-        ['Cough', [20, 40], [5, 10], 'Unusual respiratory clusters'],
-        ['All types of skin disease', [15, 30], [4, 8], 'Skin cases clustered in one purok'],
-        ['URTI', [25, 50], [6, 12], 'Upper respiratory cases at the barangay health station'],
-        ['Vertigo', [5, 12], [2, 4], 'Changes from usual vertigo counts'],
-        ['Infection all types', [20, 35], [5, 9], 'Changes in outpatient infection counts'],
-        ['Influenza', [5, 20], [2, 5], 'Influenza-like illness clusters and weekly patterns'],
-        ['ARI', [25, 50], [6, 12], 'Rises in acute respiratory cases'],
-        ['Fever unknown origin', [3, 12], [1, 3], 'Fever clusters for surveillance review'],
-        ['Hypertension', [20, 40], [5, 10], 'Routine PhilPEN hypertension counts'],
-        ['Acute Gastroenteritis', [5, 20], [2, 5], 'Acute watery or bloody diarrhea surveillance']
-    ];
+    let thresholdBands = [];
 
     const riskBands = [
         { label:'Low', color:'#22c55e', index:0 },
@@ -111,7 +100,7 @@
         const note = legend.querySelector('[data-map-legend-note]');
         const heading = legend.querySelector('[data-map-threshold-heading]');
         heading.textContent = monthly ? disease + ' · Monthly cutoffs' : 'Monthly cutoffs';
-        note.textContent = 'Colors use the selected disease’s monthly case count. Select a barangay to see its count and band.';
+        note.textContent = !monthly ? 'Monthly cutoffs unavailable for this selection.' : 'Colors use the selected disease’s monthly case count. Select a barangay to see its count and band.';
         key.replaceChildren();
         const ranges = monthly ? thresholdRanges(monthly) : null;
         for (const { label, color, index } of [...riskBands, noCountBand]) {
@@ -138,7 +127,7 @@
         dismiss.autofocus = true;
         header.append(title, dismiss);
 
-        const introduction = node('p', 'Heat View uses the proposed monthly case-count cutoffs. Weekly cutoffs are shown for reference.');
+        const introduction = node('p', 'Monthly cutoffs apply to the selected reporting month. Weekly ranges are for reference only.');
         introduction.id = 'case-map-threshold-intro';
         dialog.setAttribute('aria-describedby', introduction.id);
         const scroll = node('div');
@@ -147,7 +136,7 @@
         scroll.setAttribute('role', 'region');
         scroll.setAttribute('aria-label', 'Monthly and weekly thresholds');
         const table = node('table');
-        const labels = ['Disease', 'Low risk', 'Moderate risk', 'High risk', 'DOH / PIDSR Alignment'];
+        const labels = ['Disease', 'Low', 'Moderate', 'High', 'Source or rationale'];
         const heading = node('tr');
         labels.forEach((label, index) => {
             const cell = node('th', label);
@@ -163,17 +152,20 @@
         });
         table.createTHead().append(heading);
         const body = table.createTBody();
+        function fillRules(){
+        body.replaceChildren();
         for (const [disease, monthly, weekly, context] of thresholdBands) {
             const row = body.insertRow();
             row.dataset.disease = disease;
             const name = node('th', disease === 'Influenza' ? 'Influenza (ILI in the PDF)' : disease);
             name.scope = 'row';
             row.append(name);
-            const weeks = thresholdRanges(weekly);
+            const weeks = weekly ? thresholdRanges(weekly) : null;
             thresholdRanges(monthly).forEach((month, index) => {
-                row.insertCell().append(node('strong', month + ' per month'), node('small', weeks[index] + ' per week'));
+                row.insertCell().append(node('strong', month + ' per month'), node('small', weeks ? weeks[index] + ' per week' : '—'));
             });
             row.insertCell().textContent = context;
+        }
         }
         scroll.append(table);
 
@@ -182,10 +174,11 @@
         close.type = 'button';
         footer.append(close);
         dialog.append(header, introduction, scroll);
-        dialog.append(node('p', 'Case-count cutoffs are from the Barangay-Level Top 10 Diseases Risk Thresholds matrix.'));
+        dialog.append(node('p', 'The Disease Catalog stores local planning cutoffs. They do not indicate clinical severity.'));
         dialog.append(footer);
 
         trigger.addEventListener('click', () => {
+            fillRules();
             for (const row of body.rows) row.dataset.selected = String(row.dataset.disease === filters.disease.value);
             dialog.showModal();
         });
@@ -547,6 +540,8 @@
             const result = await getData('?' + params, signal);
             if (signal.aborted) return;
             try {
+                thresholdBands=Object.entries(result.monthlyRules||{}).filter(([,rule])=>rule).map(([name,r])=>
+                    [name,[r.moderate,r.high],r.weeklyModerate==null?null:[r.weeklyModerate,r.weeklyHigh],r.source]);
                 await draw(result, params.get('disease'), signal);
                 if (!signal.aborted) status(source === 'study' ? historicalStatus(result) : '');
             } catch (error) {

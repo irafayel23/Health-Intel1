@@ -1316,7 +1316,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             return '<article class="prediction-preparedness"><header class="prediction-preparedness-heading"><h2>Recommended surveillance actions</h2>' +
                 '<span>For MHO review</span></header><p class="prediction-section-context">' +
                 esc(analysisPlace()) + ' · ' + monthLabel(periods[month].target, 'long') +
-                ' · Review confirmed reports before adjusting services.</p><div id="actionCards" class="prediction-preparedness-grid"></div></article>';
+                ' · Review confirmed reports before adjusting services.</p><p class="planning-key">Monthly bands use rounded SARIMA estimates per barangay. They describe workload, not patient severity or outbreak status. Preparation lists are local proposals for MHO review.</p><div id="actionCards" class="prediction-preparedness-grid"></div></article>';
         }
 
         function renderActionCards() {
@@ -1345,11 +1345,27 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 const card = element('section', undefined, 'prediction-preparedness-card');
                 card.dataset.category = category;
                 const header = element('header');
-                header.append(element('h3', row.disease), element('span', label));
+                const rule=data.planningBands?.[estimate.target]?.[row.disease];
+                const plan=window.HealthIntelActionGuidance.preparedness(row.disease,estimate.mean,rule);
+                card.dataset.volume=plan?.band || 'Unavailable';
+                header.append(element('h3', row.disease),element('span',plan ? plan.band+(rule?' volume':'') : 'Unavailable'));
                 card.append(header);
                 const count = Math.round(estimate.mean);
                 const context = Number.isFinite(estimate.mean) ? 'About ' + number(count) + ' ' + cases(count) + ' (SARIMA estimate)' : 'Prediction unavailable';
-                card.append(element('p', context, 'prediction-section-context'));
+                card.append(element('p', context+' · '+label, 'prediction-section-context'));
+                if(plan){
+                    const box=element('div',undefined,'planning-check');
+                    box.append(element('strong',rule?'What to prepare':'Review thresholds'),element('p',plan.action));
+                    card.append(box);
+                    if(rule){
+                        const detail=element('div',undefined,'planning-basis');
+                        detail.append(element('p','Low 0–'+(rule.moderate-1)+' · Moderate '+rule.moderate+'–'+(rule.high-1)+' · High '+rule.high+'+ cases per month'),
+                            element('p','Effective '+monthLabel(rule.effective,'long')+' · '+rule.source));
+                        const prior=previous?.cases ?? row.estimates.find(item=>item.target===previousMonth)?.mean;
+                        if(Number.isFinite(prior))detail.append(element('p',monthLabel(previousMonth)+' '+(previous?.cases!=null?'count':'estimate')+' · '+number(Math.round(prior))+' → '+number(count)+' this month'));
+                        card.append(disclosure('Why this band?',detail));
+                    }
+                }
                 if (primary) {
                     const list = element('ul');
                     list.append(...primary.steps.map(step => element('li', step)));
@@ -1357,8 +1373,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     source.href = primary.source.url;
                     source.target = '_blank';
                     source.rel = 'noopener noreferrer';
-                    card.append(element('h4', primary.title), list,
-                        element('p', 'Suggested lead · ' + primary.owner, 'note'), source);
+                    const background=element('div');
+                    background.append(element('h4',primary.title),list,source);
+                    card.append(element('p','Suggested lead · '+primary.owner,'note'),disclosure('General guidance and reference',background));
                     if (followUp.length && actionDisease !== allDiseases) {
                         const notes = element('div', undefined, 'prediction-action-followup');
                         for (const item of followUp) notes.append(element('h4', item.title), element('p', item.action));

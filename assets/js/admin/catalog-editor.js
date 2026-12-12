@@ -1,0 +1,40 @@
+function catalogEditor(entry){
+    const month=new Date(Date.now()+8*3600000).toISOString().slice(0,7);
+    const b=entry.bands||{};
+    const field=(key,label)=>`<label>${label}<input type="number" step="1" min="1" data-cut="${key}" value="${b[key]??''}"></label>`;
+    return `<section class="catalog-editor">
+      <strong>Monthly case counts per barangay</strong>
+      <div class="catalog-pair">${field('moderate','Moderate starts at')}${field('high','High starts at')}</div>
+      <output aria-live="polite"></output>
+      <strong>Weekly reference only · optional</strong>
+      <div class="catalog-pair">${field('weeklyModerate','Moderate starts at')}${field('weeklyHigh','High starts at')}</div>
+      <label>Effective month<input type="month" data-cut="effective" value="${month}" min="${month}"></label>
+      <label>Source or rationale<input data-cut="source" maxlength="240" placeholder="Document, version or local review basis"></label>
+      <small>Applies to Heat View and forecast planning from the selected month. The latest save for the same month takes precedence. These bands do not determine a diagnosis or change predictions.</small>
+      ${entry.history?.length?`<details><summary>Threshold history (${entry.history.length})</summary>${entry.history.map(v=>`<p><b>${escapeText(v.effective)}</b> · Monthly ${v.moderate} / ${v.high} · Weekly ${v.weeklyModerate==null?'—':v.weeklyModerate+' / '+v.weeklyHigh}<br>${escapeText(v.source)} · ${escapeText(v.author||'Proposed default')}</p>`).join('')}</details>`:''}
+    </section>`;
+}
+function readCatalogEditor(host,preview=false){
+    const data={};
+    for(const input of host.querySelectorAll('[data-cut]')){
+        data[input.dataset.cut]=input.type==='number'?(input.value===''?null:input.valueAsNumber):input.value.trim();
+    }
+    function pair(a,b,label){
+        if(!Number.isInteger(a)||!Number.isInteger(b)||a<1||b<=a)throw Error(label+' starts must be positive integers. High must exceed moderate.');
+    }
+    pair(data.moderate,data.high,'Monthly');
+    if(data.weeklyModerate!==null||data.weeklyHigh!==null)pair(data.weeklyModerate,data.weeklyHigh,'Weekly');
+    if(!preview&&(!data.effective||!data.source))throw Error('Enter an effective month and source or rationale.');
+    return data;
+}
+function bindCatalogEditor(host){
+    const editor=host.querySelector('.catalog-editor');
+    const output=editor.querySelector('output');
+    editor.oninput=()=>{
+        try{
+            const {moderate:m,high:h}=readCatalogEditor(editor,true);
+            output.textContent=`Low 0–${m-1} · Moderate ${m}–${h-1} · High ${h}+`;
+        }catch(e){output.textContent=e.message;}
+    };
+    editor.oninput();
+}

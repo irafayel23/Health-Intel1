@@ -28,8 +28,19 @@ function registerMonthlyPredictionRoutes(app,db,service){
   if(allowVersions&&source==='demo'&&reference===undefined)return mhoStudyOverview();
   return source==='published'?s.overview(b,version,{live:true}):demo(source,b,reference===undefined?undefined:D.month(reference));
  };
- app.get(mho+'/overview',handle('mho',(s,r)=>overview(s,r)));
- app.get(admin+'/overview',handle('admin',(s,r)=>overview(s,r,undefined,true)));
+ async function planning(s,r,admin=false){
+  const data=await overview(s,r,undefined,admin);
+  if(!data?.targets)return data;
+  try{
+   const planningBands=await require('../services/catalog-bands').forPeriods(db,data.targets.map(t=>t.target));
+   return {...data,planningBands};
+  }catch(error){
+   console.warn('Monthly cutoffs unavailable',error.code||'unknown');
+   return {...data,planningBands:null};
+  }
+ }
+ app.get(mho+'/overview',handle('mho',(s,r)=>planning(s,r)));
+ app.get(admin+'/overview',handle('admin',(s,r)=>planning(s,r,true)));
  app.get(admin+'/versions',handle('admin',s=>s.publicationVersions()));
  app.get(admin+'/compare/:id',handle('admin',(s,r)=>s.compareIssued(r.params.id)));
 

@@ -173,5 +173,72 @@
         return result;
     }
 
-    return { prediction, sources };
+    // Local preparedness checklists. WHO references support the general topic,
+    // not these local cutoffs or a particular stock quantity.
+    const plans = {
+        Cough: [
+            'Check cough etiquette signs and routine tissue and soap stocks at intake.',
+            'Prepare tissues, masks and hand hygiene supplies at intake. Check waste bins and name a staff member to refill supplies.',
+            'Check reserve masks and tissues against current use. Ask the MHO to review extra respiratory intake space and staffing.'
+        ],
+        URTI: [
+            'Check soap and water at handwashing stations and keep hand hygiene reminders visible.',
+            'Restock soap and paper towels. Check ventilation and arrange a refill schedule for shared waiting areas.',
+            'Review handwashing supply reserves and waiting area capacity. Identify an extra intake station if visits increase.'
+        ],
+        ARI: [
+            'Verify respiratory referral contacts and the location of assessment equipment.',
+            'Check pulse oximeters, batteries and referral forms. Confirm transport contacts with the receiving facility.',
+            'Ask the MHO to verify backup respiratory assessment equipment, transport availability and staff coverage for urgent referrals.'
+        ],
+        Influenza: [
+            'Keep influenza prevention materials and the local vaccination schedule up to date.',
+            'Prepare masks, tissues and influenza information sheets. Check outreach schedules with the immunization team.',
+            'Review respiratory waiting space and reserve masks. Coordinate additional influenza outreach or consultation slots with the MHO.'
+        ],
+        'Acute Gastroenteritis': [
+            'Check expiry dates on oral rehydration supplies and review safe water reminders.',
+            'Prepare oral rehydration salts, clean water and cups. Review stock gaps with the health station nurse.',
+            'Review reserve oral rehydration stocks and assessment capacity. Coordinate a check of verified reports with sanitation staff.'
+        ],
+        Hypertension: [
+            'Check the blood pressure monitor and routine follow-up register.',
+            'Prepare suitable cuff sizes, spare batteries and blood pressure recording sheets. Review scheduled follow-ups.',
+            'Verify backup monitors and cuff availability. Ask the MHO to review additional blood pressure check slots and refill appointment capacity.'
+        ],
+        Vertigo: [
+            'Keep paths clear and check seating for residents reporting dizziness.',
+            'Reserve accessible seating near assessment rooms and prepare fall prevention information and referral forms.',
+            'Review assisted movement and seating capacity. Arrange additional staff support and review available assessment slots.'
+        ],
+        'All types of skin disease': [
+            'Check private examination space and routine skin assessment forms.',
+            'Prepare examination gloves, lighting and clean examination supplies. Check availability of private consultation slots.',
+            'Review reserve examination supplies and additional private clinic capacity. Check the referral roster with the MHO.'
+        ],
+        'Fever unknown origin': [
+            'Check thermometers and the contact list for unexplained fever referrals.',
+            'Prepare thermometers, cleaning supplies and fever assessment forms. Confirm the receiving clinician’s schedule.',
+            'Verify backup thermometers and referral coverage. Ask the MHO to review confirmed fever reports and assessment capacity.'
+        ],
+        'Infection all types': [
+            'Check infection register entries for specific diagnoses and duplicate reports.',
+            'Prepare case review forms and hand hygiene supplies. Group verified records by diagnosis before requesting specific materials.',
+            'Arrange an MHO review of diagnosis groups and reporting completeness. Check infection prevention reserves against verified demand.'
+        ]
+    };
+    function preparedness(disease, mean, rule) {
+        if (!Number.isFinite(mean) || mean < 0) return null;
+        if (!Number.isInteger(rule?.moderate) || !Number.isInteger(rule.high) ||
+            rule.moderate < 1 || rule.high <= rule.moderate) {
+            return {band:'Unclassified',action:'Check the monthly cutoffs in the Disease Catalog before planning by case volume.'};
+        }
+        const count = Math.round(mean);
+        const level = count >= rule.high ? 2 : count >= rule.moderate ? 1 : 0;
+        const action = Object.hasOwn(plans,disease) ? plans[disease][level] :
+            'No disease-specific checklist is available. Ask the MHO to review local requirements.';
+        return {band:['Low','Moderate','High'][level],action};
+    }
+    return { prediction, sources, preparedness };
+
 });

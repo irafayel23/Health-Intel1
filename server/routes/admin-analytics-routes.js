@@ -28,7 +28,16 @@ function registerAdminAnalyticsRoutes(app, db, operational, probability = create
     app.get(base + '/datasets', handle(() => data.datasets()));
     for (const role of ['admin', 'mho']) {
         const heatmap = '/api/' + role + '/analytics/heatmap';
-        app.get(heatmap, handle(req => data.map(req.query), role));
+        app.get(heatmap, handle(async req => {
+            const map=await data.map(req.query);
+            try {
+                const rules=await require('../services/catalog-bands').forPeriods(db,[map.period]);
+                return {...map,monthlyRules:rules[map.period]};
+            } catch(error) {
+                console.warn('Heatmap cutoffs unavailable',error.code||'unknown');
+                return {...map,monthlyRules:null};
+            }
+        }, role));
         app.get(heatmap + '/options', handle(() => data.mapOptions(), role));
     }
     app.get(base + '/historical.csv', download('health-intel-historical-cases.csv', data.exportCsv));

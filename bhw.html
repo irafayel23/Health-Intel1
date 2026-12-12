@@ -40,7 +40,8 @@
     <link rel="stylesheet" href="assets/css/bhw/bhw-utilities.css?v=20261113-dataset" />
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
     <link rel="stylesheet" href="assets/css/shared/mobile-portal-layout.css?v=20261119-scroll">
-  </head>
+      <link rel="stylesheet" href="assets/css/bhw/resident-table.css?v=20261212-p1">
+</head>
   <body class="hi-portal bhw-portal hi-role-readable hi-clinical-readable h-screen flex overflow-hidden antialiased selection:bg-blue-500/30 bg-slate-100 dark:bg-neutral-950">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
     
@@ -260,7 +261,7 @@
             <button type="button" class="hi-vital-button" onclick="clearResidentFilters()">Clear filters</button>
             <button type="button" class="hi-vital-button" onclick="loadResidentDirectory()">Refresh residents</button>
           </div>
-          <div id="resident-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div id="resident-grid" class="resident-table">
             <!-- JS Injected -->
           </div>
           <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -459,7 +460,7 @@
     <!-- UI Interaction Scripts -->
     <script src="assets/js/bhw/bhw-shell.js?v=20261108-bhw-icons"></script>
 
-    <script src="assets/js/bhw/bhw-residents.js?v=20261127-bhw-workflow"></script>
+    <script src="assets/js/bhw/bhw-residents.js?v=20261212-p1"></script>
     <script src="assets/js/bhw/bhw-dashboard.js?v=20261127-dashboard-trend"></script>
     <script src="assets/js/bhw/bhw-startup.js?v=20261127-dashboard-trend"></script>
     <script src="assets/js/bhw/bhw-monthly-reminder.js?v=20261210-current-month"></script>

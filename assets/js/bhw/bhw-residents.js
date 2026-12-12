@@ -78,31 +78,17 @@
             return;
         }
 
-        // Build once: appending with innerHTML reparses every preceding card.
-        grid.innerHTML = data.map(res => {
-            const patientName = String(res.patient_name || [res.first_name, res.last_name].filter(Boolean).join(' ')).trim() || 'Name not recorded';
-            const nameParts = patientName.split(/\s+/);
-            const initials = nameParts[0][0] + (nameParts.length > 1 ? nameParts[nameParts.length-1][0] : "");
-
-            const residentAge = window.HealthIntelDate?.residentAge ? HealthIntelDate.residentAge(res) : res.age;
-            const ageNum = parseInt(residentAge);
-            const isSenior = !isNaN(ageNum) && ageNum >= 60;
-
-            return `
-              <div class="bg-[hsl(var(--card))] border border-[hsl(var(--border))] text-[hsl(var(--foreground))] rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center group">
-                <div class="w-16 h-16 rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 flex justify-center items-center text-2xl font-bold mb-4 group-hover:scale-110 transition-transform">
-                  ${escapeText(initials.toUpperCase())}
-                </div>
-                <h2 class="font-bold text-lg mb-1 text-[hsl(var(--foreground))]">${escapeText(patientName)}</h2>
-                ${isSenior ? '<span class="px-2 py-0.5 bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-500 rounded text-xs font-bold mb-2 inline-block">Senior Citizen</span>' : ''}
-                <p class="text-[hsl(var(--muted-foreground))] text-sm mb-4">${escapeText(res.purok)} | ${res.is_deceased?'Historical profile':escapeText(residentAge ?? 'N/A')+' yrs'}</p>
-
-                <button type="button" onclick="viewPatientProfile('${Number(res.id)}')" class="bhw-dossier-link w-full mt-auto bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg text-sm shadow-sm transition-colors">
-                  View resident record
-                </button>
-              </div>
-            `;
+        const rows = data.map(res => {
+            const name = String(res.patient_name || [res.first_name,res.last_name].filter(Boolean).join(' ')).trim() || 'Name not recorded';
+            const age = window.HealthIntelDate?.residentAge ? HealthIntelDate.residentAge(res) : res.age;
+            const ageText = res.is_deceased ? 'Historical profile' : age == null ? 'Unknown' : escapeText(age)+' yrs'+(Number(age)>=60?' · Senior Citizen':'');
+            return `<tr>
+                <th scope="row"><button type="button" onclick="viewPatientProfile('${Number(res.id)}')" aria-label="View resident record for ${escapeText(name)}">${escapeText(name)}</button><small>RES-${Number(res.id)}</small></th>
+                <td>${escapeText(res.purok || 'Not recorded')}</td>
+                <td>${ageText}</td>
+            </tr>`;
         }).join('');
+        grid.innerHTML = `<table aria-label="Resident directory"><thead><tr><th scope="col">Patient / record</th><th scope="col">Purok</th><th scope="col">Age / status</th></tr></thead><tbody>${rows}</tbody></table>`;
       }
 
       function renderResidentPagination(total, first, totalPages) {

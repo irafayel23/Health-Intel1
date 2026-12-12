@@ -18,7 +18,8 @@ async function loadDiseases() {
         const name = escapeText(entry.name);
         return `<tr class="admin-disease-row">
           <td><button type="button" class="admin-disease-open" aria-label="View disease details for ${name}">${name}</button><span class="admin-disease-hint" aria-hidden="true">View disease details</span></td>
-          <td><span class="admin-case-status" data-status="${archived ? 'archived' : 'available'}">${archived ? 'Archived' : 'Available for new cases'}</span></td>
+          <td><span class="admin-case-status" data-status="${archived ? 'archived' : 'available'}">${archived ? 'Archived' : 'Available for new cases'}</span>
+          ${archived?'':'<small class="catalog-note">'+(entry.study?'Study disease':'Additional category')+' · '+(entry.bands?'Monthly cutoffs '+entry.bands.moderate+' / '+entry.bands.high:'Thresholds not configured')+'</small>'}</td>
         </tr>`;
       }).join('') || `<tr><td colspan="2" class="text-center py-12">${archived ? 'No archived disease names.' : 'No active disease names.'}</td></tr>`;
       if (entries.length) {
@@ -42,23 +43,46 @@ async function viewDiseaseDetails(entry, archived) {
     html: `<dl class="admin-personnel-facts">
       <div><dt>Disease name</dt><dd>${escapeText(entry.name)}</dd></div>
       <div><dt>Availability</dt><dd>${archived ? 'Archived' : 'Available for new cases'}</dd></div>
-    </dl>`,
+    </dl>${archived?'':catalogEditor(entry)}`,
+    didOpen:()=>{if(!archived)bindCatalogEditor(Swal.getPopup());},
+    showDenyButton:!archived,denyButtonText:'Archive',denyButtonColor:'#b91c1c',
+    showLoaderOnConfirm:true,
+    preConfirm:async()=>{
+      if(archived)return true;
+      try{
+        const body=readCatalogEditor(Swal.getPopup());
+        const response=await fetch((window.HealthIntel?.apiOrigin||location.origin)+'/api/diseases/'+entry.id+'/thresholds',{
+          method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+        });
+        const data=await response.json();
+        if(!response.ok||!data.success)throw Error(data.error||'Unable to save thresholds.');
+        return true;
+      }catch(error){Swal.showValidationMessage(escapeText(error.message));return false;}
+    },
     showCloseButton: true,
     showCancelButton: true,
     cancelButtonText: 'Close',
     cancelButtonColor: '#475569',
-    confirmButtonText: archived ? 'Restore' : 'Archive',
-    confirmButtonColor: archived ? '#047857' : '#b91c1c',
+    confirmButtonText: archived ? 'Restore' : 'Save thresholds',
+    confirmButtonColor: '#047857',
     focusCancel: true
   });
+  if(result.isDenied){archiveDisease(Number(entry.id));return;}
   if (result.isConfirmed) {
     const id = Number(entry.id);
     if (archived) restoreDisease(id);
-    else archiveDisease(id);
+    else {
+      await loadDiseases();
+      Swal.fire({icon:'success',title:'Thresholds saved',timer:1500,showConfirmButton:false});
+    }
   }
 }
 
       function openDiseaseModal() {
+        const host=document.getElementById('catalog-settings');
+        host.innerHTML='<label><input type="checkbox" id="catalog-enable"> Set monthly thresholds now</label><div hidden>'+catalogEditor({})+'</div>';
+        host.querySelector('input').onchange=e=>{host.querySelector('div').hidden=!e.target.checked;};
+        bindCatalogEditor(host);
         document.getElementById("new_disease_name").value = "";
         document.getElementById("disease-form-error").hidden = true;
         HealthIntelModal.open(document.getElementById("diseaseModal"));
@@ -71,6 +95,10 @@ async function viewDiseaseDetails(entry, archived) {
         if (button.disabled) return;
         errorNotice.hidden = true;
         const payload = { name: input.value.trim() };
+        if(document.getElementById('catalog-enable').checked){
+          try{payload.bands=readCatalogEditor(document.getElementById('catalog-settings'));}
+          catch(error){errorNotice.textContent=error.message;errorNotice.hidden=false;return;}
+        }
         if (!payload.name || payload.name.length > 255) {
           errorNotice.textContent = 'Enter a disease name using 1–255 characters.';
           errorNotice.hidden = false;

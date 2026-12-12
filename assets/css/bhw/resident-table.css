@@ -1,0 +1,12 @@
+.resident-table {border:1px solid hsl(var(--border));border-radius:14px;overflow:hidden;background:hsl(var(--card));color:hsl(var(--foreground))}
+.resident-table table {width:100%;table-layout:fixed;border-collapse:collapse;font-size:.9rem;text-align:left}
+.resident-table :is(td,th) {text-align:left;padding:.65rem 1rem;overflow-wrap:anywhere;white-space:normal}
+.resident-table th:first-child {width:44%}
+.resident-table thead {background:hsl(var(--muted));font-size:.82rem}
+.resident-table tr+tr,.resident-table tbody {border-top:1px solid hsl(var(--border))}
+.resident-table tbody tr:is(:hover,:focus-within) {background:rgba(12,148,136,.07)}
+.resident-table button {color:#1954bb;font-weight:600;text-align:left;overflow-wrap:anywhere;min-height:2rem}
+.dark .resident-table button {color:#93c5fd}
+.resident-table button:is(:hover,:focus-visible) {text-decoration:underline}
+.resident-table small {display:block;color:hsl(var(--muted-foreground));font-weight:400}
+@media(max-width:540px){.resident-table :is(th,td){padding:.5rem .35rem;font-size:.8rem}}

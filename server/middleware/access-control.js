@@ -65,6 +65,7 @@ const rules = [
     ['PUT', /^\/patients\/\d+\/archive$/, ['bhw', 'admin', 'mho']],
     ['PUT', /^\/patients\/\d+\/restore$/, ['bhw', 'admin']],
     ['GET', /^\/heatmap-data$/, ['bhw', 'mho', 'admin']],
+    ['PUT', /^\/diseases\/\d+\/thresholds$/, ['admin']],
     ['GET', /^\/diseases$/, ['bhw', 'mho', 'admin']],
     ['GET', /^\/diseases\/archived$/, ['admin']],
     ['POST', /^\/diseases$/, ['admin']],

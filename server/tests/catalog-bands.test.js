@@ -1,0 +1,50 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {level,validate,baseline,catalog,forPeriods}=require('../services/catalog-bands');
+const {DISEASES,BARANGAYS,currentMonth}=require('../services/monthly-data');
+const rule={moderate:3,high:6,effective:currentMonth(),source:'Local review'};
+test('Each study disease uses inclusive monthly boundaries and optional weekly references',()=>{
+    for(const name of DISEASES){
+        const b=baseline(name);
+        assert.ok(b);
+        assert.equal(level(b.moderate-1,b),'Low');
+        assert.equal(level(b.moderate,b),'Moderate');
+        assert.equal(level(b.high-1,b),'Moderate');
+        assert.equal(level(b.high,b),'High');
+        assert.equal(level(null,b),'Unclassified');
+    }
+    assert.equal(level(12,baseline('Extra')),'Unclassified');
+});
+test('Invalid bands and incomplete sources cannot be saved',()=>{
+    assert.equal(validate(rule).weeklyHigh,null);
+    for(const bad of [{moderate:0},{moderate:1.5},{high:3},{weeklyHigh:2},{source:''},{effective:'2023-02'}]){
+        assert.throws(()=>validate({...rule,...bad}));
+    }
+});
+test('Past periods retain previous rules and author is restricted to history',async()=>{
+    const db={execute:async sql=>sql.includes('FROM disease_registry')?[[{id:1,name:'Cough'}]]:[[{...rule,disease_id:1,author:'fixture'}]]};
+    assert.equal((await catalog(db,'2023-01'))[0].bands.moderate,20);
+    assert.equal((await catalog(db))[0].bands.moderate,3);
+    assert.equal((await catalog(db))[0].bands.author,undefined);
+    assert.equal((await catalog(db,undefined,true))[0].history.length,2);
+});
+const {preparedness}=require('../../assets/js/mho/mho-action-guidance');
+const D=require('../services/monthly-data');
+
+
+test('Ten distinct checklists at each volume level and correct boundary handling',()=>{
+    const rule={moderate:20,high:40};
+    const actions=new Set();
+    for(const name of D.DISEASES){
+        for(const [n,band] of [[19,'Low'],[20,'Moderate'],[39,'Moderate'],[40,'High']]){
+            const plan=preparedness(name,n,rule);
+            assert.equal(plan.band,band);
+            actions.add(plan.action);
+        }
+    }
+    assert.equal(actions.size,30);
+    assert.equal(preparedness('Cough',null,rule),null);
+    assert.equal(preparedness('Cough',30,null).band,'Unclassified');
+    assert.match(preparedness('New category',35,rule).action,/No disease-specific/);
+});

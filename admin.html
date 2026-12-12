@@ -37,7 +37,8 @@
       <script src="assets/js/shared/date-format.js"></script>
     <script defer src="assets/js/shared/daily-submissions.js?v=20261201-report-preview"></script>
     <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261209-tabs" />
-  </head>
+      <link rel="stylesheet" href="assets/css/shared/planning.css?v=20261212-p1">
+</head>
   <body class="hi-portal hi-role-readable">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
     <div id="dashboard-section" class="flex h-screen w-full bg-slate-100 dark:bg-neutral-950 font-sans overflow-hidden">
@@ -276,7 +277,7 @@
               <header class="admin-list-header admin-disease-header">
                 <div>
                   <h1 id="admin-disease-catalog-title">Disease Catalog</h1>
-                  <p>Manage the disease names available in BHW and MHO consultation forms.</p>
+                  <p>Manage consultation choices and monthly cutoffs for Heat View and forecast planning.</p>
                 </div>
                 <button type="button" onclick="openDiseaseModal()" class="admin-add-disease">
                   <i data-lucide="plus-circle" class="admin-add-disease-icon" aria-hidden="true"></i> Add Disease Name
@@ -716,6 +717,7 @@
             <p id="disease-name-help" class="mt-2 text-sm text-slate-600 dark:text-slate-300">Use a clear, consistent disease name. It will be available in BHW and MHO consultation forms.</p>
             <p id="disease-form-error" role="alert" class="mt-2 text-sm text-red-700 dark:text-red-300" hidden></p>
           </div>
+          <div id="catalog-settings"></div>
           <input id="new_disease_cat" type="hidden" value="morbidity">
           <input id="new_disease_class" type="hidden" value="Standard">
         </div>
@@ -737,15 +739,16 @@
     <script src="assets/js/admin/monthly-submissions.js?v=20261209-current-month"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
-    <script src="assets/js/shared/case-heatmap.js?v=20261208-single-disease"></script>
+    <script src="assets/js/shared/case-heatmap.js?v=20261212-p1"></script>
     <script src="assets/js/admin/admin-analytics.js?v=20261208-prediction-management"></script>
     <script src="assets/js/admin/admin-records.js?v=20261204-admin-case-page-size"></script>
-    <script src="assets/js/admin/admin-registry.js?v=20261107-dialog-actions"></script>
+    <script src="assets/js/admin/catalog-editor.js?v=20261212-p1"></script>
+    <script src="assets/js/admin/admin-registry.js?v=20261212-p1"></script>
     <script src="assets/js/admin/admin-audit.js?v=20261204-admin-datasets"></script>
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
-    <script src="assets/js/mho/mho-action-guidance.js?v=20261208-who-guidance"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261209-tabs"></script>
+    <script src="assets/js/mho/mho-action-guidance.js?v=20261212-p1"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261212-p1"></script>
   </body>
 </html>
 

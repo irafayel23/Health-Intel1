@@ -83,10 +83,13 @@ function registerAnalyticsRoutes(app, db) {
     // 9. MASTER DISEASE REGISTRY
     // ==========================================
     app.post('/api/diseases', registry.disease);
+    app.put('/api/diseases/:id/thresholds', registry.thresholds);
 
     app.get('/api/diseases', async (req, res) => {
         try {
-            const rows = await catalog.activeDiseases();
+            const rows = req.user.role==='admin'
+                ? (await require('../services/catalog-bands').catalog(db,undefined,true)).filter(r=>!r.is_archived)
+                : await catalog.activeDiseases();
             res.json({ success: true, data: rows });
         } catch (error) {
             res.status(500).json({ success: false, error: 'Database error' });
