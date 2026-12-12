@@ -14,6 +14,7 @@ const rules = [
     ['GET', /^\/bhw\/(dataset-analytics|reports\/historical-counts)$/, ['bhw']],
     ['GET', /^\/mho\/(dataset-analytics|descriptive-analytics|reports\/historical-counts|analytics\/heatmap(?:\/options)?)$/, ['mho']],
     ['GET', /^\/mho\/operational-predictions\/(publication|options|prediction|overview)$/, ['mho']],
+    ['GET', /^\/mho\/operational-predictions\/compare\/[a-f0-9-]{36}$/, ['mho']],
     ['GET', /^\/admin\/operational-predictions\/(status|reports|overview|versions|compare\/[a-f0-9-]{36}|runs\/[a-f0-9-]{36}|outcomes\/[a-f0-9-]{36})$/, ['admin']],
     ['POST', /^\/admin\/operational-predictions\/(reports|runs|runs\/[a-f0-9-]{36}\/probability|publish)$/, ['admin']],
     ['GET', /^\/bhw\/followups$/, ['bhw']],

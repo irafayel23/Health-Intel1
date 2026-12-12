@@ -77,7 +77,7 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
             return {status:response.status,...await response.json()};
         }
         const summary=async(role='bhw')=>(await request(role,'/bhw/intakes/summary')).counts;
-        assert.deepEqual(await summary(),{open_referrals:0,assigned_followups:0,due_today:0,past_due:0});
+        assert.deepEqual(await summary(),{awaiting_review:0,overdue:0,awaiting_arrival:0,open_referrals:0,assigned_followups:0,due_today:0,past_due:0});
         assert.equal((await request('mho','/bhw/intakes/summary')).status,403);
         const date=todayInManila();
         const activity=async(role='bhw',query='')=>(await request(role,'/bhw/intakes/activity'+query)).days;
@@ -87,15 +87,17 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         assert.equal(empty.at(-1).date,date);
         assert.ok(empty.every(day=>day.visits===0));
         const patient={patient_mode:'new',first_name:'Synthetic Intake',last_name:'Test Profile',birthdate:'1990-06-11',purok:'Purok 1'};
-        const input={...patient,request_key:randomUUID(),visit_date:date,concern:'Synthetic visit',request_referral:true,referral_reason:'Assessment requested'};
+        const input={...patient,request_key:randomUUID(),visit_date:date,concern:'Synthetic visit',request_referral:true,reviewed:true,measurements:{temperature_c:37,height_cm:160,weight_kg:55,blood_pressure:'120/80'},referral_reason:'Assessment requested'};
         const count=async()=>Number((await f.db.query('SELECT COUNT(*) AS total FROM health_cases'))[0][0].total);
         const before=await count();
         assert.equal((await request('bhw','/patients','POST',{...input,severity:'High Risk'})).status,403);
+        assert.equal((await request('bhw','/bhw/intakes','POST',{...input,reviewed:false})).status,400);
+        assert.equal((await request('bhw','/bhw/intakes','POST',{...input,measurements:{}})).status,400);
         const saved=await request('bhw','/bhw/intakes','POST',input);
         assert.equal(saved.status,201,saved.error);
         assert.equal(saved.state,'requested');
-        assert.deepEqual(await summary(),{open_referrals:1,assigned_followups:0,due_today:0,past_due:0});
-        assert.deepEqual(await summary('other-bhw'),{open_referrals:0,assigned_followups:0,due_today:0,past_due:0});
+        assert.deepEqual(await summary(),{awaiting_review:1,overdue:0,awaiting_arrival:0,open_referrals:1,assigned_followups:0,due_today:0,past_due:0});
+        assert.deepEqual(await summary('other-bhw'),{awaiting_review:0,overdue:0,awaiting_arrival:0,open_referrals:0,assigned_followups:0,due_today:0,past_due:0});
         assert.equal((await request('bhw','/bhw/intakes','POST',input)).id,saved.id);
         const search=async(query,role='bhw')=>(await request(role,'/bhw/intakes?'+query)).data.map(row=>row.id);
         assert.deepEqual(await search('q=Test+Profile&status=open'),[saved.id]);
@@ -138,7 +140,13 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         assert.deepEqual((await request('mho','/mho/referrals?view=incoming&barangay_id=2')).data,[]);
         assert.equal((await request('mho','/mho/referrals?view=invalid')).status,400);
         const counts=async()=> (await request('mho','/mho/referrals/summary')).counts;
-        assert.deepEqual(await counts(),{to_issue:1,to_acknowledge:0,to_assess:0,to_complete:0});
+        assert.deepEqual(await counts(),{overdue:0,awaiting_arrival:0,to_issue:1,to_acknowledge:0,to_assess:0,to_complete:0});
+        const pending=(await request('mho','/mho/referrals?view=incoming')).data[0];
+        assert.equal(pending.bhw_measurements.height_cm,160);
+        assert.ok(pending.due_epoch>pending.request_epoch);
+        await f.db.query('UPDATE patient_intakes SET review_due=DATE_SUB(NOW(),INTERVAL 1 MINUTE) WHERE id=?',[saved.id]);
+        assert.equal((await counts()).overdue,1);
+        assert.equal((await summary()).overdue,1);
         const receive=action=>request('mho','/mho/referrals/'+saved.id,'PUT',{action});
         assert.equal((await receive('arrive')).status,409);
         const beforeIssue=Date.now();
@@ -152,7 +160,7 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         assert.equal((await counts()).to_acknowledge,1);
         assert.equal((await receive('acknowledge')).status,200);
         assert.equal((await directory.list(directorySearch)).total,0);
-        assert.deepEqual(await counts(),{to_issue:0,to_acknowledge:0,to_assess:0,to_complete:0});
+        assert.deepEqual(await counts(),{overdue:0,awaiting_arrival:1,to_issue:0,to_acknowledge:0,to_assess:0,to_complete:0});
         assert.equal((await receive('arrive')).status,200);
         assert.equal((await counts()).to_assess,1);
         const assessment={...patient,patient_mode:'existing',resident_id:record.resident_id,barangay_id:f.own,
@@ -213,18 +221,18 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         assert.deepEqual((await request('mho','/mho/referrals?view=followups')).data,[]);
         const follow=await request(finalOwner,'/mho/referrals/'+saved.id,'PUT',{action:'follow_up',note:'Synthetic follow-up',due_date:date});
         assert.equal(follow.status,200,follow.error);
-        assert.deepEqual(await summary(),{open_referrals:0,assigned_followups:1,due_today:1,past_due:0});
+        assert.deepEqual(await summary(),{awaiting_review:0,overdue:0,awaiting_arrival:0,open_referrals:0,assigned_followups:1,due_today:1,past_due:0});
         assert.deepEqual((await request('mho','/mho/referrals?view=incoming')).data,[]);
         assert.equal((await request('mho','/mho/referrals?view=followups')).data[0].id,saved.id);
         assert.deepEqual(await search('status=today'),[saved.id]);
         assert.deepEqual(await search('status=past'),[]);
         await f.db.execute('UPDATE patient_intakes SET follow_up_due=DATE_SUB(?,INTERVAL 1 DAY) WHERE id=?',[date,saved.id]);
-        assert.deepEqual(await summary(),{open_referrals:0,assigned_followups:1,due_today:0,past_due:1});
+        assert.deepEqual(await summary(),{awaiting_review:0,overdue:0,awaiting_arrival:0,open_referrals:0,assigned_followups:1,due_today:0,past_due:1});
         assert.deepEqual(await search('status=past'),[saved.id]);
         assert.deepEqual(await search('status=past','other-bhw'),[]);
         const close=await request('bhw','/bhw/intakes/'+saved.id,'PUT',{action:'follow_up_done',note:'Synthetic follow-up complete'});
         assert.equal(close.status,200,close.error);
-        assert.deepEqual(await summary(),{open_referrals:0,assigned_followups:0,due_today:0,past_due:0});
+        assert.deepEqual(await summary(),{awaiting_review:0,overdue:0,awaiting_arrival:0,open_referrals:0,assigned_followups:0,due_today:0,past_due:0});
         const completed=(await request('bhw','/bhw/intakes')).data.find(row=>row.id===saved.id);
         assert.equal(completed.state,'closed');
         assert.equal(completed.case_id,assessed.id);
@@ -254,10 +262,14 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         assert.equal(await followupReferral('followups'),true);
         const linkedQueue=await request('mho','/mho/referrals?view=followups');
         assert.equal(linkedQueue.data.find(row=>row.id===linkedFollowup.id).referring_bhw_id,'BHW-001');
-        for(const action of ['issue','acknowledge','arrive','claim']) {
+        for(const action of ['issue','acknowledge','arrive']) {
             const updated=await request('mho','/mho/referrals/'+linkedFollowup.id,'PUT',{action});
             assert.equal(updated.status,200,updated.error);
         }
+        const assign=assignee=>request('other-mho','/mho/referrals/'+linkedFollowup.id,'PUT',{action:'assign',assignee,reason:'Coverage'});
+        assert.equal((await assign('QA-suspended')).status,400);
+        assert.equal((await assign('QA-mho')).status,200);
+        assert.equal((await assign('QA-mho-other')).status,409);
         const visitPayload={...assessment,intake_id:linkedFollowup.id,disease:'Synthetic disease',
             visit:{...assessment.visit,consultation_time:'10:25',referred_by:'Altered sender',referral_reason:'Altered reason'}};
         assert.equal((await request('mho','/mho/walk-in-cases','POST',visitPayload)).status,409);
@@ -309,6 +321,16 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         assert.equal(bhwFirst.total,bhwAll.data.length);
         assert.deepEqual([...bhwFirst.data,...bhwNext.data].map(item=>item.id),bhwAll.data.slice(0,10).map(item=>item.id));
         assert.equal((await request('bhw','/bhw/intakes?page_size=1000')).status,400);
+        const convert=measurements=>request('bhw','/bhw/intakes/'+laterVisit.id,'PUT',{
+            action:'request',note:'Synthetic referral',reviewed:true,measurements
+        });
+        assert.equal((await convert({temperature_c:'invalid'})).status,400);
+        assert.equal((await convert({temperature_c:'37',unavailable:'No equipment'})).status,200);
+        const converted=(await request('mho','/mho/referrals?view=incoming&page_size=15')).data.find(item=>item.id===laterVisit.id);
+        assert.equal(converted.bhw_measurements.temperature_c,37);
+        assert.equal(converted.bhw_measurements.height_cm,null);
+        assert.equal(converted.bhw_measurements.unavailable,'No equipment');
+        assert.ok(converted.due_epoch>converted.request_epoch);
     } finally { await f.close(); }
 });
 

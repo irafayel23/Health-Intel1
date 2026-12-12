@@ -1,0 +1,57 @@
+/* Referral review and comparison summaries */
+:is(.review-overview,.review-fields,.review-metrics,.review-deadline,.review-nav-count,#bhw-referral-summary-status) {
+    --review-line:#d6e2ed; --review-bg:#f5f9fc; --review-ink:#152e45;
+    --review-sub:#48617a; --review-accent:#09695f; --review-soft:#e6f6f2;
+}
+.dark :is(.review-overview,.review-fields,.review-metrics,.review-deadline,.review-nav-count,#bhw-referral-summary-status) {
+    --review-line:#3d5268; --review-bg:#162537; --review-ink:#f2f7fa;
+    --review-sub:#c0cfdf; --review-accent:#88ebd2; --review-soft:#123c3a;
+}
+.review-overview {display:flex;align-items:stretch;border:1px solid var(--review-line);border-radius:16px;overflow:hidden;margin:1rem 0;color:var(--review-ink);background:var(--review-bg)}
+.review-total,.review-stat,.review-metrics>div {display:flex;justify-content:center;gap:.2rem;min-width:0;padding:.8rem 1rem}
+.review-total {align-items:center;gap:.8rem;background:var(--review-soft);color:var(--review-accent);font-size:.92rem;font-weight:650}
+.review-total strong {font-size:1.8rem;font-variant-numeric:tabular-nums}
+.review-total small {display:block;font-size:.8rem;font-weight:450}
+#mho-referrals-action-summary,.review-metrics {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));flex:1;min-width:0}
+.review-stat,.review-metrics>div {flex-direction:column;line-height:1.35;border-inline-start:1px solid var(--review-line)}
+.review-stat strong,.review-metrics dd {font-weight:700;font-size:1.06rem;font-variant-numeric:tabular-nums;color:var(--review-ink);margin:0;overflow-wrap:anywhere}
+.review-stat span,.review-metrics dt {font-size:.8rem;color:var(--review-sub);overflow-wrap:anywhere}
+.review-stat span::first-letter{text-transform:uppercase}
+.review-nav-count:not([hidden]) {display:inline-grid;place-items:center;border-radius:1rem;font-size:.76rem;min-width:1.5rem;padding:.1rem .4rem;background:#1d4ed8;color:white;margin-left:auto}
+.review-nav-count[hidden]{display:none}
+.review-readings h4 {font-size:.9rem;font-weight:650;margin:0}
+.review-metrics {grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--review-line);border-radius:12px;background:var(--review-bg);margin:.45rem 0}
+.review-metrics>div:first-child{border:0}
+.review-metrics dd {font-size:.92rem}
+.review-deadline,#bhw-referral-summary-status:not([hidden]) {background:var(--review-soft);color:var(--review-accent);padding:.55rem .75rem;border-radius:.65rem;font-size:.86rem;font-weight:600;line-height:1.45;width:fit-content}
+.review-deadline[data-overdue=true],.review-stat[data-attention=true],#bhw-referral-summary-status[data-attention=true]{background:#fff0db;color:#863b0d}
+.review-stat[data-attention=true] :is(span,strong){color:inherit}
+.hi-encode .review-fields {min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));padding:1rem;border-radius:14px;border:1px solid var(--review-line);text-align:left;gap:.85rem;background:var(--review-bg);color:var(--review-ink)}
+.review-fields legend {padding:0 .35rem;font-weight:700;font-size:.97rem}
+.review-fields .hi-field-help {margin:0;color:var(--review-sub)}
+.review-fields label[for=bhw-reviewed]{display:flex;align-items:flex-start;gap:.65rem;border-radius:10px;cursor:pointer;background:var(--review-soft);color:var(--review-accent);padding:.8rem;line-height:1.5}
+.review-fields #bhw-reviewed {width:18px;height:18px;min-height:18px;flex:none;padding:0;margin:2px 0 0;accent-color:#087669}
+@media(max-width:1250px){
+    #mho-referrals-action-summary {grid-template-columns:repeat(3,minmax(0,1fr))}
+    .review-stat:nth-child(n+4){border-top:1px solid var(--review-line)}
+}
+@media(max-width:760px){
+    .review-overview {flex-direction:column}
+    .review-total {justify-content:flex-start;padding:.45rem .85rem}
+    .review-stat,.review-metrics>div {padding:.65rem}
+    .review-stat:nth-child(3n+1),.review-metrics>div:nth-child(odd){border-inline-start:0}
+    .review-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .review-metrics>div:nth-child(n+3){border-top:1px solid var(--review-line)}
+}
+@media(max-width:520px){
+    .hi-encode .review-fields {grid-template-columns:minmax(0,1fr);padding:.75rem}
+    .review-stat span{font-size:.76rem}
+}
+
+#mho-referrals-action-summary:not(:has(.review-stat)){display:block;align-self:center;padding:1rem}
+
+.forecast-board .forecast-outcomes {grid-template-columns:minmax(0,1fr);min-width:0;overflow-wrap:anywhere}
+.forecast-outcomes :is(details,div,.forecast-meta){min-width:0}
+.forecast-outcomes .forecast-scroll{max-width:100%;overflow-x:auto}
+.forecast-outcomes .forecast-table :is(td,th):first-child{width:22%}
+.forecast-outcomes .forecast-action{justify-self:start}

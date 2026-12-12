@@ -78,10 +78,15 @@ function extend(input, output, result) {
 }
 
 function outcomesFor(target, forecast, reports, issued) {
-    if (reports.length !== D.BARANGAYS.length || reports.some(row => !row.confirmed || row.pending)) {
+    if (reports.length !== D.BARANGAYS.length || reports.some(row => !row.confirmed || row.pending) ||
+        !D.BARANGAYS.every(name=>reports.some(row=>row.barangay===name)) ||
+        forecast.some(row=>{
+            const count=reports.find(report=>report.barangay===row.barangay)?.counts?.[row.disease];
+            return !Number.isSafeInteger(count) || count<0;
+        })) {
         return { target, status: 'awaiting_confirmation', rows: [] };
     }
-    if (!issued || Date.parse(issued) >= Date.parse(shift(target, 1) + '-01T00:00:00+08:00')) {
+    if (!Number.isFinite(Date.parse(issued)) || Date.parse(issued) >= Date.parse(shift(target, 1) + '-01T00:00:00+08:00')) {
         return { target, status: 'no_prior_issue', rows: [] };
     }
     const rows = forecast.map(row => {

@@ -54,13 +54,14 @@
           <div class="hi-encode-grid"><div><label for="swal-case-date">Visit date *</label><input id="swal-case-date" type="date" min="1900-01-01" required aria-describedby="swal-case-date-help"><p id="swal-case-date-help" class="hi-field-help">On or after birthdate. Age on visit date must be 130 or younger.</p></div>
           <div class="hi-encode-wide"><label for="intake-concern">Reason for visit *</label><textarea id="intake-concern" maxlength="1000" rows="3" placeholder="Enter the patient’s stated concern"></textarea></div>
           <div class="hi-encode-wide"><label for="intake-action">Next step</label><select id="intake-action"><option value="save">Save visit</option><option value="refer">Request referral</option></select></div>
-          <div id="intake-referral" class="hi-encode-wide" hidden><p class="hi-field-help">Receiving facility · Murcia Municipal Health Office / RHU</p><label for="intake-reason">Reason for referral *</label><textarea id="intake-reason" maxlength="500" rows="2"></textarea></div>
+          <div id="intake-referral" class="hi-encode-wide" hidden><p class="hi-field-help">Receiving facility · Murcia Municipal Health Office / RHU</p><label for="intake-reason">Reason for referral *</label><textarea id="intake-reason" maxlength="500" rows="2"></textarea>${HealthIntelReferrals.measurementsForm}</div>
           </div></section></div>`,
           confirmButtonText:'Continue', confirmButtonColor:'#047857', showCancelButton:true,
           cancelButtonText:'Close', showCloseButton:true, showLoaderOnConfirm:true,
           allowOutsideClick:()=>!Swal.isLoading(), allowEscapeKey:()=>!Swal.isLoading(),
           didOpen:()=>{
             const date=field('swal-case-date'), birthdate=field('swal-birthdate');
+            HealthIntelReferrals.watchReview(Swal.getPopup());
             date.max=HealthIntelDate.todayInManila();
             date.value=date.max;
             field('swal-assigned-barangay').value=window.currentBrgyName || 'Assigned barangay';
@@ -117,6 +118,7 @@
                 first_name:value('swal-fname'),last_name:value('swal-lname'),suffix:value('swal-suffix'),purok:value('swal-purok'),
                 birthdate,visit_date:value('swal-case-date'),concern:value('intake-concern'),
                 request_referral:value('intake-action')==='refer',referral_reason:value('intake-reason')};
+              if(payload.request_referral)Object.assign(payload,HealthIntelReferrals.readMeasurements());
               const close=Swal.getCloseButton();
               close.disabled=true;
               try {

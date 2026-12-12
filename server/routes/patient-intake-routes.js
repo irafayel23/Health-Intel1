@@ -28,7 +28,7 @@ function registerPatientIntakeRoutes(app,db) {
         res.set('Cache-Control','no-store').json({success:true,counts:await bhwReferralSummary(db,req.user)});
     }));
     app.get('/api/mho/referrals/summary',route(async (_req,res) => {
-        res.json({success:true,counts:await referralSummary(db)});
+        res.set('Cache-Control','no-store').json({success:true,counts:await referralSummary(db)});
     }));
     app.post('/api/bhw/intakes',route(async (req,res) => {
         res.status(201).json({success:true,...await saveIntake(db,req.user,req.body ?? {})});

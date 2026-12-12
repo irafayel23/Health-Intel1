@@ -4,6 +4,28 @@ const { guardResidentVisit } = require('./resident-vital');
 const { transaction } = require('./database-transaction');
 const { invalid, plain } = require('./service-errors');
 
+// Administrative review target only. Preserve the deadline set at submission.
+const configuredHours = Number(process.env.REFERRAL_REVIEW_HOURS);
+const reviewHours = Number.isInteger(configuredHours) && configuredHours > 0 && configuredHours <= 720 ? configuredHours : 24;
+function referralMeasurements(input) {
+    if (input.reviewed !== true) throw invalid('Review the patient, reasons and measurements before requesting a referral.');
+    const values = input.measurements || {};
+    const result = {};
+    for (const [key,max] of Object.entries({temperature_c:45,height_cm:300,weight_kg:700})) {
+        const raw = values[key];
+        if (raw == null || raw === '') { result[key]=null; continue; }
+        if (!['number','string'].includes(typeof raw) || !/^\d{1,3}(\.\d{1,2})?$/.test(String(raw)) || Number(raw)<=0 || Number(raw)>max)
+            throw invalid('Check '+key.replace('_',' ')+' (positive, up to '+max+', two decimal places).');
+        result[key]=Number(raw);
+    }
+    const bp = values.blood_pressure;
+    if (bp != null && bp !== '' && (typeof bp !== 'string' || !/^[1-9]\d{0,2}\/[1-9]\d{0,2}$/.test(bp) ||
+        Number(bp.split('/')[0])>300 || Number(bp.split('/')[1])>220)) throw invalid('Check blood pressure in systolic/diastolic format.');
+    result.blood_pressure=bp || null;
+    if (Object.values(result).includes(null)) result.unavailable=plain(values.unavailable,'reason for missing measurements',250);
+    return JSON.stringify(result);
+}
+
 async function migratePatientIntakes(db) {
     const [tables]=await db.query("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='patient_intakes'");
     if(!tables.length){
@@ -44,6 +66,12 @@ async function migratePatientIntakes(db) {
             if (error.code !== 'ER_DUP_FIELDNAME') throw error;
         }
     }
+    const [columns]=await db.query('SHOW COLUMNS FROM patient_intakes');
+    for (const [name,type] of Object.entries({bhw_measurements:'TEXT',requested_at:'TIMESTAMP',review_due:'TIMESTAMP'})) {
+        if (columns.some(column=>column.Field===name)) continue;
+        try { await db.query('ALTER TABLE patient_intakes ADD COLUMN '+name+' '+type+' NULL DEFAULT NULL'); }
+        catch (error) { if(error.code!=='ER_DUP_FIELDNAME') throw error; }
+    }
 }
 
 function demographics(body) {
@@ -83,6 +111,7 @@ async function saveIntake(db, user, input) {
         const [[saved]] = await connection.execute('SELECT id,state FROM patient_intakes WHERE recorded_by=? AND request_key=?',
             [user.system_id,input.request_key]);
         if (saved) return saved;
+        const readings=reason ? referralMeasurements(input) : null;
         const resident = await selectedResident(connection,input,patient,barangay);
         let residentId = resident?.id;
         if (residentId) await guardResidentVisit(connection,residentId,patient.visit_date);
@@ -102,9 +131,9 @@ async function saveIntake(db, user, input) {
         }
         const state = reason ? 'requested' : 'saved';
         const [record] = await connection.execute(
-            'INSERT INTO patient_intakes (request_key,resident_id,barangay_id,visit_date,concern,recorded_by,source_case_id,destination,referral_reason,state) VALUES (?,?,?,?,?,?,?,?,?,?)',
+            'INSERT INTO patient_intakes (request_key,resident_id,barangay_id,visit_date,concern,recorded_by,source_case_id,destination,referral_reason,state,bhw_measurements,requested_at,review_due) VALUES (?,?,?,?,?,?,?,?,?,?,?,IF(?,NOW(),NULL),IF(?,DATE_ADD(NOW(),INTERVAL ? HOUR),NULL))',
             [input.request_key,residentId,barangay,patient.visit_date,concern,user.system_id,sourceCase,
-                reason ? 'Murcia Municipal Health Office / RHU' : null,reason,state]);
+                reason ? 'Murcia Municipal Health Office / RHU' : null,reason,state,readings,!!reason,!!reason,reviewHours]);
         await audit(connection,user,record.insertId,reason ? 'Referral Requested' : 'Barangay Intake Saved');
         return { id:record.insertId,state };
     }, input.patient_mode === 'new' ? 'new-resident-registration' : undefined);
@@ -119,10 +148,12 @@ const referralViews = {
 async function referralSummary(db) {
     const [[row]] = await db.query(`SELECT
         COALESCE(SUM(state='requested'),0) AS to_issue,
+        COALESCE(SUM(state='requested' AND review_due<=NOW()),0) AS overdue,
+        COALESCE(SUM(state='acknowledged'),0) AS awaiting_arrival,
         COALESCE(SUM(state='sent'),0) AS to_acknowledge,
         COALESCE(SUM(state='arrived' AND assessed_at IS NULL),0) AS to_assess,
         COALESCE(SUM(state='arrived' AND assessed_at IS NOT NULL),0) AS to_complete
-        FROM patient_intakes WHERE state IN ('requested','sent','arrived')`);
+        FROM patient_intakes WHERE state IN ('requested','sent','acknowledged','arrived')`);
     return Object.fromEntries(Object.entries(row).map(([key,value])=>[key,Number(value)]));
 }
 
@@ -138,6 +169,9 @@ async function bhwReferralSummary(db, user) {
     const barangay=positiveId(user.barangay_id,'assigned barangay');
     const [[row]]=await db.execute(`SELECT
         COALESCE(SUM(${bhwOpenReferral}),0) AS open_referrals,
+        COALESCE(SUM(i.state='requested'),0) AS awaiting_review,
+        COALESCE(SUM(i.state='requested' AND i.review_due<=NOW()),0) AS overdue,
+        COALESCE(SUM(i.state='acknowledged'),0) AS awaiting_arrival,
         COALESCE(SUM(${bhwAssignedFollowup}),0) AS assigned_followups,
         COALESCE(SUM(${bhwVisitStatuses.today}),0) AS due_today,
         COALESCE(SUM(${bhwVisitStatuses.past}),0) AS past_due
@@ -218,6 +252,7 @@ async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSiz
     // Older Azure user tables use a different collation from patient_intakes.
     const [rows] = await db.execute(`SELECT i.id,i.resident_id,i.barangay_id,i.source_case_id,i.state,
         DATE_FORMAT(i.visit_date,'%Y-%m-%d') AS visit_date,i.concern,i.destination,i.referral_reason,
+        i.bhw_measurements,UNIX_TIMESTAMP(i.requested_at) AS request_epoch,UNIX_TIMESTAMP(i.review_due) AS due_epoch, (i.review_due<=NOW()) AS review_overdue,
         ${milestoneColumns},i.case_id,i.outcome,
         DATE_FORMAT(i.follow_up_due,'%Y-%m-%d') AS follow_up_due,i.follow_up_result,
         r.patient_name,b.name AS barangay_name
@@ -227,6 +262,7 @@ async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSiz
         WHERE ${conditions.join(' AND ')} ORDER BY ${order} LIMIT ${limit+1} OFFSET ${offset}`,bhw ? params : [user.system_id,...params]);
     const result = { data:rows.slice(0,limit), has_more:rows.length>limit };
     for (const row of result.data) {
+        row.bhw_measurements=row.bhw_measurements ? JSON.parse(row.bhw_measurements) : null;
         for (const column of milestones) {
             if (row[column] !== null) row[column] = new Date(Number(row[column])*1000).toISOString();
         }
@@ -238,7 +274,7 @@ async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSiz
         result.total_pages = Math.ceil(Number(total)/limit);
         result.total = Number(total);
     }
-    if (!bhw && result.data.some(row => row.state === 'arrived' && row.assigned_to_me)) {
+    if (!bhw && result.data.some(row => row.state === 'arrived' && (!row.assigned_mho || row.assigned_to_me))) {
         const [staff] = await db.execute(`SELECT system_id, NULLIF(TRIM(CONCAT_WS(' ', first_name, last_name)), '') AS name
             FROM users WHERE role='mho' AND status='approved' ORDER BY last_name,first_name,system_id`);
         result.assignment_staff = staff;
@@ -276,22 +312,26 @@ async function changeAssignment(connection,user,record,input) {
         await audit(connection,user,record.id,'Referral Claimed',{assigned_to:user.system_id});
         return;
     }
-    requireAssignedMho(record,user.system_id);
-    if (input.expected_assignee !== previous) throw invalid('The assignment changed. Refresh the list before handing it over.',409);
+    if (input.action==='assign') {
+        if(previous) throw invalid('This referral already has an assignee. Refresh the list.',409);
+    } else {
+        requireAssignedMho(record,user.system_id);
+        if (input.expected_assignee !== previous) throw invalid('The assignment changed. Refresh the list before handing it over.',409);
+    }
     const target = plain(input.assignee,'MHO staff account',50);
     const reason = plain(input.reason,'handover reason',500);
     if (target === previous) throw invalid('Choose a different MHO staff member.');
     const [[staff]] = await connection.execute("SELECT system_id FROM users WHERE system_id=? AND role='mho' AND status='approved' FOR UPDATE",[target]);
     if (!staff || staff.system_id === previous) throw invalid('Choose a different active MHO staff member.');
     await connection.execute('UPDATE patient_intakes SET assigned_mho=? WHERE id=?',[staff.system_id,record.id]);
-    await audit(connection,user,record.id,'Referral Handed Over',{assigned_from:previous,assigned_to:staff.system_id,reason});
+    await audit(connection,user,record.id,previous?'Referral Handed Over':'Referral Assigned',{assigned_from:previous,assigned_to:staff.system_id,reason});
 }
 
 async function changeIntake(db,user,id,input) {
     const name = input.action;
     const action = Object.hasOwn(actions,name) && actions[name];
     const barangayAction = ['request','follow_up_done','follow_up_note'].includes(name);
-    const assignmentAction = name === 'claim' || name === 'handover';
+    const assignmentAction = name === 'claim' || name === 'handover' || name === 'assign';
     if (assignmentAction ? user.role !== 'mho' : !action || user.role !== (barangayAction ? 'bhw' : 'mho')) {
         throw invalid('This action is unavailable for your role.',403);
     }
@@ -320,6 +360,8 @@ async function changeIntake(db,user,id,input) {
             fields.push('follow_up_result=?');params.push(plain(input.note,'follow-up note',500));
         }
         if (name==='request') {
+            fields.push('bhw_measurements=?','requested_at=NOW()','review_due=DATE_ADD(NOW(),INTERVAL ? HOUR)');
+            params.push(referralMeasurements(input),reviewHours);
             fields.push('destination=?','referral_reason=?');
             params.push('Murcia Municipal Health Office / RHU',plain(input.note,'referral reason',500));
         }

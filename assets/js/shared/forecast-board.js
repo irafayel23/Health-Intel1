@@ -422,6 +422,19 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     if (statuses[target.status]) output.append(element('p', label + ' · ' + statuses[target.status], 'forecast-info'));
                     else {
                         const details = element('div');
+                        const scored=target.rows.filter(row=>Number.isFinite(row.absolute_error));
+                        const n=scored.length;
+                        if(n){
+                            const metrics=element('dl',undefined,'review-metrics');
+                            const mae=scored.reduce((sum,row)=>sum+row.absolute_error,0)/n;
+                            const rmse=Math.sqrt(scored.reduce((sum,row)=>sum+row.absolute_error**2,0)/n);
+                            for(const [name,value] of [['Scored pairs',n+' / '+target.rows.length],['MAE',number(mae,3)+' '+cases(Number(mae.toFixed(3)))],['RMSE',number(rmse,3)+' '+cases(Number(rmse.toFixed(3)))],['Within tolerance',scored.filter(row=>row.within_tolerance).length+' / '+n]]){
+                                const item=element('div');
+                                item.append(element('dt',name),element('dd',value));
+                                metrics.append(item);
+                            }
+                            details.append(metrics,element('p','Each pair covers one disease in one barangay. Tolerance is the larger of 1 case or 20% of the confirmed count. Missing estimates are excluded.', 'forecast-info'));
+                        } else details.append(element('p','No saved estimates to score.','forecast-info'));
                         if (target.benchmark) {
                             const { matched, sarima_mae, baseline_mae } = target.benchmark;
                             details.append(element('p', 'Average absolute error across ' + matched +
@@ -1713,7 +1726,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             (select?.parentElement.querySelector('.hi-select-trigger') || select)?.focus({ preventScroll: true });
         });
         forecastBody.replaceChildren(workspace);
-        if (role === 'admin' && !isAdminAnalytics && data.status !== 'demonstration') forecastBody.append(compare(data));
+        if (usesMhoLayout && data.source === 'operational' && data.status === 'published') forecastBody.append(compare(data));
         const resize = new ResizeObserver(entries => {
             const width = Math.floor(entries[0].contentRect.width);
             if (width === resize.width) return;

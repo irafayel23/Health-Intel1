@@ -48,6 +48,7 @@
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
     <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261209-tabs" />
       <link rel="stylesheet" href="assets/css/shared/planning.css?v=20261212-p1">
+    <link rel="stylesheet" href="assets/css/shared/referral-review.css?v=20261212-p2">
 </head>
   <body class="hi-portal hi-role-readable hi-clinical-readable h-screen flex overflow-hidden antialiased selection:bg-emerald-500/30 bg-slate-100 dark:bg-neutral-950">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
@@ -470,6 +471,10 @@
         </section>
         <section id="view-referrals" class="view-section hidden" aria-labelledby="mho-referrals-title">
           <div class="walkin-page-heading"><div><h1 id="mho-referrals-title">Referrals</h1><p>Review incoming requests, track patient arrivals, and manage follow-ups.</p></div></div>
+          <section class="review-overview" aria-label="Referral workload across all barangays">
+            <div class="review-total"><strong id="mho-referrals-action-total">—</strong><span>Open requests<small>All barangays</small></span></div>
+            <div id="mho-referrals-action-summary" role="status">Checking referrals…</div>
+          </section>
           <div class="hi-directory-tabs" role="group" aria-label="Referral views">
             <button type="button" data-referral-view="incoming" aria-pressed="true">Incoming</button>
             <button type="button" data-referral-view="followups" aria-pressed="false">Follow-ups</button>
@@ -588,7 +593,7 @@
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261212-p1"></script>
     <script src="assets/js/mho/mho-insights.js?v=20261118-month-any-year"></script>
-    <script src="assets/js/shared/patient-referrals.js?v=20261209-mho-referral-pager"></script>
+    <script src="assets/js/shared/patient-referrals.js?v=20261212-p2"></script>
     <script src="assets/js/mho/mho-walkins.js?v=20261208-linked-followup"></script>
     <div id="mho-cursor-tooltip" aria-hidden="true"></div>
     <script src="assets/js/mho/mho-disease-review.js?v=20261115-review-refresh"></script>
@@ -610,7 +615,7 @@
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/shared/dataset-analytics.js?v=20261113-dataset"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261212-p1"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261212-p1"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261212-p2"></script>
   </body>
 </html>
 

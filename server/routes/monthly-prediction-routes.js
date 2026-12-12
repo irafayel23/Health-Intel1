@@ -42,6 +42,7 @@ function registerMonthlyPredictionRoutes(app,db,service){
  app.get(mho+'/overview',handle('mho',(s,r)=>planning(s,r)));
  app.get(admin+'/overview',handle('admin',(s,r)=>planning(s,r,true)));
  app.get(admin+'/versions',handle('admin',s=>s.publicationVersions()));
+ app.get(mho+'/compare/:id',handle('mho',(s,r)=>s.compareIssued(r.params.id)));
  app.get(admin+'/compare/:id',handle('admin',(s,r)=>s.compareIssued(r.params.id)));
 
  app.get(mho+'/publication',handle('mho',async s=>({...await s.publicationStatus(),calendar_month:s.calendarMonth?.()})));
