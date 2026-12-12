@@ -33,8 +33,20 @@ function bindCatalogEditor(host){
     editor.oninput=()=>{
         try{
             const {moderate:m,high:h}=readCatalogEditor(editor,true);
-            output.textContent=`Low 0–${m-1} · Moderate ${m}–${h-1} · High ${h}+`;
-        }catch(e){output.textContent=e.message;}
+            output.className='catalog-ranges';
+            output.replaceChildren();
+            for(const [label,range] of [['Low','0\u2013'+(m-1)],['Moderate',m+'\u2013'+(h-1)],['High',h+'+']]){
+                const chip=document.createElement('span');
+                const count=document.createElement('b');
+                count.textContent=range;
+                chip.append(label+' ',count);
+                output.append(chip);
+            }
+        }catch(e){
+            output.className='catalog-prompt';
+            output.textContent=!editor.querySelector('[data-cut="moderate"]').value||!editor.querySelector('[data-cut="high"]').value
+                ?'Enter both monthly cutoffs to preview the three ranges.':e.message;
+        }
     };
     editor.oninput();
 }

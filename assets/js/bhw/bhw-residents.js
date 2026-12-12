@@ -83,7 +83,7 @@
             const age = window.HealthIntelDate?.residentAge ? HealthIntelDate.residentAge(res) : res.age;
             const ageText = res.is_deceased ? 'Historical profile' : age == null ? 'Unknown' : escapeText(age)+' yrs'+(Number(age)>=60?' · Senior Citizen':'');
             return `<tr>
-                <th scope="row"><button type="button" onclick="viewPatientProfile('${Number(res.id)}')" aria-label="View resident record for ${escapeText(name)}">${escapeText(name)}</button><small>RES-${Number(res.id)}</small></th>
+                <th scope="row"><button type="button" onclick="viewPatientProfile('${Number(res.id)}')" aria-label="View resident record for ${escapeText(name)}, RES-${Number(res.id)}">${escapeText(name)}<small>RES-${Number(res.id)}</small></button></th>
                 <td>${escapeText(res.purok || 'Not recorded')}</td>
                 <td>${ageText}</td>
             </tr>`;

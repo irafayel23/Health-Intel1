@@ -31,6 +31,7 @@
     const measurementsForm=`<fieldset class="hi-encode-grid hi-encode-wide review-fields">
         <legend>Measurements at referral</legend>
         <p class="hi-encode-wide hi-field-help">Use observed readings only. Leave unavailable readings blank and explain below. Do not delay urgent care to take measurements.</p>
+        <div class="hi-encode-wide reading-progress" role="status"></div>
         <div><label for="bhw-temp">Temperature (°C)</label><input id="bhw-temp" inputmode="decimal" maxlength="6"></div>
         <div><label for="bhw-bp">Blood pressure (mmHg)</label><input id="bhw-bp" placeholder="Systolic/diastolic" maxlength="7"></div>
         <div><label for="bhw-height">Height (cm)</label><input id="bhw-height" inputmode="decimal" maxlength="6"></div>
@@ -39,7 +40,21 @@
         <div class="hi-encode-wide"><label for="bhw-reviewed"><input type="checkbox" id="bhw-reviewed"> I checked the patient, symptoms, measurements and reason for referral to Murcia MHO / RHU.</label></div>
     </fieldset>`;
     function watchReview(popup){
+        function updateReadings(){
+            const status=popup.querySelector('.reading-progress');
+            if(!status)return;
+            const fields={temp:'temperature',bp:'blood pressure',height:'height',weight:'weight'};
+            const missing=Object.keys(fields).filter(id=>!popup.querySelector('#bhw-'+id).value.trim());
+            const reason=popup.querySelector('#bhw-missing');
+            reason.setAttribute('aria-required',String(!!missing.length));
+            const text=missing.length
+                ? (4-missing.length)+' of 4 entered. Missing '+missing.map(id=>fields[id]).join(', ')+'. '+(reason.value.trim()?'Reason entered.':'Give a reason for unavailable readings.')
+                : '4 of 4 entered. Check values and units before sending.';
+            if(status.textContent!==text)status.textContent=text;
+        }
+        updateReadings();
         const clear=event=>{
+            updateReadings();
             const review=popup.querySelector('#bhw-reviewed');
             if(review && event.target!==review)review.checked=false;
         };
@@ -487,6 +502,8 @@
         const summary=document.getElementById('mho-referrals-action-summary');
         const badge=add(document.querySelector('[data-target="view-referrals"]'),'span','','review-nav-count');
         badge.hidden=true;
+        const stamp=document.getElementById('mho-counts-updated');
+        section.querySelector('#mho-referral-queue [data-referral-tools] .hi-referral-icon-action')?.addEventListener('click',refreshSummary);
         let summaryVersion=0, previousSummary;
         async function refreshSummary(){
             if (!total || !summary) return;
@@ -501,6 +518,7 @@
                 badge.setAttribute('aria-label',badge.title);
                 const items=Object.entries(labels);
                 total.textContent=items.reduce((sum,[key])=>sum+counts[key],0).toLocaleString('en-PH');
+                if(stamp)stamp.textContent='Updated '+new Date().toLocaleTimeString('en-PH',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit'})+' PHT';
                 if(previousSummary===JSON.stringify(counts)&&summary.querySelector('.review-stat'))return;
                 const metrics=document.createDocumentFragment();
                 for(const [key,label] of [...items,['overdue','past review time']]){
@@ -518,6 +536,7 @@
                 if(current!==summaryVersion)return;
                 total.textContent='—';
                 badge.hidden=true;
+                if(stamp)stamp.textContent='Update failed';
                 summary.textContent='Counts unavailable. Refresh the queue.';
             }
         }

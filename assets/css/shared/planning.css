@@ -25,3 +25,11 @@
 .prediction-preparedness-card details ul{padding-left:1.3rem;list-style:disc}
 .dark .catalog-editor summary{color:#5eead4}
 @media(max-width:480px){.catalog-pair{grid-template-columns:1fr}}
+
+.catalog-editor output.catalog-ranges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0;gap:.4rem;background:transparent}
+.catalog-ranges span{display:grid;padding:.45rem .2rem;border-radius:.6rem;text-align:center;font-size:.82rem;background:#ddf7eb;color:#125843}
+.catalog-ranges span:nth-child(2){background:#fff1cf;color:#804200}
+.catalog-ranges span:last-child{background:#ffe5e7;color:#902035}
+.catalog-ranges b{font-size:1rem;font-variant-numeric:tabular-nums}
+.catalog-editor output.catalog-prompt{background:hsl(var(--muted));color:inherit;font-size:.85rem}
+.catalog-editor input:focus-visible{outline:2px solid #149487;outline-offset:2px}

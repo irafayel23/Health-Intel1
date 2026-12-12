@@ -55,3 +55,8 @@
 .forecast-outcomes .forecast-scroll{max-width:100%;overflow-x:auto}
 .forecast-outcomes .forecast-table :is(td,th):first-child{width:22%}
 .forecast-outcomes .forecast-action{justify-self:start}
+
+.review-caption{display:flex;flex-wrap:wrap;gap:.25rem 1rem;align-items:baseline;justify-content:space-between;margin-top:1rem}
+.review-caption span{font-size:.8rem;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums}
+.review-caption+.review-overview{margin-top:.45rem}
+.review-fields .reading-progress{padding:.55rem .75rem;color:var(--review-ink);background:var(--review-bg);border-inline-start:3px solid var(--review-accent);border-radius:.4rem;font-size:.85rem;line-height:1.5;text-align:left}

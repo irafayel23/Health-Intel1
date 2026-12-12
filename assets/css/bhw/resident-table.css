@@ -10,3 +10,12 @@
 .resident-table button:is(:hover,:focus-visible) {text-decoration:underline}
 .resident-table small {display:block;color:hsl(var(--muted-foreground));font-weight:400}
 @media(max-width:540px){.resident-table :is(th,td){padding:.5rem .35rem;font-size:.8rem}}
+
+.resident-table tbody button{display:block;width:100%;min-height:44px;line-height:1.45;padding:0;background:transparent;border:0}
+.resident-table tbody button:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:4px}
+.resident-table small,.resident-table td:last-child{font-variant-numeric:tabular-nums}
+.resident-table small{font-size:.78rem;letter-spacing:.02em;margin-top:.12rem}
+.resident-table tbody th{padding-block:.4rem}
+.resident-table thead th{font-weight:650;color:hsl(var(--muted-foreground))}
+.resident-table tbody tr:nth-child(even):not(:hover,:focus-within){background:hsl(var(--muted) / .35)}
+@media(max-width:540px){.resident-table th:first-child{width:41%}.resident-table td:last-child,.resident-table thead th:last-child{width:27%}}
