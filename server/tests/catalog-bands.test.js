@@ -48,3 +48,17 @@ test('Ten distinct checklists at each volume level and correct boundary handling
     assert.equal(preparedness('Cough',30,null).band,'Unclassified');
     assert.match(preparedness('New category',35,rule).action,/No disease-specific/);
 });
+
+test('Preparing an existing threshold table only needs read privileges', async () => {
+    const {prepare} = require('../services/catalog-bands');
+    const calls = [];
+    const db = {
+        async execute(sql, params) {
+            calls.push(params);
+            assert.match(sql, /information_schema\.TABLES/i);
+            return [[{exists: 1}]];
+        },
+    };
+    await prepare(db);
+    assert.deepEqual(calls, [['disease_band_versions']]);
+});

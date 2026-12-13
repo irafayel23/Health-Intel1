@@ -27,6 +27,11 @@ function validate(input){
     return {moderate,high,weeklyModerate,weeklyHigh,effective,source:plain(input.source,'source or rationale',240)};
 }
 async function prepare(db){
+    const [tables] = await db.execute(
+        'SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+        ['disease_band_versions']
+    );
+    if (tables.length) return;
     await db.execute(`CREATE TABLE IF NOT EXISTS disease_band_versions (
         id INT AUTO_INCREMENT PRIMARY KEY, disease_id INT NOT NULL, effective CHAR(7) NOT NULL,
         moderate INT NOT NULL, high_start INT NOT NULL, weekly_moderate INT, weekly_high INT,
