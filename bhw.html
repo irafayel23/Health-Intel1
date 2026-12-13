@@ -23,7 +23,7 @@
 
     
     <!-- Separated CSS -->
-    <link rel="stylesheet" href="assets/css/bhw/bhw.css?v=20261209-referral-pager" />
+    <link rel="stylesheet" href="assets/css/bhw/bhw.css?v=20261213-table-footer" />
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261130-direct-slip" />
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -40,7 +40,7 @@
     <link rel="stylesheet" href="assets/css/bhw/bhw-utilities.css?v=20261113-dataset" />
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
     <link rel="stylesheet" href="assets/css/shared/mobile-portal-layout.css?v=20261119-scroll">
-      <link rel="stylesheet" href="assets/css/bhw/resident-table.css?v=20261212-p3">
+      <link rel="stylesheet" href="assets/css/bhw/resident-table.css?v=20261213-row-actions">
     <link rel="stylesheet" href="assets/css/shared/referral-review.css?v=20261212-p3">
 </head>
   <body class="hi-portal bhw-portal hi-role-readable hi-clinical-readable h-screen flex overflow-hidden antialiased selection:bg-blue-500/30 bg-slate-100 dark:bg-neutral-950">
@@ -212,25 +212,27 @@
               <button type="button" onclick="openAddPatientModal()" class="hi-vital-button bhw-record-visit"><span class="bhw-record-visit-icon" aria-hidden="true"><i data-lucide="plus" class="w-4 h-4"></i></span>Record visit</button>
             </div>
           </header>
-          <section id="bhw-visit-history" class="bhw-visit-history" aria-labelledby="bhw-visit-history-title">
-            <div class="hi-referral-toolbar">
-              <div><h2 id="bhw-visit-history-title">Visit and referral history</h2><p>Select a visit to see its details.</p></div>
-              <div data-referral-tools></div>
-            </div>
-            <form id="bhw-visit-filters" class="bhw-visit-filters" aria-label="Filter visits and referrals">
-              <label for="bhw-visit-search">Patient or visit ID<input type="search" id="bhw-visit-search" placeholder="Name or INT-123" maxlength="100"></label>
-              <label for="bhw-visit-status">Status<select id="bhw-visit-status">
-                <option value="">All statuses</option><option value="saved">Visit saved</option><option value="open">Open referrals</option>
-                <option value="follow_up">Assigned follow-ups</option><option value="today">Follow-ups due today</option>
-                <option value="past">Past-due follow-ups</option><option value="closed">Completed</option>
-              </select></label>
-              <button class="hi-vital-button" type="submit">Search</button>
-              <button class="hi-vital-button" type="reset">Clear</button>
-            </form>
-            <p data-referral-status role="status" class="bhw-visit-history-status"></p>
-            <div class="bhw-visit-table">
-              <div class="bhw-visit-columns" aria-hidden="true"><span>Patient</span><span>Visit date</span><span>Status</span></div>
-              <div data-referral-list class="hi-referral-list" tabindex="-1"></div>
+          <section id="bhw-visit-history" aria-labelledby="bhw-visit-history-title">
+            <div class="bhw-visit-history">
+              <div class="hi-referral-toolbar">
+                <div><h2 id="bhw-visit-history-title">Visit and referral history</h2><p>Select a visit to see its details.</p></div>
+                <div data-referral-tools></div>
+              </div>
+              <form id="bhw-visit-filters" class="bhw-visit-filters" aria-label="Filter visits and referrals">
+                <label for="bhw-visit-search">Patient or visit ID<input type="search" id="bhw-visit-search" placeholder="Name or INT-123" maxlength="100"></label>
+                <label for="bhw-visit-status">Status<select id="bhw-visit-status">
+                  <option value="">All statuses</option><option value="saved">Visit saved</option><option value="open">Open referrals</option>
+                  <option value="follow_up">Assigned follow-ups</option><option value="today">Follow-ups due today</option>
+                  <option value="past">Past-due follow-ups</option><option value="closed">Completed</option>
+                </select></label>
+                <button class="hi-vital-button" type="submit">Search</button>
+                <button class="hi-vital-button" type="reset">Clear</button>
+              </form>
+              <p data-referral-status role="status" class="bhw-visit-history-status"></p>
+              <div class="bhw-visit-table">
+                <div class="bhw-visit-columns" aria-hidden="true"><span>Patient</span><span>Visit date</span><span>Status</span></div>
+                <div data-referral-list class="hi-referral-list" tabindex="-1"></div>
+              </div>
             </div>
             <div class="bhw-referral-pager" hidden>
               <label>Rows per page
@@ -265,9 +267,14 @@
           <div id="resident-grid" class="resident-table">
             <!-- JS Injected -->
           </div>
-          <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p id="resident-page-count" role="status" aria-live="polite" aria-atomic="true" class="text-sm text-[hsl(var(--muted-foreground))]"></p>
-            <nav id="resident-pagination" aria-label="Resident profiles pagination" class="flex flex-wrap items-center justify-end gap-2"></nav>
+          <div class="bhw-referral-pager" id="resident-pager" hidden>
+            <label>Rows per page
+              <select id="resident-page-size" onchange="changeResidentPageSize(this.value)">
+                <option value="5">5</option><option value="10" selected>10</option><option value="15">15</option>
+              </select>
+            </label>
+            <span id="resident-page-count" role="status" aria-atomic="true"></span>
+            <nav id="resident-pagination" aria-label="Resident profiles pagination"></nav>
           </div>
         </div>
 
@@ -461,7 +468,7 @@
     <!-- UI Interaction Scripts -->
     <script src="assets/js/bhw/bhw-shell.js?v=20261108-bhw-icons"></script>
 
-    <script src="assets/js/bhw/bhw-residents.js?v=20261212-p3"></script>
+    <script src="assets/js/bhw/bhw-residents.js?v=20261213-table-footer"></script>
     <script src="assets/js/bhw/bhw-dashboard.js?v=20261127-dashboard-trend"></script>
     <script src="assets/js/bhw/bhw-startup.js?v=20261127-dashboard-trend"></script>
     <script src="assets/js/bhw/bhw-monthly-reminder.js?v=20261210-current-month"></script>

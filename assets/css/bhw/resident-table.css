@@ -12,7 +12,23 @@
 @media(max-width:540px){.resident-table :is(th,td){padding:.5rem .35rem;font-size:.8rem}}
 
 .resident-table tbody button{display:block;width:100%;min-height:44px;line-height:1.45;padding:0;background:transparent;border:0}
-.resident-table tbody button:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:4px}
+.resident-table tbody tr { position: relative; cursor: pointer; }
+.resident-table tbody button:focus-visible::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.resident-table tbody button:focus-visible { outline: none; }
+.resident-table tbody button:focus-visible::before { outline: 2px solid currentColor; outline-offset: -3px; }
+.resident-table tbody td:last-child { padding-inline-end: 1.75rem; }
+.resident-table tbody tr::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: .85rem;
+  inset-block-start: 50%;
+  width: .5rem;
+  height: .5rem;
+  border: solid hsl(var(--muted-foreground));
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-50%) rotate(-45deg);
+  pointer-events: none;
+}
 .resident-table small,.resident-table td:last-child{font-variant-numeric:tabular-nums}
 .resident-table small{font-size:.78rem;letter-spacing:.02em;margin-top:.12rem}
 .resident-table tbody th{padding-block:.4rem}

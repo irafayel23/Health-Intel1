@@ -3,7 +3,7 @@
       // 4. DIRECTORY & PROFILES
       let residentDirectoryPage = 1;
       let residentDirectoryQuery = '';
-      const residentProfilesPerPage = window.matchMedia?.('(max-width: 600px)').matches ? 6 : 12;
+      let residentProfilesPerPage = 10;
       let residentRequest=0,residentController,residentMeta={total:0,page_count:1};
       let residentTimer;
       async function loadResidentDirectory() {
@@ -20,7 +20,7 @@
               if(!response.ok||!result.success||!Array.isArray(result.data))throw Error('Unavailable');
               residentMeta=result;residentDirectoryPage=result.page;residentDirectoryQuery=JSON.stringify(['q','purok','age_group'].map(key=>params.get(key)));window.allResidents=result.data;
               renderDirectory(result.data);
-          }catch(error){if(id!==residentRequest)return;grid.textContent='Resident profiles could not be loaded. Use Refresh residents to retry.';document.getElementById('resident-pagination')?.replaceChildren();document.getElementById('resident-page-count').textContent='Records unavailable';}
+          }catch(error){if(id!==residentRequest)return;grid.textContent='Resident profiles could not be loaded. Use Refresh residents to retry.';const pager=document.getElementById('resident-pager');if(pager)pager.hidden=true;document.getElementById('resident-pagination')?.replaceChildren();document.getElementById('resident-page-count').textContent='Records unavailable';}
           finally{clearTimeout(timer);if(id===residentRequest)grid.setAttribute('aria-busy','false');}
       }
 
@@ -58,8 +58,17 @@
           filterDirectory();
       }
 
+      function changeResidentPageSize(value) {
+          const size = Number(value);
+          if (![5, 10, 15].includes(size) || size === residentProfilesPerPage) return;
+          residentProfilesPerPage = size;
+          residentDirectoryPage = 1;
+          filterDirectory();
+          globalThis.HealthIntelPagination?.showStart('resident-grid');
+      }
+
       function filterDirectory() {
-          const filterKey=JSON.stringify(['directory-search','resident-filter-purok','resident-filter-age'].map(id=>document.getElementById(id).value));
+          const filterKey=JSON.stringify(['directory-search','resident-filter-purok','resident-filter-age'].map(id=>document.getElementById(id).value.trim()));
           if(filterKey!==residentDirectoryQuery){residentDirectoryPage=1;residentDirectoryQuery=filterKey;}
           clearTimeout(residentTimer);residentController?.abort();residentRequest++;
           residentTimer=setTimeout(()=>loadResidentDirectory(),200);
@@ -82,16 +91,23 @@
             const name = String(res.patient_name || [res.first_name,res.last_name].filter(Boolean).join(' ')).trim() || 'Name not recorded';
             const age = window.HealthIntelDate?.residentAge ? HealthIntelDate.residentAge(res) : res.age;
             const ageText = res.is_deceased ? 'Historical profile' : age == null ? 'Unknown' : escapeText(age)+' yrs'+(Number(age)>=60?' · Senior Citizen':'');
-            return `<tr>
+            return `<tr data-resident-id="${Number(res.id)}">
                 <th scope="row"><button type="button" onclick="viewPatientProfile('${Number(res.id)}')" aria-label="View resident record for ${escapeText(name)}, RES-${Number(res.id)}">${escapeText(name)}<small>RES-${Number(res.id)}</small></button></th>
                 <td>${escapeText(res.purok || 'Not recorded')}</td>
                 <td>${ageText}</td>
             </tr>`;
         }).join('');
         grid.innerHTML = `<table aria-label="Resident directory"><thead><tr><th scope="col">Patient / record</th><th scope="col">Purok</th><th scope="col">Age / status</th></tr></thead><tbody>${rows}</tbody></table>`;
+        grid.querySelector('tbody').addEventListener('click', event => {
+            if (event.target.closest('button')) return;
+            const row = event.target.closest('[data-resident-id]');
+            if (row) viewPatientProfile(row.dataset.residentId);
+        });
       }
 
       function renderResidentPagination(total, first, totalPages) {
+          const pager = document.getElementById('resident-pager');
+          if (pager) pager.hidden = false;
           const count = document.getElementById('resident-page-count');
           if (count) count.textContent = total
               ? `Showing ${first + 1}–${Math.min(first + residentProfilesPerPage, total)} of ${total} residents`
@@ -106,9 +122,6 @@
               button.setAttribute('aria-label', label === 'Previous' ? 'Previous resident page' : label === 'Next' ? 'Next resident page' : `Resident page ${page}`);
               const selected = page === residentDirectoryPage && label !== 'Previous' && label !== 'Next';
               if (selected) button.setAttribute('aria-current', 'page');
-              button.className = selected
-                  ? 'min-w-9 h-9 px-2 rounded-md bg-blue-600 text-white font-medium flex items-center justify-center text-sm shadow-sm'
-                  : 'min-w-9 h-9 px-2 rounded-md bg-[hsl(var(--card))] border border-[hsl(var(--border))] text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] font-medium flex items-center justify-center text-sm transition-colors disabled:opacity-40';
               button.onclick = () => {
                   if (disabled) return;
                   residentDirectoryPage = page;
