@@ -1165,6 +1165,85 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             return '<svg class="prediction-disease-trend" viewBox="0 0 96 28" aria-hidden="true">' + segments + '</svg>';
         }
 
+        function forecastFindings(selected, area, index) {
+            const target = periods[index].target;
+            const title = monthLabel(target, 'long');
+            const values = periods.map((_, i) => mean(selected, area, i));
+            const current = values[index];
+            const history = historyFor(selected, area);
+            const prior = history.find(item => item.month === shiftMonth(target, -12))?.cases;
+            const last = history.find(item => item.month === data.cutoff)?.cases;
+            const countText = n => number(n, 2) + ' ' + cases(n);
+            const blocks = [];
+            const add = (label, heading, detail) => blocks.push('<div><span>' + esc(label) +
+                '</span><strong>' + esc(heading) + '</strong><p>' + esc(detail) + '</p></div>');
+            if (!Number.isFinite(current)) {
+                add('Selected month', 'Incomplete forecast', 'A missing estimate prevents a comparison for this selection.');
+            } else {
+                const compare = (n, date) => {
+                    const delta = +(current - n).toFixed(2);
+                    return delta === 0 ? 'Level with ' + date + ' at display precision' :
+                        number(Math.abs(delta), 2) + (delta > 0 ? ' above ' : ' below ') + date;
+                };
+                const comparisons = [];
+                if (Number.isFinite(last)) comparisons.push(compare(last, monthLabel(data.cutoff)) + ' (' + number(last) + ').');
+                if (Number.isFinite(prior) && shiftMonth(target, -12) !== data.cutoff)
+                    comparisons.push(compare(prior, monthLabel(shiftMonth(target, -12))) + ' (' + number(prior) + ').');
+                add('SARIMA estimate', countText(current) + ' expected', comparisons.join(' ') ||
+                    'No matching historical count is available for comparison.');
+                if (values.length > 1 && values.every(Number.isFinite)) {
+                    const rounded = values.map(Math.round);
+                    const changes = rounded.slice(1).map((v, i) => v - rounded[i]);
+                    const pattern = changes.every(v => !v) ? 'Steady at whole-case precision' :
+                        changes.every(v => v >= 0) ? 'Rising overall' : changes.every(v => v <= 0) ?
+                            'Falling overall' : 'Mixed direction';
+                    add('Monthly outlook', pattern, periods.map((p, i) => monthLabel(p.target) + ' · ' +
+                        number(rounded[i])).join('  /  ') + ' (rounded cases).');
+                } else if (values.length > 1) {
+                    add('Monthly outlook', 'Partial coverage', 'A missing month prevents a comparison across the full period.');
+                }
+                if (selected === allDiseases || area === all) {
+                    const byDisease = selected === allDiseases;
+                    const groups = (byDisease ? diseases : places).map(name => {
+                        const value = byDisease ? mean(name, area, index) : mean(selected, name, index);
+                        return { name, value: Number.isFinite(value) ? +value.toFixed(2) : null };
+                    }).filter(group => group.value != null).sort((a,b) => b.value - a.value);
+                    const high = groups[0].value, low = groups.at(-1).value;
+                    const names = value => groups.filter(g => g.value === value).map(g => g.name).join(', ');
+                    add(byDisease ? 'Disease comparison' : 'Barangay comparison',
+                        high === low ? 'Equal estimates at this precision' : 'Highest · ' + names(high) + ' (' + number(high, 2) + ')',
+                        (high === low ? countText(low) + ' each.' : 'Lowest estimate for ' + names(low) + ' at ' + countText(low) + '.') +
+                        (byDisease ? ' Counts describe expected workload.' : ' Counts are unadjusted for population.'));
+                } else {
+                    const p = scopes(selected, area)[0]?.estimates[index]?.probability;
+                    if (p && Number.isInteger(p.count) && [p.exact, p.nearby].every(Number.isFinite) && p.range95?.length === 2) {
+                        add('COM-Poisson uncertainty', percentage(p.nearby) + ' for ' + Math.max(0,p.count-1) + '–' + (p.count+1) + ' cases',
+                            'Exactly ' + p.count + ' has a probability of ' + percentage(p.exact) +
+                            '. The 95% prediction interval spans ' + p.range95.join('–') + ' cases.');
+                    } else add('Uncertainty', 'Distribution unavailable', 'The estimate alone cannot give an exact-count probability.');
+                }
+            }
+            return '<section class="forecast-insights" aria-label="Findings and interpretation"><header><h2>Findings &amp; Interpretation</h2><span>' +
+                esc(title) + '</span></header><p>' + esc(selected) + ' · ' + esc(area) + '</p><div class="forecast-evidence">' +
+                blocks.join('') + '</div><small>' + (studyHistory ? 'Study preview includes generated counts. ' : '') +
+                'These estimates describe possible case volume. They cannot establish an outbreak or clinical severity.</small></section>';
+        }
+
+        function performanceFinding(matched, horizon) {
+            if (!matched.length) return '<p class="note">No matched rows to compare at this lead time.</p>';
+            const scores = benchmarkMethods.map(([label,key]) => ({label, ...benchmarkStats(matched,key)}));
+            function best(metric) {
+                const lowest = Math.min(...scores.map(s => +s[metric].toFixed(4)));
+                return scores.filter(s => +s[metric].toFixed(4) === lowest).map(s => s.label).join(' and ') +
+                    ' (' + number(lowest, 4) + ')';
+            }
+            return '<div class="forecast-reading"><strong>Historical findings · ' + horizon + (horizon === 1 ? ' month' : ' months') +
+                ' ahead</strong><p>Across all series, the lowest average absolute error (MAE) came from ' + best('mae') +
+                '. Giving larger errors more weight, the lowest RMSE came from ' + best('rmse') +
+                '.</p><small>' + (studyHistory ? 'The study includes generated counts. ' : '') +
+                'Historical comparisons cannot establish accuracy for future months.</small></div>';
+        }
+
         function mhoOverview() {
             const active = periods[month];
             const ranked = ranking(place,month);
@@ -1221,7 +1300,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 '<div id="plot" class="prediction-plot" aria-label="Historical and predicted monthly case counts"></div>' +
                 '<div class="prediction-chart-selection">' + selectedMonthSummary + '</div></div>' + toggle +
                 '<aside id="detailsBox" class="prediction-model-sidebar" tabindex="-1" aria-label="Model details"' + (detailsVisible ? '' : ' hidden') + '></aside></div></article>' +
-                overviewPerformance() + '<article class="prediction-compact-breakdown">' +
+                forecastFindings(selected, place, month) + overviewPerformance() + '<article class="prediction-compact-breakdown">' +
                 sectionHeading('Disease breakdown by month','<button id="sort" class="prediction-action">Sort by ' + (sort ? 'name' : 'estimate') + '</button>') +
                 '<p class="prediction-section-context">' + esc(place) + ' · Select a disease to update the chart. Trends show the last six months of ' +
                 (studyHistory ? 'study history' : 'recorded counts') + ' (solid) and the predictions (dashed).</p>' +
@@ -1488,6 +1567,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 infoButton('evaluation', 'About the 80/20 historical evaluation') + '</div>' +
                 '<div class="prediction-benchmark-cards">' + cards + '</div><p class="note">All methods use the same ' +
                 matched.length + ' of ' + evaluation.length + ' saved test rows. MAPE uses positive observed counts only.</p>' +
+                performanceFinding(matched, horizon) +
                 '<div class="prediction-benchmark-workspace"><section><h3>Predicted versus observed</h3><p class="prediction-section-context">' +
                 esc(selected) + ' · ' + esc(place) + ' · ' + leadLabel(horizon) + '</p>' +
                 (scopedMatched.length ? '<div class="prediction-benchmark-plot"><div class="legend"><span class="prediction-history-key">' + observedLabel +
@@ -1601,6 +1681,11 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             summary.append(element('strong', fmt(value), 'prediction-month-value'));
             if (value != null) summary.append(element('span', ' predicted cases'), element('small', 'SARIMA', 'prediction-model-label'), element('p', 'Unrounded expected count · ' + fixed(value)));
             body.append(summary);
+            if (usesMhoLayout && view === geography) {
+                const findings = element('div');
+                findings.innerHTML = forecastFindings(d, p, i);
+                body.append(findings);
+            }
             if (probability) {
                 body.append(element('h3', 'COM-Poisson probabilities'), table(['Measure', 'Saved result'], [
                     ['Exactly ' + probability.count + ' cases', percentage(probability.exact)],

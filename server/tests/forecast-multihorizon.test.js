@@ -178,8 +178,14 @@ test('automatic viewer selection replays the demo only with an opt-in and no pub
         assert.equal((await load('admin', 'demo', 'mho')).success, false);
 
         result = published;
-        assert.equal((await load('mho')).data, published);
-        assert.equal((await load('admin', 'published')).data, published);
+        for (const response of [await load('mho'), await load('admin', 'published')]) {
+            const { planningBands, ...forecast } = response.data;
+            assert.deepEqual(forecast, published);
+            assert.deepEqual(Object.keys(planningBands).sort(), published.targets.map(t => t.target));
+            for (const bands of Object.values(planningBands)) {
+                assert.ok(bands.Cough.moderate < bands.Cough.high);
+            }
+        }
         assert.deepEqual((await load('admin', 'demo')).data, mhoStudy);
         result = broken;
         assert.equal((await load('mho')).success, false);
