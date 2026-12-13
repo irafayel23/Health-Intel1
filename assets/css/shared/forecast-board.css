@@ -1337,3 +1337,23 @@
     font-size: .82rem;
     line-height: 1.5;
 }
+
+.prediction-workspace .forecast-narrative {
+    border-block: 1px solid var(--line);
+    padding-block: 1rem;
+    margin-block: .9rem;
+    font-variant-numeric: tabular-nums;
+}
+.prediction-workspace .forecast-narrative h3 { color: var(--fb-link); }
+.prediction-workspace .forecast-narrative p {
+    display: grid;
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: .15rem 1rem;
+    margin-top: .65rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+.prediction-workspace .forecast-narrative b { color: var(--ink); font-weight: 600; }
+@media (max-width: 760px) {
+    .prediction-workspace .forecast-narrative p { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1223,9 +1223,77 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     } else add('Uncertainty', 'Distribution unavailable', 'The estimate alone cannot give an exact-count probability.');
                 }
             }
+            function interpretation() {
+                if (!Number.isFinite(current)) return '';
+                const paragraphs = [];
+                function line(label, text) {
+                    paragraphs.push('<p><b>' + esc(label) + '</b> ' + esc(text) + '</p>');
+                }
+                const comparisons = [];
+                function compareWith(value, date) {
+                    if (!Number.isFinite(value)) return;
+                    const label = monthLabel(date);
+                    if (value === 0) {
+                        comparisons.push(current === 0 ? 'unchanged from zero in ' + label :
+                            'above zero in ' + label + ' (no percentage change can be calculated)');
+                        return;
+                    }
+                    const change = 100 * (current - value) / value;
+                    const magnitude = Math.abs(change);
+                    comparisons.push(change === 0 ? 'unchanged from ' + label :
+                        (magnitude < .05 ? 'less than 0.1' : number(magnitude, 1)) + '% ' +
+                        (change > 0 ? 'higher' : 'lower') + ' than in ' + label);
+                }
+                compareWith(last, data.cutoff);
+                if (shiftMonth(target,-12) !== data.cutoff) compareWith(prior, shiftMonth(target,-12));
+                if (comparisons.length) line('Change over time', 'The forecast for ' + title + ' is ' + comparisons.join(' and ') + '.');
+
+                const past = history.filter(h => h.month <= data.cutoff && h.month < target &&
+                    h.month.slice(5) === target.slice(5) && Number.isFinite(h.cases)).map(h => h.cases);
+                if (past.length >= 2) {
+                    const low = Math.min(...past), high = Math.max(...past);
+                    const range = low === high ? 'were always ' + number(low) : 'ranged from ' + number(low) + ' to ' + number(high);
+                    const position = current < low ? 'below' : current > high ? 'above' : 'within';
+                    line('Seasonal context', 'Across ' + past.length + ' earlier years, counts for this calendar month ' +
+                        range + '. The forecast falls ' + position + ' that historical range. This comparison alone cannot confirm a recurring seasonal pattern.');
+                } else line('Seasonal context', 'Fewer than two earlier years have a count for this calendar month.');
+
+                const group = scopes(selected, area);
+                const totals = {Low:0, Moderate:0, High:0};
+                const flagged = [];
+                for (const row of group) {
+                    const rule = data.planningBands?.[target]?.[row.disease];
+                    const value = row.estimates[index]?.mean;
+                    const band = window.HealthIntelActionGuidance?.preparedness(row.disease, value, rule)?.band;
+                    if (!Object.hasOwn(totals, band)) continue;
+                    totals[band]++;
+                    if (group.length === 1) {
+                        line('Monthly workload', 'The rounded estimate of ' + Math.round(value) + ' falls in the ' +
+                            band.toLowerCase() + ' band. Moderate starts at ' + rule.moderate + ' cases and high at ' + rule.high + '.');
+                    } else if (band !== 'Low') {
+                        flagged.push({band, name:row.disease + ' in ' + row.barangay});
+                    }
+                }
+                const missing = group.length - totals.Low - totals.Moderate - totals.High;
+                if (missing === group.length) {
+                    line('Planning limits', 'Monthly thresholds are unavailable for this selection. The forecast gives an expected count only.');
+                } else {
+                    if (group.length > 1) {
+                        const priority = flagged.find(item => item.band === 'High') || flagged[0];
+                        line('Monthly workload', 'Applying each disease’s cutoffs separately in each barangay gives ' +
+                            totals.Low + ' low, ' + totals.Moderate + ' moderate and ' + totals.High + ' high estimates.' +
+                            (missing ? ' Unclassified estimates without usable cutoffs total ' + missing + '.' : '') +
+                            (priority ? ' One ' + priority.band.toLowerCase() + ' example is ' + priority.name + '.' : ''));
+                    }
+                    line('Preparedness', totals.High ? 'High projected volume may put pressure on staffing and supplies. Confirmed reports are needed before changing capacity.' :
+                        totals.Moderate ? 'Moderate volume may increase demand for consultation slots and supplies. Confirmed reports can help the MHO assess whether current stocks are sufficient.' :
+                        (past.length >= 2 && current > Math.max(...past) ? 'The forecast exceeds the earlier same-month range, yet each classified estimate remains below its moderate cutoff. ' : 'The classified estimates are consistent with routine workload planning. ') + 'Actual demand may differ from the forecast.');
+                }
+                return '<div class="forecast-narrative"><h3>Analytical Findings and Interpretation</h3>' + paragraphs.join('') + '</div>';
+            }
             return '<section class="forecast-insights" aria-label="Findings and interpretation"><header><h2>Findings &amp; Interpretation</h2><span>' +
                 esc(title) + '</span></header><p>' + esc(selected) + ' · ' + esc(area) + '</p><div class="forecast-evidence">' +
-                blocks.join('') + '</div><small>' + (studyHistory ? 'Study preview includes generated counts. ' : '') +
+                blocks.join('') + '</div>' + interpretation() + '<small>' + (studyHistory ? 'Study preview includes generated counts. ' : '') +
                 'These estimates describe possible case volume. They cannot establish an outbreak or clinical severity.</small></section>';
         }
 
