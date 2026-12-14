@@ -1175,8 +1175,15 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const last = history.find(item => item.month === data.cutoff)?.cases;
             const countText = n => number(n, 2) + ' ' + cases(n);
             const blocks = [];
-            const add = (label, heading, detail) => blocks.push('<div><span>' + esc(label) +
-                '</span><strong>' + esc(heading) + '</strong><p>' + esc(detail) + '</p></div>');
+            function add(label, heading, detail, monthlyCounts) {
+                const paths = ['M4 19V9m6 10V4m6 15v-7m5 7H2', 'M3 17l6-6 4 3 8-9M15 5h6v6', 'M4 6h16M4 12h11M4 18h6'];
+                const icon = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + paths[blocks.length] + '"/></svg>';
+                const body = monthlyCounts ? '<ol class="forecast-month-strip" aria-label="Rounded monthly cases">' +
+                    periods.map((p,i) => '<li' + (i === index ? ' aria-current="true"' : '') + '>' +
+                        monthLabel(p.target) + '<b>' + number(monthlyCounts[i]) + '</b></li>').join('') + '</ol>'
+                    : '<p>' + esc(detail) + '</p>';
+                blocks.push('<div><span>' + icon + esc(label) + '</span><strong>' + esc(heading) + '</strong>' + body + '</div>');
+            }
             if (!Number.isFinite(current)) {
                 add('Selected month', 'Incomplete forecast', 'A missing estimate prevents a comparison for this selection.');
             } else {
@@ -1197,8 +1204,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     const pattern = changes.every(v => !v) ? 'Steady at whole-case precision' :
                         changes.every(v => v >= 0) ? 'Rising overall' : changes.every(v => v <= 0) ?
                             'Falling overall' : 'Mixed direction';
-                    add('Monthly outlook', pattern, periods.map((p, i) => monthLabel(p.target) + ' · ' +
-                        number(rounded[i])).join('  /  ') + ' (rounded cases).');
+                    add('Monthly outlook', pattern, null, rounded);
                 } else if (values.length > 1) {
                     add('Monthly outlook', 'Partial coverage', 'A missing month prevents a comparison across the full period.');
                 }
@@ -1226,8 +1232,10 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             function interpretation() {
                 if (!Number.isFinite(current)) return '';
                 const paragraphs = [];
-                function line(label, text) {
-                    paragraphs.push('<p><b>' + esc(label) + '</b> ' + esc(text) + '</p>');
+                function line(label, text, bands) {
+                    const counts = bands ? '<div class="forecast-bands">' + Object.entries(bands).map(([name, n]) =>
+                        '<span data-band="' + esc(name) + '">' + esc(name) + ' <b>' + number(n) + '</b></span>').join('') + '</div>' : '';
+                    paragraphs.push('<div><dt>' + esc(label) + '</dt><dd>' + counts + esc(text) + '</dd></div>');
                 }
                 const comparisons = [];
                 function compareWith(value, date) {
@@ -1280,16 +1288,15 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 } else {
                     if (group.length > 1) {
                         const priority = flagged.find(item => item.band === 'High') || flagged[0];
-                        line('Monthly workload', 'Applying each disease’s cutoffs separately in each barangay gives ' +
-                            totals.Low + ' low, ' + totals.Moderate + ' moderate and ' + totals.High + ' high estimates.' +
+                        line('Monthly workload', 'Each estimate uses the disease’s monthly cutoffs for one barangay.' +
                             (missing ? ' Unclassified estimates without usable cutoffs total ' + missing + '.' : '') +
-                            (priority ? ' One ' + priority.band.toLowerCase() + ' example is ' + priority.name + '.' : ''));
+                            (priority ? ' One ' + priority.band.toLowerCase() + ' example is ' + priority.name + '.' : ''), totals);
                     }
                     line('Preparedness', totals.High ? 'High projected volume may put pressure on staffing and supplies. Confirmed reports are needed before changing capacity.' :
                         totals.Moderate ? 'Moderate volume may increase demand for consultation slots and supplies. Confirmed reports can help the MHO assess whether current stocks are sufficient.' :
                         (past.length >= 2 && current > Math.max(...past) ? 'The forecast exceeds the earlier same-month range, yet each classified estimate remains below its moderate cutoff. ' : 'The classified estimates are consistent with routine workload planning. ') + 'Actual demand may differ from the forecast.');
                 }
-                return '<div class="forecast-narrative"><h3>Analytical Findings and Interpretation</h3>' + paragraphs.join('') + '</div>';
+                return '<dl class="forecast-narrative" aria-label="Interpretation">' + paragraphs.join('') + '</dl>';
             }
             return '<section class="forecast-insights" aria-label="Findings and interpretation"><header><h2>Findings &amp; Interpretation</h2><span>' +
                 esc(title) + '</span></header><p>' + esc(selected) + ' · ' + esc(area) + '</p><div class="forecast-evidence">' +
