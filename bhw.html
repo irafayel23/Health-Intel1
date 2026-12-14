@@ -23,7 +23,7 @@
 
     
     <!-- Separated CSS -->
-    <link rel="stylesheet" href="assets/css/bhw/bhw.css?v=20261213-table-footer" />
+    <link rel="stylesheet" href="assets/css/bhw/bhw.css?v=20261214-readings" />
     <link rel="stylesheet" href="assets/css/shared/health-dialogs.css?v=20261130-direct-slip" />
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -41,7 +41,7 @@
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
     <link rel="stylesheet" href="assets/css/shared/mobile-portal-layout.css?v=20261119-scroll">
       <link rel="stylesheet" href="assets/css/bhw/resident-table.css?v=20261213-row-actions">
-    <link rel="stylesheet" href="assets/css/shared/referral-review.css?v=20261214-header">
+    <link rel="stylesheet" href="assets/css/shared/referral-review.css?v=20261214-readings">
 </head>
   <body class="hi-portal bhw-portal hi-role-readable hi-clinical-readable h-screen flex overflow-hidden antialiased selection:bg-blue-500/30 bg-slate-100 dark:bg-neutral-950">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
@@ -194,10 +194,15 @@
               </section>
               <section class="bhw-insight-card rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm" aria-labelledby="bhw-dashboard-trend-heading">
                 <header class="bhw-insight-header">
-                  <div><h2 id="bhw-dashboard-trend-heading" class="text-base font-semibold">Historical case trend</h2><p>Monthly case counts · Includes synthetic data</p></div>
-                  <div class="bhw-history-total"><strong id="bhw-dashboard-total">—</strong><span>Recorded cases · All years</span></div>
+                  <div><h2 id="bhw-dashboard-trend-heading" class="text-base font-semibold">Historical case trend</h2><p>Monthly counts · Includes synthetic data</p></div>
+                  <div class="bhw-history-total"><strong id="bhw-period-total">—</strong><span>Cases in period</span></div>
                   <span id="bhw-dashboard-trend-period" class="bhw-insight-tag">Latest dataset year</span>
                 </header>
+                <div id="trend-highlights" hidden>
+                  <div><span id="trend-latest-label">Latest</span><strong id="trend-latest">—</strong></div>
+                  <div><span id="trend-peak-label">Peak</span><strong id="trend-peak">—</strong></div>
+                  <div>All years<strong id="bhw-dashboard-total">—</strong></div>
+                </div>
                 <div class="bhw-insight-chart"><canvas id="bhwDashboardTrendChart" role="img" aria-label="Loading historical monthly cases"></canvas></div>
                 <p id="bhw-dashboard-trend-status" class="bhw-insight-note" role="status">Loading historical monthly counts…</p>
               </section>
@@ -477,12 +482,12 @@
     <script src="assets/js/bhw/bhw-shell.js?v=20261108-bhw-icons"></script>
 
     <script src="assets/js/bhw/bhw-residents.js?v=20261213-table-footer"></script>
-    <script src="assets/js/bhw/bhw-dashboard.js?v=20261127-dashboard-trend"></script>
+    <script src="assets/js/bhw/bhw-dashboard.js?v=20261214-readings"></script>
     <script src="assets/js/bhw/bhw-startup.js?v=20261127-dashboard-trend"></script>
     <script src="assets/js/bhw/bhw-monthly-reminder.js?v=20261210-current-month"></script>
   <script src="assets/js/shared/pdf-export.js"></script>
   <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
-  <script src="assets/js/shared/patient-referrals.js?v=20261214-header"></script>
+  <script src="assets/js/shared/patient-referrals.js?v=20261214-readings"></script>
   <script src="assets/js/bhw/bhw-dialogs.js?v=20261212-p2"></script>
     <script src="assets/js/shared/historical-reports.js?v=20261123-report-periods"></script>
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>

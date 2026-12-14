@@ -987,3 +987,14 @@ body :is(.bhw-dashboard-popup, .bhw-dashboard-popup .swal2-html-container, .bhw-
   .bhw-visit-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bhw-visit-filters label { grid-column: 1 / -1; }
 }
+
+[aria-labelledby="bhw-dashboard-trend-heading"] .bhw-insight-header {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem}
+[aria-labelledby="bhw-dashboard-trend-heading"] .bhw-history-total {grid-area:1/2/3/3;text-align:right}
+#bhw-dashboard-trend-heading {font-size:1.05rem}
+#bhw-period-total {font-size:1.55rem;color:#08776b;line-height:1.2}
+.dark #bhw-period-total {color:#5eead4}
+#bhw-dashboard-trend-period {justify-self:start}
+#trend-highlights:not([hidden]) {display:grid;grid-template-columns:repeat(3,1fr);background:rgba(100,145,165,.09);padding:.7rem 0;border-radius:12px;margin-bottom:.85rem}
+#trend-highlights div {font-size:.78rem;text-align:center;color:hsl(var(--muted-foreground));padding:0 .25rem}
+#trend-highlights div + div {border-left:1px solid #859eb540}
+#trend-highlights strong {display:block;font-size:1.05rem;color:hsl(var(--foreground));font-variant-numeric:tabular-nums}

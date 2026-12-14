@@ -28,51 +28,77 @@
     const formatDay=value=>new Date(value+'T00:00:00Z').toLocaleDateString('en-PH',
         {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
     const buttonStyle='hi-referral-action';
+
+    const readingLimits = {
+        sys:['Systolic',300,'mmHg'], dia:['Diastolic',220,'mmHg'],
+        temp:['Temperature',45,'°C'], height:['Height',300,'cm'], weight:['Weight',700,'kg']
+    };
+    function readingInput(key){
+        const [label,max,unit]=readingLimits[key];
+        const pressure=key==='sys'||key==='dia';
+        return '<div><label for="bhw-'+key+'">'+label+' ('+unit+')</label>'+
+            '<input id="bhw-'+key+'" inputmode="'+(pressure?'numeric':'decimal')+'" aria-describedby="limit-'+key+'">'+
+            '<small id="limit-'+key+'">Maximum '+max+' '+unit+'</small></div>';
+    }
     const measurementsForm=`<fieldset class="hi-encode-grid hi-encode-wide review-fields">
         <legend>Measurements at referral</legend>
-        <p class="hi-encode-wide hi-field-help">Use observed readings only. Leave unavailable readings blank and explain below. Do not delay urgent care to take measurements.</p>
+        <p class="hi-encode-wide hi-field-help">Enter observed readings only. Do not delay urgent care to take measurements.</p>
+        <div class="hi-encode-wide reading-pressure">
+            <div><strong>Blood pressure</strong><div class="reading-pair">${readingInput('sys')}${readingInput('dia')}</div></div>
+            ${readingInput('temp')}
+        </div>
+        ${readingInput('height')}${readingInput('weight')}
         <div class="hi-encode-wide reading-progress" role="status"></div>
-        <div><label for="bhw-temp">Temperature (°C)</label><input id="bhw-temp" inputmode="decimal" maxlength="6"></div>
-        <div><label for="bhw-bp">Blood pressure (mmHg)</label><input id="bhw-bp" placeholder="Systolic/diastolic" maxlength="7"></div>
-        <div><label for="bhw-height">Height (cm)</label><input id="bhw-height" inputmode="decimal" maxlength="6"></div>
-        <div><label for="bhw-weight">Weight (kg)</label><input id="bhw-weight" inputmode="decimal" maxlength="6"></div>
-        <div class="hi-encode-wide"><label for="bhw-missing">Reason if any reading is unavailable</label><input id="bhw-missing" maxlength="250"></div>
-        <div class="hi-encode-wide"><label for="bhw-reviewed"><input type="checkbox" id="bhw-reviewed"> I checked the patient, symptoms, measurements and reason for referral to Murcia MHO / RHU.</label></div>
+        <div class="hi-encode-wide reading-observation">
+            <label for="bhw-missing">Observation · Required for missing readings</label>
+            <textarea id="bhw-missing" rows="2" maxlength="250" aria-describedby="observation-help" placeholder="Example: No measuring board for height."></textarea>
+            <small id="observation-help">Explain why each missing reading could not be taken.</small>
+        </div>
+        <div class="hi-encode-wide"><label for="bhw-reviewed"><input type="checkbox" id="bhw-reviewed"> I checked the patient details, symptoms, readings and referral reason.</label></div>
     </fieldset>`;
-    function watchReview(popup){
-        function updateReadings(){
-            const status=popup.querySelector('.reading-progress');
-            if(!status)return;
-            const fields={temp:'temperature',bp:'blood pressure',height:'height',weight:'weight'};
-            const missing=Object.keys(fields).filter(id=>!popup.querySelector('#bhw-'+id).value.trim());
-            const reason=popup.querySelector('#bhw-missing');
-            reason.setAttribute('aria-required',String(!!missing.length));
-            const text=missing.length
-                ? (4-missing.length)+' of 4 entered. Missing '+missing.map(id=>fields[id]).join(', ')+'. '+(reason.value.trim()?'Reason entered.':'Give a reason for unavailable readings.')
-                : '4 of 4 entered. Check values and units before sending.';
-            if(status.textContent!==text)status.textContent=text;
+    function checkReadings(root){
+        const get=id=>root.querySelector('#bhw-'+id);
+        const values={}, errors=[];
+        for(const [key,[label,max,unit]] of Object.entries(readingLimits)){
+            const field=get(key), value=values[key]=field.value.trim();
+            const pressure=key==='sys'||key==='dia';
+            const format=pressure?/^[1-9]\d{0,2}$/:/^\d{1,3}(\.\d{1,2})?$/;
+            const invalid=!!value&&(!format.test(value)||Number(value)<=0||Number(value)>max);
+            field.setAttribute('aria-invalid',String(invalid));
+            if(invalid)errors.push(label+': enter '+(pressure?'a whole number':'a number with up to two decimals')+' above 0 and at most '+max+' '+unit+'.');
         }
-        updateReadings();
+        const {sys,dia,temp,height,weight}=values;
+        if(!!sys!==!!dia)errors.push('Enter both blood pressure values or leave both blank and explain why.');
+        const missing=['temp','height','weight'].filter(k=>!values[k]).map(k=>readingLimits[k][0].toLowerCase());
+        if(!sys||!dia)missing.unshift('blood pressure');
+        const reason=get('missing');
+        reason.parentElement.hidden=!missing.length;
+        reason.setAttribute('aria-required',String(!!missing.length));
+        const unavailable=missing.length?reason.value.trim():'';
+        const status=root.querySelector('.reading-progress');
+        status.classList.toggle('reading-error',!!errors.length);
+        const message=errors.length?errors.join(' '):missing.length?
+            (4-missing.length)+' of 4 recorded · Missing '+missing.join(', ')+'.':
+            'All 4 measurements recorded. Check the values before sending.';
+        if(status.textContent!==message)status.textContent=message;
+        if(missing.length&&!unavailable)errors.push('Add an observation explaining the missing readings.');
+        return {errors,measurements:{temperature_c:temp,height_cm:height,weight_kg:weight,blood_pressure:sys&&dia?sys+'/'+dia:'',unavailable}};
+    }
+    function watchReview(popup){
+        checkReadings(popup);
         const clear=event=>{
-            updateReadings();
+            checkReadings(popup);
             const review=popup.querySelector('#bhw-reviewed');
-            if(review && event.target!==review)review.checked=false;
+            if(event.target!==review)review.checked=false;
         };
         popup.addEventListener('input',clear);
         popup.addEventListener('change',clear);
     }
     function readMeasurements(){
-        const get=id=>document.getElementById('bhw-'+id).value.trim();
-        for(const [key,label,max] of [['temp','Temperature',45],['height','Height',300],['weight','Weight',700]]){
-            const value=get(key);
-            if(value&&(!/^\d{1,3}(\.\d{1,2})?$/.test(value)||Number(value)<=0||Number(value)>max))
-                throw Error(label+' must be positive, at most '+max+' and have up to two decimal places.');
-        }
-        if(get('bp')&&!/^[1-9]\d{0,2}\/[1-9]\d{0,2}$/.test(get('bp')))throw Error('Enter blood pressure as systolic/diastolic.');
-        const measurements={temperature_c:get('temp'),height_cm:get('height'),weight_kg:get('weight'),blood_pressure:get('bp')};
-        if(Object.values(measurements).includes('')&&!get('missing'))throw Error('Explain any missing readings before sending.');
+        const {errors,measurements}=checkReadings(document);
+        if(errors.length)throw Error(errors[0]);
         if(!document.getElementById('bhw-reviewed').checked)throw Error('Review the referral and check the confirmation box.');
-        return {measurements:{...measurements,unavailable:get('missing')},reviewed:true};
+        return {measurements,reviewed:true};
     }
     const staffLabel=(id,name)=>[id,name].filter(Boolean).join(' · ');
     function stateLabel(row) {
@@ -339,6 +365,8 @@
             const query=new URLSearchParams({page:targetPage,...filters()});
             if(mho)query.set('page_size',targetSize??mhoDefaultPageSize);
             if(pageSize)query.set('page_size',pageSize.value);
+            const counter=mho&&query.get('view')==='followups'&&document.getElementById('task-total');
+            if(counter)counter.textContent='';
             status.textContent=patientHistory?'Loading visits…':'Loading…';
             if(targetPage===1)summarize();
             list.setAttribute('aria-busy','true');
@@ -363,7 +391,9 @@
                     const range=Number.isSafeInteger(total) ? {
                         first:result.data.length ? offset+1 : 0, last:offset+result.data.length, total
                     } : undefined;
-                    renderMhoPages(pages,page,Math.max(page,result.total_pages),'Referral pages',mhoPageSize,range);
+                    if(counter&&Number.isSafeInteger(total))counter.textContent=String(total);
+                    pages.hidden=total===0;
+                    if(!pages.hidden)renderMhoPages(pages,page,Math.max(page,result.total_pages),'Referral pages',mhoPageSize,range);
                     if(restoreSizeFocus)pages.querySelector('[data-mho-page-size]')?.focus({preventScroll:true});
                 } else if(pageSize) {
                     renderBhwPages(result);
@@ -526,10 +556,13 @@
     function initializeMunicipalReferrals() {
         const section=document.getElementById('view-referrals');
         if(!section)return;
+        const switcher=section.querySelector('.followup-switch');
+        const work=section.querySelector('#mho-referral-queue');
+        let subview='returns';
         const barangay=document.getElementById('mho-referral-barangay');
         const procedures={
             incoming:['Incoming referrals','Review requests and record arrivals. Review deadlines are administrative only.','No incoming referrals for this selection.'],
-            followups:['Referral follow-ups','Referrals for existing cases and tasks assigned to BHWs.','No referral follow-ups for this selection.'],
+            followups:['Referral tasks','Existing case referrals and follow-ups assigned to BHWs.','No referral follow-ups for this selection.'],
             completed:['Completed referrals','Referrals with a recorded outcome and any required barangay follow-up completed.','No completed referrals for this selection.']
         };
         let view='incoming';
@@ -580,12 +613,21 @@
             [heading.textContent,help.textContent]=filtered?
                 [focus?'Referral #INT-'+focus:statusFilter.selectedOptions[0].textContent,'Select a tab to return to its queue.']:procedures[view];
             for(const button of buttons)button.setAttribute('aria-pressed',String(!filtered&&button.dataset.referralView===view));
-            clinical.hidden=filtered||view!=='followups';
+            switcher.hidden=filtered||view!=='followups';
+            clinical.hidden=switcher.hidden||subview!=='returns';
+            work.hidden=!clinical.hidden;
+            for(const tab of switcher.children)tab.setAttribute('aria-pressed',String(tab.dataset.subview===subview));
             if(!clinical.hidden)window.dispatchEvent(new Event('health-intel:return-consultations-opened'));
             queue.load(true);
         }
+        for(const tab of switcher.children)tab.onclick=()=>{
+            if(subview===tab.dataset.subview)return;
+            subview=tab.dataset.subview;
+            selectView();
+        };
         for(const button of buttons)button.addEventListener('click',()=>{
             const next=button.dataset.referralView;
+            if(next==='followups'&&view!=='followups')subview='returns';
             if(view===next&&!focus&&!statusFilter.value)return;
             setFilter();
             view=next;

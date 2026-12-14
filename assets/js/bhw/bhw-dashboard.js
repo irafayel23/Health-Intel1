@@ -50,24 +50,40 @@ async function loadTrendChart() {
         const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
         const displayLabels = latest.map(row => months[Number(row.label.slice(-2)) - 1]);
         const displayData = latest.map(row => row.cases);
+        const periodTotal=displayData.reduce((sum,value)=>sum+value,0);
         setBhwDashboardText(panel.total, data.total.toLocaleString());
+        setBhwDashboardText('bhw-period-total',periodTotal.toLocaleString());
+        const summary=document.getElementById('trend-highlights');
+        const peak=Math.max(...displayData);
+        const peaks=displayLabels.filter((_,i)=>displayData[i]===peak);
+        setBhwDashboardText('trend-latest-label','Latest · '+displayLabels.at(-1));
+        setBhwDashboardText('trend-latest',displayData.at(-1).toLocaleString());
+        setBhwDashboardText('trend-peak-label',peaks.length===1?'Peak · '+peaks[0]:'Peak · '+peaks.length+' months');
+        setBhwDashboardText('trend-peak',peak.toLocaleString());
+        summary.hidden=false;
         const canvas = document.getElementById(panel.chart);
         canvas.setAttribute('aria-label', data.filters.barangay + ', ' + year + ' historical monthly cases: ' + displayLabels.map((month, i) => month + ' ' + displayData[i]).join(', ') + '.');
         setBhwDashboardText(panel.period, (latest.length===1 ? displayLabels[0] : displayLabels[0]+'–'+displayLabels.at(-1))+' '+year);
         bhwTrendChart = new Chart(canvas.getContext('2d'), {
             type: 'line',
-            data: { labels: displayLabels, datasets: [{label:'Historical dataset cases', data:displayData, borderColor:bhwChartColor, backgroundColor:() => document.documentElement.classList.contains('dark') ? 'rgba(45,212,191,0.10)' : 'rgba(15,118,110,0.08)', pointBackgroundColor:bhwChartColor, pointRadius:3, pointHoverRadius:6, borderWidth:2, fill:true, tension:0}] },
+            data: { labels: displayLabels, datasets: [{label:'Cases', data:displayData, borderColor:bhwChartColor, backgroundColor:() => document.documentElement.classList.contains('dark') ? 'rgba(45,212,191,0.10)' : 'rgba(15,118,110,0.08)', pointBackgroundColor:bhwChartColor, pointRadius:3, pointHoverRadius:6, borderWidth:2, fill:true, tension:0}] },
             options: {
                 responsive:true, maintainAspectRatio:false,
                 interaction:{mode:'index',intersect:false},
-                plugins:{legend:{display:false}},
-                scales:{y:{beginAtZero:true,ticks:{precision:0},title:{display:true,text:'Cases'}},x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:6},title:{display:true,text:'Month'}}}
+                plugins:{legend:{display:false},tooltip:{displayColors:false,padding:12,cornerRadius:8,
+                    callbacks:{title:items=>items[0].label+' '+year}}},
+                scales:{
+                    y:{beginAtZero:true,ticks:{precision:0,maxTicksLimit:6},border:{display:false}},
+                    x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:6}}
+                }
             }
         });
         setBhwDashboardText(panel.status, '');
         document.getElementById(panel.status).hidden = true;
     } catch (error) {
         setBhwDashboardText(panel.total, '—');
+        setBhwDashboardText('bhw-period-total','—');
+        document.getElementById('trend-highlights').hidden=true;
         setBhwDashboardText(panel.period, 'Unavailable');
         document.getElementById(panel.chart)?.setAttribute('aria-label', 'Historical monthly cases unavailable.');
         document.getElementById(panel.status).hidden = false;
