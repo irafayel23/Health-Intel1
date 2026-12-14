@@ -41,7 +41,7 @@
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
     <link rel="stylesheet" href="assets/css/shared/mobile-portal-layout.css?v=20261119-scroll">
       <link rel="stylesheet" href="assets/css/bhw/resident-table.css?v=20261213-row-actions">
-    <link rel="stylesheet" href="assets/css/shared/referral-review.css?v=20261212-p3">
+    <link rel="stylesheet" href="assets/css/shared/referral-review.css?v=20261214-notices">
 </head>
   <body class="hi-portal bhw-portal hi-role-readable hi-clinical-readable h-screen flex overflow-hidden antialiased selection:bg-blue-500/30 bg-slate-100 dark:bg-neutral-950">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
@@ -105,6 +105,15 @@
           <button data-theme-toggle aria-label="Switch to dark mode" onclick="toggleDarkMode()" class="p-2 rounded-full border border-[hsl(var(--border))] hover:bg-[hsl(var(--muted))] hover:rotate-12 transition-all duration-300 text-[hsl(var(--foreground))] hover:shadow-sm">
             <i data-lucide="moon" id="theme-icon" class="w-4 h-4"></i>
           </button>
+          <button id="ref-bell" type="button" popovertarget="ref-notices" aria-label="Referral notifications" aria-expanded="false" aria-controls="ref-notices">
+            <i data-lucide="bell" aria-hidden="true"></i><span hidden></span>
+          </button>
+          <section popover="auto" id="ref-notices" aria-label="Referral notifications">
+            <div><strong>Notifications</strong><button type="button" data-mark-read disabled>Mark all read</button></div>
+            <small>Referral updates · Last 7 days · Latest 50</small>
+            <ul></ul>
+            <button type="button" data-all-notices hidden>View all updates</button>
+          </section>
           
           <!-- Profile Avatar -->
           <div class="flex items-center gap-3">
@@ -474,7 +483,7 @@
     <script src="assets/js/bhw/bhw-monthly-reminder.js?v=20261210-current-month"></script>
   <script src="assets/js/shared/pdf-export.js"></script>
   <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
-  <script src="assets/js/shared/patient-referrals.js?v=20261212-p3"></script>
+  <script src="assets/js/shared/patient-referrals.js?v=20261214-notices"></script>
   <script src="assets/js/bhw/bhw-dialogs.js?v=20261212-p2"></script>
     <script src="assets/js/shared/historical-reports.js?v=20261123-report-periods"></script>
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>

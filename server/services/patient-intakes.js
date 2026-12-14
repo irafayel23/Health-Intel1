@@ -145,6 +145,49 @@ const referralViews = {
     completed: "i.state='closed'"
 };
 
+const workload = {
+    to_issue: "i.state='requested'",
+    overdue: "i.state='requested' AND i.review_due<=NOW()",
+    to_acknowledge: "i.state='sent'",
+    awaiting_arrival: "i.state='acknowledged'",
+    to_assess: "i.state='arrived' AND i.assessed_at IS NULL",
+    to_complete: "i.state='arrived' AND i.assessed_at IS NOT NULL"
+};
+
+// Return only the event, location and queue reference. No clinical or patient details.
+async function referralNotices(db,user) {
+    const bhw=user.role==='bhw';
+    const source=" FROM patient_intakes i JOIN barangays b ON b.id=i.barangay_id ";
+    const parts=[],params=[];
+    function event(kind,time,where,values=[],join=''){
+        parts.push(`SELECT i.id,b.name AS barangay,'${kind}' AS kind,UNIX_TIMESTAMP(${time}) AS at_epoch
+            ${source} ${join} WHERE ${where} AND ${time} BETWEEN DATE_SUB(NOW(),INTERVAL 7 DAY) AND NOW()`);
+        params.push(...values);
+    }
+    const logJoin=`JOIN system_audit_logs a ON i.id=CAST(JSON_UNQUOTE(JSON_EXTRACT(
+        IF(JSON_VALID(a.details),a.details,'{}'),'$.intake_id')) AS UNSIGNED)`;
+    let actionable;
+    if(bhw){
+        const district=positiveId(user.barangay_id,'assigned barangay');
+        event('approved','i.sent_at','i.barangay_id=?',[district]);
+        event('assessed','i.assessed_at','i.barangay_id=?',[district]);
+        event('followup','a.timestamp',"i.barangay_id=? AND i.state='follow_up' AND a.action='Barangay Follow-up Assigned'",[district],logJoin);
+    }else{
+        event('requested','i.requested_at',workload.to_issue);
+        event('soon','DATE_SUB(i.review_due,INTERVAL 1 HOUR)',workload.to_issue+' AND i.review_due>NOW()');
+        event('overdue','i.review_due',workload.overdue);
+        event('assigned','a.timestamp',`i.state='arrived' AND i.assigned_mho=?
+            AND a.action IN ('Referral Assigned','Referral Handed Over')
+            AND JSON_UNQUOTE(JSON_EXTRACT(IF(JSON_VALID(a.details),a.details,'{}'),'$.assigned_to'))=?`,
+            [user.system_id,user.system_id],logJoin);
+        const [[row]]=await db.execute(`SELECT COUNT(*) AS n FROM patient_intakes i
+            WHERE i.state IN ('requested','sent') OR (${workload.to_assess} AND (i.assigned_mho IS NULL OR i.assigned_mho=?))`,[user.system_id]);
+        actionable=Number(row.n);
+    }
+    const [items]=await db.execute(parts.join(' UNION ALL ')+' ORDER BY at_epoch DESC,id DESC,kind LIMIT 50',params);
+    return {account:user.system_id,actionable,items};
+}
+
 async function referralSummary(db) {
     const [[row]] = await db.query(`SELECT
         COALESCE(SUM(state='requested'),0) AS to_issue,
@@ -196,7 +239,7 @@ async function bhwVisitActivity(db,user) {
     });
 }
 
-async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSize}={}) {
+async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSize,focus}={}) {
     const bhw = user.role === 'bhw';
     const conditions = [bhw ? 'i.barangay_id=?' : "i.state<>'saved'"];
     const params = bhw ? [positiveId(user.barangay_id,'assigned barangay')] : [];
@@ -223,6 +266,14 @@ async function listIntakes(db,user,page,{view,barangay,resident,status,q,pageSiz
                 params.push('%'+term.replace(/[!%_]/g,character=>'!'+character)+'%');
             }
         }
+    }
+    if(!bhw && focus!==undefined){
+        conditions.push('i.id=?');
+        params.push(positiveId(focus,'referral'));
+    }
+    if(!bhw && status!==undefined && status!==''){
+        if(typeof status!=='string'||!Object.hasOwn(workload,status))throw invalid('Choose a valid referral status.');
+        conditions.push(workload[status]);
     }
     if(!bhw && view!==undefined) {
         if(typeof view!=='string'||!Object.hasOwn(referralViews,view))throw invalid('Choose a valid referral list.');
@@ -388,4 +439,4 @@ async function linkReferralAssessment(connection,id,caseId,systemId) {
     await audit(connection,{role:'mho',system_id:systemId},id,'Referral Assessment Recorded');
 }
 
-module.exports = { migratePatientIntakes,saveIntake,listIntakes,changeIntake,lockReferralAssessment,linkReferralAssessment,referralSummary,bhwReferralSummary,bhwVisitActivity };
+module.exports = { referralNotices,migratePatientIntakes,saveIntake,listIntakes,changeIntake,lockReferralAssessment,linkReferralAssessment,referralSummary,bhwReferralSummary,bhwVisitActivity };

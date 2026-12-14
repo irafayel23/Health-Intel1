@@ -458,6 +458,71 @@
             if(event.detail!==root&&!workspace.classList.contains('hidden'))queue.load(true);
         });
     }
+    function notificationBell(navigate){
+        const button=document.getElementById('ref-bell');
+        const panel=document.getElementById('ref-notices');
+        if(!button||!panel)return ()=>{};
+        const counter=button.querySelector('span'),list=panel.querySelector('ul');
+        const mark=panel.querySelector('[data-mark-read]');
+        const titles={requested:'New referral',approved:'Referral approved',assessed:'Assessment recorded',
+            followup:'Follow-up requested',assigned:'Assigned to you',soon:'Review due within an hour',overdue:'Review overdue'};
+        let feed=[],key='',read=new Set(),expanded=false;
+        const token=item=>[item.id,item.kind,item.at_epoch].join('.');
+        function restore(){
+            try{read=new Set(JSON.parse(localStorage.getItem(key)||'[]'));}catch{read=new Set();}
+        }
+        function seen(items){
+            for(const item of items)read.add(token(item));
+            try{localStorage.setItem(key,JSON.stringify([...read].slice(-400)));}catch{/* Session only */}
+        }
+        function draw(){
+            const n=feed.filter(item=>!read.has(token(item))).length;
+            counter.hidden=!n;
+            counter.textContent=String(n);
+            button.setAttribute('aria-label','Referral notifications, '+n+' unread');
+            mark.disabled=!n;
+            list.replaceChildren();
+            if(!feed.length)add(list,'li',key?'No updates in the last 7 days.':'Updates unavailable.','notice-empty');
+            for(const item of feed.slice(0,expanded?50:5)){
+                const row=add(add(list,'li',''),'button','','notice-item');
+                row.type='button';
+                row.dataset.unread=String(!read.has(token(item)));
+                const title=add(row,'strong',titles[item.kind]);
+                if(row.dataset.unread==='true')title.setAttribute('aria-label','Unread · '+titles[item.kind]);
+                add(row,'span','#INT-'+item.id+' · '+item.barangay);
+                add(row,'small',new Date(item.at_epoch*1000).toLocaleString('en-PH',{
+                    timeZone:'Asia/Manila',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'
+                })+' PHT');
+                row.onclick=()=>{seen([item]);panel.hidePopover();draw();navigate(item.id);};
+            }
+            more.hidden=feed.length<=5;
+            more.textContent=expanded?'Show fewer':'View all updates ('+feed.length+')';
+        }
+        const more=panel.querySelector('[data-all-notices]');
+        more.onclick=()=>{expanded=!expanded;draw();};
+        mark.onclick=()=>{seen(feed);draw();button.focus();};
+        function position(){
+            const rect=button.getBoundingClientRect();
+            const width=document.documentElement.clientWidth;
+            panel.style.width=Math.min(370,width-20)+'px';
+            panel.style.right=Math.max(10,Math.min(width-rect.right,width-380))+'px';
+            panel.style.top=(rect.bottom+10)+'px';
+        }
+        panel.addEventListener('beforetoggle',event=>{
+            button.setAttribute('aria-expanded',String(event.newState==='open'));
+            if(event.newState==='open'){expanded=false;position();draw();}
+        });
+        window.addEventListener('resize',position);
+        window.addEventListener('storage',event=>{if(event.key===key){restore();draw();}});
+        return notices=>{
+            const next=notices?'hi.referrals.read.'+notices.account:'';
+            const items=notices?.items||[];
+            if(next&&next===key&&JSON.stringify(items)===JSON.stringify(feed))return;
+            if(key!==next){key=next;restore();}
+            feed=items;
+            draw();
+        };
+    }
     function initializeMunicipalReferrals() {
         const section=document.getElementById('view-referrals');
         if(!section)return;
@@ -468,9 +533,34 @@
             completed:['Completed referrals','Referrals with a recorded outcome and any required barangay follow-up completed.','No completed referrals for this selection.']
         };
         let view='incoming';
+        const statusFilter=document.getElementById('ref-work-status');
+        const clear=document.getElementById('ref-clear-focus');
+        let focus=null;
+        function setFilter(status='',id=null){
+            focus=id;
+            statusFilter.value=status;
+            statusFilter._hiSelect?.refresh();
+            clear.hidden=!focus;
+            clear.textContent=focus?'Clear #INT-'+id:'';
+            document.querySelectorAll('[data-workload]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.workload===status)));
+        }
+        function showAll(status='',id=null){
+            barangay.value='all';
+            barangay._hiSelect?.refresh();
+            setFilter(status,id);
+            selectView();
+        }
+        const updateBell=notificationBell(id=>{
+            open('mho');
+            showAll('',id);
+            clear.focus();
+        });
+        clear.onclick=()=>showAll();
+        statusFilter.onchange=()=>{setFilter(statusFilter.value);selectView();};
+
         const buttons=[...section.querySelectorAll('[data-referral-view]')];
         const queue=mountQueue(document.getElementById('mho-referral-queue'),{
-            role:'mho',filters:()=>({view,barangay_id:barangay.value}),emptyMessage:()=>procedures[view][2]
+            role:'mho',filters:()=>({...(focus?{focus}:statusFilter.value?{status:statusFilter.value}:{view}),barangay_id:barangay.value}),emptyMessage:()=>focus||statusFilter.value?'No matching referrals.':procedures[view][2]
         });
         const clinical=document.getElementById('mho-followup-panel');
         const heading=document.getElementById('mho-referral-list-title');
@@ -487,20 +577,24 @@
             finally{loadingChoices=false;}
         }
         function selectView(){
-            [heading.textContent,help.textContent]=procedures[view];
-            for(const button of buttons)button.setAttribute('aria-pressed',String(button.dataset.referralView===view));
-            clinical.hidden=view!=='followups';
+            const filtered=!!(focus||statusFilter.value);
+            [heading.textContent,help.textContent]=filtered?
+                [focus?'Referral #INT-'+focus:statusFilter.selectedOptions[0].textContent,'Across referral lists. Select a tab to return to its queue.']:procedures[view];
+            for(const button of buttons)button.setAttribute('aria-pressed',String(!filtered&&button.dataset.referralView===view));
+            clinical.hidden=filtered||view!=='followups';
             if(!clinical.hidden)window.dispatchEvent(new Event('health-intel:return-consultations-opened'));
             queue.load(true);
         }
         for(const button of buttons)button.addEventListener('click',()=>{
             const next=button.dataset.referralView;
-            if(view===next)return;
+            if(view===next&&!focus&&!statusFilter.value)return;
+            setFilter();
             view=next;
             selectView();
         });
-        barangay.addEventListener('change',()=>queue.load(true));
+        barangay.addEventListener('change',()=>{if(focus)setFilter();selectView();});
         document.querySelector('[data-target="view-referrals"]').addEventListener('click',()=>{
+            setFilter();
             loadChoices();
             refreshSummary();
             selectView();
@@ -516,32 +610,39 @@
             if (!total || !summary) return;
             const current=++summaryVersion;
             try{
-                const {counts}=await request('/api/mho/referrals/summary');
+                const {counts,notices}=await request('/api/mho/referrals/summary?notices=1');
                 if(current!==summaryVersion)return;
-                const labels={to_issue:'awaiting approval',to_acknowledge:'to acknowledge',awaiting_arrival:'awaiting arrival',to_assess:'to assess',to_complete:'awaiting outcome'};
-                badge.hidden=!counts.to_issue;
-                badge.textContent=counts.to_issue+'';
-                badge.title=counts.to_issue+' awaiting approval · '+counts.overdue+' past review time';
+                updateBell(notices);
+                const labels={to_issue:'Awaiting approval',to_acknowledge:'To acknowledge',to_assess:'To assess',overdue:'Overdue'};
+                const pending=notices?.actionable??(counts.to_issue+counts.to_acknowledge);
+                badge.hidden=!pending;
+                badge.textContent=String(pending);
+                badge.title=pending+(notices?' to approve, acknowledge or assess (unassigned or yours)':' to approve or acknowledge');
                 badge.setAttribute('aria-label',badge.title);
-                const items=Object.entries(labels);
-                total.textContent=items.reduce((sum,[key])=>sum+counts[key],0).toLocaleString('en-PH');
-                if(stamp)stamp.textContent='Updated '+new Date().toLocaleTimeString('en-PH',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit'})+' PHT';
-                if(previousSummary===JSON.stringify(counts)&&summary.querySelector('.review-stat'))return;
-                const metrics=document.createDocumentFragment();
-                for(const [key,label] of [...items,['overdue','past review time']]){
-                    const item=add(metrics,'div','','review-stat');
-                    item.dataset.attention=String(key==='overdue' && counts[key]>0);
-                    add(item,'strong',String(counts[key]));
-                    add(item,'span',label);
+                total.textContent=String(counts.to_issue+counts.to_acknowledge+counts.to_assess+counts.awaiting_arrival+counts.to_complete);
+                stamp.textContent='Updated '+new Date().toLocaleTimeString('en-PH',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit'})+' PHT';
+                for(const [key,label] of Object.entries(labels)){
+                    let item=summary.querySelector('[data-workload="'+key+'"]');
+                    if(!item){
+                        if(!summary.querySelector('button'))summary.replaceChildren();
+                        item=add(summary,'button','','work-chip');
+                        item.type='button';
+                        item.dataset.workload=key;
+                        add(item,'strong','');
+                        add(item,'span',label);
+                        item.onclick=()=>showAll(statusFilter.value===key?'':key);
+                    }
+                    item.setAttribute('aria-pressed',String(statusFilter.value===key));
+                    item.querySelector('strong').textContent=String(counts[key]);
+                    item.dataset.attention=String(key==='overdue'&&counts[key]>0);
                 }
-                summary.replaceChildren(metrics);
                 const snapshot=JSON.stringify(counts);
                 if(previousSummary && previousSummary!==snapshot && !section.classList.contains('hidden') &&
                     !window.Swal?.isVisible() && !section.contains(document.activeElement))void queue.load();
                 previousSummary=snapshot;
             }catch{
                 if(current!==summaryVersion)return;
-                total.textContent='—';
+                updateBell(null);total.textContent='—';
                 badge.hidden=true;
                 if(stamp)stamp.textContent='Update failed';
                 summary.textContent='Counts unavailable. Refresh the queue.';
@@ -558,10 +659,21 @@
         refreshSummary();
     }
     function initializeBhwReferralSummary() {
-        const open=document.getElementById('bhw-open-referrals');
-        if(!open)return;
+        const openCount=document.getElementById('bhw-open-referrals');
+        if(!openCount)return;
         const followups=document.getElementById('bhw-assigned-followups');
         const status=document.getElementById('bhw-referral-summary-status');
+        const badge=add(document.querySelector('[data-target="view-patients"]'),'span','','review-nav-count');
+        badge.hidden=true;
+        const updateBell=notificationBell(id=>{
+            open('bhw');
+            document.getElementById('bhw-visit-search').value='INT-'+id;
+            const status=document.getElementById('bhw-visit-status');
+            status.value='';
+            status._hiSelect?.refresh();
+            document.getElementById('bhw-visit-filters').requestSubmit();
+            document.getElementById('bhw-visit-search').focus();
+        });
         const due=document.getElementById('bhw-dashboard-followup-today');
         const past=document.getElementById('bhw-dashboard-followup-past');
         const followupStatus=document.getElementById('bhw-dashboard-followup-status');
@@ -569,11 +681,15 @@
         async function refresh() {
             const current=++version;
             try {
-                const {counts}=await request('/api/bhw/intakes/summary');
+                const {counts,notices}=await request('/api/bhw/intakes/summary?notices=1');
                 if(current!==version)return;
+                updateBell(notices);
+                badge.hidden=!counts.assigned_followups;
+                badge.textContent=String(counts.assigned_followups);
+                badge.setAttribute('aria-label',counts.assigned_followups+' assigned follow-ups');
                 const values=[counts?.open_referrals,counts?.assigned_followups,counts?.due_today,counts?.past_due];
                 if(values.some(value=>!Number.isSafeInteger(value)||value<0))throw Error('Referral counts unavailable.');
-                [open.textContent,followups.textContent,due.textContent,past.textContent]=values.map(value=>value.toLocaleString('en-PH'));
+                [openCount.textContent,followups.textContent,due.textContent,past.textContent]=values.map(value=>value.toLocaleString('en-PH'));
                 const updates=[counts.awaiting_review+' awaiting approval',counts.awaiting_arrival+' awaiting arrival',
                     (counts.open_referrals-counts.awaiting_review-counts.awaiting_arrival)+' sent or in assessment'];
                 if(counts.overdue)updates.push(counts.overdue+' past review time');
@@ -583,7 +699,8 @@
                 followupStatus.textContent='';
             } catch {
                 if(current!==version)return;
-                open.textContent=followups.textContent=due.textContent=past.textContent='—';
+                updateBell(null);badge.hidden=true;
+                openCount.textContent=followups.textContent=due.textContent=past.textContent='—';
                 status.hidden=false;
                 status.textContent='Counts unavailable.';
                 followupStatus.textContent='Follow-up counts unavailable.';

@@ -144,13 +144,31 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         const pending=(await request('mho','/mho/referrals?view=incoming')).data[0];
         assert.equal(pending.bhw_measurements.height_cm,160);
         assert.ok(pending.due_epoch>pending.request_epoch);
+        const notices=async (role='mho')=>{
+            const result=await request(role,(role.includes('bhw')?'/bhw/intakes':'/mho/referrals')+'/summary?notices=1');
+            assert.equal(result.status,200,result.error);
+            return result.notices;
+        };
+        assert.equal((await notices()).actionable,1);
+        assert.equal((await notices()).items[0].kind,'requested');
+        assert.deepEqual(Object.keys((await notices()).items[0]).sort(),['at_epoch','barangay','id','kind']);
+        assert.equal((await request('mho','/mho/referrals?status=to_issue')).total,1);
+        assert.equal((await request('mho','/mho/referrals?status=bad')).status,400);
+        assert.equal((await request('mho','/mho/referrals?focus='+saved.id)).data[0].id,saved.id);
+        await f.db.query('UPDATE patient_intakes SET review_due=DATE_ADD(NOW(),INTERVAL 30 MINUTE) WHERE id=?',[saved.id]);
+        assert.ok((await notices()).items.some(x=>x.kind==='soon'));
         await f.db.query('UPDATE patient_intakes SET review_due=DATE_SUB(NOW(),INTERVAL 1 MINUTE) WHERE id=?',[saved.id]);
         assert.equal((await counts()).overdue,1);
+        assert.equal((await notices()).actionable,1);
+        assert.ok((await notices()).items.some(x=>x.kind==='overdue'));
+        assert.equal((await request('mho','/mho/referrals?status=overdue')).total,1);
         assert.equal((await summary()).overdue,1);
         const receive=action=>request('mho','/mho/referrals/'+saved.id,'PUT',{action});
         assert.equal((await receive('arrive')).status,409);
         const beforeIssue=Date.now();
         assert.equal((await receive('issue')).status,200);
+        assert.equal((await notices('bhw')).items[0].kind,'approved');
+        assert.deepEqual((await notices('other-bhw')).items,[]);
         for(const [role,path] of [['bhw',profilePath],['mho','/mho/referrals?view=incoming']]) {
             const row=(await request(role,path)).data.find(item=>item.id===saved.id);
             assert.match(row.sent_at,/Z$/);
@@ -191,6 +209,9 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         assert.equal((await handover(secondHandler,assigned.assigned_mho,assigned.assigned_mho)).status,409,'stale handover blocked');
         assert.equal((await request(claimOwner,'/mho/walk-in-cases','POST',assessment)).status,409,'former owner cannot save');
         const finalOwner=secondHandler;
+        assert.equal((await notices(finalOwner)).items[0].kind,'assigned');
+        assert.equal((await notices(claimOwner)).actionable,0);
+        assert.equal((await notices(finalOwner)).actionable,1);
         const assessed=await request(finalOwner,'/mho/walk-in-cases','POST',assessment);
         const [assignmentAudit]=await f.db.execute("SELECT action FROM system_audit_logs WHERE action IN ('Referral Claimed','Referral Handed Over') ORDER BY id");
         assert.deepEqual(assignmentAudit.map(event=>event.action),['Referral Claimed','Referral Handed Over']);
@@ -201,6 +222,7 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         assert.equal((await request('mho','/mho/walk-in-cases','POST',assessment)).status,409);
         assert.equal(await count(),before+1);
         assert.equal((await counts()).to_complete,1);
+        assert.ok((await notices('bhw')).items.some(x=>x.kind==='assessed'));
         // A walk-in can schedule a return without creating a referral or barangay task.
         const {intake_id, ...walkIn}=assessment;
         const scheduled=await request('mho','/mho/walk-in-cases','POST',{
@@ -222,6 +244,7 @@ test('BHW intake, MHO assessment and barangay follow-up share a single referral'
         const follow=await request(finalOwner,'/mho/referrals/'+saved.id,'PUT',{action:'follow_up',note:'Synthetic follow-up',due_date:date});
         assert.equal(follow.status,200,follow.error);
         assert.deepEqual(await summary(),{awaiting_review:0,overdue:0,awaiting_arrival:0,open_referrals:0,assigned_followups:1,due_today:1,past_due:0});
+        assert.ok((await notices('bhw')).items.some(x=>x.kind==='followup'));
         assert.deepEqual((await request('mho','/mho/referrals?view=incoming')).data,[]);
         assert.equal((await request('mho','/mho/referrals?view=followups')).data[0].id,saved.id);
         assert.deepEqual(await search('status=today'),[saved.id]);

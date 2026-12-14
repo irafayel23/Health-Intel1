@@ -48,7 +48,7 @@
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
     <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261214-test-plot" />
       <link rel="stylesheet" href="assets/css/shared/planning.css?v=20261214-expand">
-    <link rel="stylesheet" href="assets/css/shared/referral-review.css?v=20261212-p3">
+    <link rel="stylesheet" href="assets/css/shared/referral-review.css?v=20261214-notices">
 </head>
   <body class="hi-portal hi-role-readable hi-clinical-readable h-screen flex overflow-hidden antialiased selection:bg-emerald-500/30 bg-slate-100 dark:bg-neutral-950">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
@@ -118,6 +118,15 @@
           <button type="button" data-theme-toggle aria-label="Switch to dark mode" onclick="toggleDarkMode()" class="mho-header-theme">
             <i data-lucide="moon" id="theme-icon" class="w-4 h-4" aria-hidden="true"></i>
           </button>
+          <button id="ref-bell" type="button" popovertarget="ref-notices" aria-label="Referral notifications" aria-expanded="false" aria-controls="ref-notices">
+            <i data-lucide="bell" aria-hidden="true"></i><span hidden></span>
+          </button>
+          <section popover="auto" id="ref-notices" aria-label="Referral notifications">
+            <div><strong>Notifications</strong><button type="button" data-mark-read disabled>Mark all read</button></div>
+            <small>Referral updates · Last 7 days · Latest 50</small>
+            <ul></ul>
+            <button type="button" data-all-notices hidden>View all updates</button>
+          </section>
           <span id="dropdown-user-name" class="text-sm font-semibold text-slate-700 dark:text-slate-300">MHO-001</span>
           <button type="button" aria-label="Account settings" id="dropdown-user-initial" onclick="showAccountSettings()" class="mho-header-profile">
             <i data-lucide="user" class="w-5 h-5" aria-hidden="true"></i>
@@ -471,11 +480,8 @@
         </section>
         <section id="view-referrals" class="view-section hidden" aria-labelledby="mho-referrals-title">
           <div class="walkin-page-heading"><div><h1 id="mho-referrals-title">Referrals</h1><p>Review incoming requests, track patient arrivals, and manage follow-ups.</p></div></div>
-          <div class="review-caption"><strong>Referral notifications</strong><span id="mho-counts-updated"></span></div>
-          <section class="review-overview" aria-label="Referral workload across all barangays">
-            <div class="review-total"><strong id="mho-referrals-action-total">—</strong><span>Open requests<small>All barangays</small></span></div>
-            <div id="mho-referrals-action-summary" role="status">Checking referrals…</div>
-          </section>
+          <div class="review-caption"><strong>All barangays · <span id="mho-referrals-action-total">—</span> open</strong><span id="mho-counts-updated"></span></div>
+          <div id="mho-referrals-action-summary" class="work-chips" role="group" aria-label="Filter across all barangays">Checking referrals…</div>
           <div class="hi-directory-tabs" role="group" aria-label="Referral views">
             <button type="button" data-referral-view="incoming" aria-pressed="true">Incoming</button>
             <button type="button" data-referral-view="followups" aria-pressed="false">Follow-ups</button>
@@ -485,6 +491,8 @@
             <div class="mho-referral-heading">
               <div><h2 id="mho-referral-list-title">Incoming referrals</h2><p class="hi-field-help" id="mho-referral-list-help">Requests, arrivals, and assessments in progress.</p></div>
               <div class="mho-referral-filters">
+                <button type="button" id="ref-clear-focus" class="hi-referral-action" hidden></button>
+                <label for="ref-work-status">Status<select id="ref-work-status"><option value="">All in tab</option><option value="to_issue">Awaiting approval</option><option value="to_acknowledge">To acknowledge</option><option value="awaiting_arrival">Awaiting arrival</option><option value="to_assess">To assess</option><option value="to_complete">Awaiting outcome</option><option value="overdue">Overdue</option></select></label>
                 <label for="mho-referral-barangay">Barangay<select id="mho-referral-barangay"><option value="all">All barangays</option></select></label>
                 <div data-referral-tools></div>
               </div>
@@ -594,7 +602,7 @@
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261212-p1"></script>
     <script src="assets/js/mho/mho-insights.js?v=20261118-month-any-year"></script>
-    <script src="assets/js/shared/patient-referrals.js?v=20261214-compare"></script>
+    <script src="assets/js/shared/patient-referrals.js?v=20261214-notices"></script>
     <script src="assets/js/mho/mho-walkins.js?v=20261214-compare"></script>
     <div id="mho-cursor-tooltip" aria-hidden="true"></div>
     <script src="assets/js/mho/mho-disease-review.js?v=20261115-review-refresh"></script>
