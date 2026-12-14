@@ -97,4 +97,23 @@ function outcomesFor(target, forecast, reports, issued) {
     return { target, status: Date.parse(issued) < Date.parse(target + '-01T00:00:00+08:00') ? 'issued_before_target' : 'issued_during_target', rows };
 }
 
-module.exports = { FORMAT, HORIZONS, keyFor, shift, windowFrom, step, extend, outcomesFor };
+function matchedErrors(rows, views, cutoff, prior) {
+    const pairs = [];
+    for (const row of rows) {
+        if (!Number.isFinite(row.prediction)) continue;
+        const view = views[keyFor(row.disease, row.barangay)];
+        const last = view.history[view.dates.indexOf(cutoff)];
+        const seasonal = view.history[view.dates.indexOf(prior)];
+        if ([last, seasonal, row.actual].every(v => Number.isSafeInteger(v) && v >= 0)) {
+            pairs.push({ actual: row.actual, forecast: row.prediction, last, seasonal });
+        }
+    }
+    if (!pairs.length) return null;
+    function errors(field) {
+        const { MAE, RMSE } = metrics(pairs.map(p => ({ actual: p.actual, prediction: p[field] })));
+        return { MAE, RMSE };
+    }
+    return { count: pairs.length, cutoff, prior, forecast: errors('forecast'), last: errors('last'), seasonal: errors('seasonal') };
+}
+
+module.exports = { matchedErrors, FORMAT, HORIZONS, keyFor, shift, windowFrom, step, extend, outcomesFor };

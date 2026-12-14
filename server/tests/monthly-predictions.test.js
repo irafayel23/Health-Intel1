@@ -146,8 +146,8 @@ test('operational workflow: completeness, frozen run, honest publication, outcom
    assert.equal(r.data.experimental_probability.status,version===alternate?'available':'unavailable');
    if(version===alternate)assert.equal(r.data.experimental_probability.binding.sarima_version,alternate);
   }
-  assert.equal((await request('bhw','prediction?disease=Cough&barangay=Caliban')).status,400);
-  assert.equal((await request('bhw','prediction?disease=Cough&run_id='+waiting.id)).status,400);
+  assert.equal((await request('bhw','prediction?disease=Cough&barangay=Caliban')).status,403);
+  assert.equal((await request('bhw','prediction?disease=Cough&run_id='+waiting.id)).status,403);
  }
  const alternate=crypto.randomUUID();
  await expectPublication(run.id);
@@ -228,6 +228,16 @@ test('operational workflow: completeness, frozen run, honest publication, outcom
  assert.deepEqual(retained.next_update,{reporting_month:'2026-10',status:'awaiting_publication'});
  assert.equal(retained.model_version,run.id);
  assert.deepEqual(retained.targets.map(row=>row.target),['2026-10','2026-11','2026-12']);
+ for(const [role,route] of [['admin','versions'],['mho','publication']]){
+  const issued=await request(role,route+'?history=issued');
+  assert.equal(issued.status,200);
+  assert.equal(issued.data.active,run.id);
+  assert.ok(issued.data.versions.some(v=>v.id===run.id));
+  assert.ok(!issued.data.versions.some(v=>v.id===waiting.id));
+  const result=await request(role,'compare/'+run.id);
+  assert.equal(result.status,200);
+  assert.equal(result.data.targets[0].matched_errors.count,70);
+ }
  const compared=await s.compareIssued(run.id);assert.equal(compared.targets[0].status,'issued_during_target');assert.equal(compared.targets[0].rows.length,70);assert.ok(compared.targets[0].rows.every(r=>r.actual===0));assert.equal(compared.targets[1].status,'month_open');const outcome=await s.outcomes(run.id);assert.equal(outcome.metrics.attempted,70);assert.ok(outcome.rows.every(r=>r.actual===0));assert.equal(outcome.evaluation_type,'issued_during_target_month_not_full_month_independent_validation');
  await db.execute("UPDATE health_cases SET disease_review_status='Pending' WHERE id=1");const changed=await s.reports('2023-01');assert.ok(changed.some(r=>r.stale));await assert.rejects(s.publish({run_id:run.id,acknowledged:true},user),/changed/);await assert.rejects(s.confirm({month:'2023-01',barangay:'Salvacion',complete:true},user),/pending/);
  assert.equal((await s.forecast({disease:'Cough',barangay:'Salvacion'})).current_data_matches,false,'Published history remains frozen and explicitly stale');

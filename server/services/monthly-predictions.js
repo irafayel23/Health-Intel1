@@ -532,6 +532,13 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
   });
   return {active:publication?.run_id??null,versions,calendar_month:calendarMonth()};
  }
+ async function issuedVersions(){
+  const [rows]=await db.query("SELECT id,first_published_epoch FROM prediction_runs WHERE status='published' AND first_published_epoch IS NOT NULL AND output_hash IS NOT NULL ORDER BY first_published_epoch DESC,id DESC");
+  const {publication}=await publicationStatus();
+  return {active:publication?.run_id??null,versions:rows.map(row=>({
+   id:row.id,issued:new Date(Number(row.first_published_epoch)*1000).toISOString()
+  }))};
+ }
  async function compareIssued(run){
   const row=await getRun(run);
   if(row.status!=='published'||!row.first_published_epoch||!row.output_hash)throw D.fail('Choose an issued operational prediction version.',409);
@@ -565,7 +572,7 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
     sarima_mae:metrics(matched).MAE,
     baseline_mae:metrics(matched.map(({actual,baseline})=>({actual,prediction:baseline}))).MAE
    }:null;
-   targets.push({horizon,...outcome,benchmark,probability_scores:CMP.scoreOutcomes(packet,horizon,outcome.rows)});
+   targets.push({horizon,...outcome,benchmark,matched_errors:H.matchedErrors(outcome.rows,v.result.views,v.input.cutoff,previousYear),probability_scores:CMP.scoreOutcomes(packet,horizon,outcome.rows)});
   }
   return {...version,targets};
  }
@@ -573,6 +580,6 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
 
  const calendarMonth=()=>D.currentMonth(now());
  async function publicationStatus(){const [[p]]=await db.query('SELECT run_id FROM prediction_publications WHERE id=1');return {publication:p?.run_id?{run_id:p.run_id}:null};}
- return {worksheet,eligibility,activeExtras,reports,recorded,confirm,start,startCalibrationRecovery,calendarMonth,list,review,prepareProbability,publish,options,forecast,outcomes,publicationStatus,overview,publicationVersions,compareIssued};
+ return {worksheet,eligibility,activeExtras,reports,recorded,confirm,start,startCalibrationRecovery,calendarMonth,list,review,prepareProbability,publish,options,forecast,outcomes,publicationStatus,overview,publicationVersions,issuedVersions,compareIssued};
 }
 module.exports={migrateMonthlyPredictions,createMonthlyPredictions,probeWorker};

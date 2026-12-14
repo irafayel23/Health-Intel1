@@ -399,59 +399,140 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         return sections;
     }
 
-    function compare(overview) {
-        const section = element('section', undefined, 'forecast-panel forecast-outcomes');
-        section.append(element('h2', 'Issued predictions and confirmed actuals'));
-        if (overview.status !== 'published') {
-            section.append(element('p', 'Comparisons become available for issued operational versions after target-month reports are complete.', 'forecast-info'));
-            return section;
+    function validationResults(target) {
+        const box = element('div', undefined, 'pv-result');
+        const waiting = {
+            month_open: ['Reporting month still open', 'Results will be available after month-end and confirmation of all seven barangay reports.'],
+            awaiting_confirmation: ['Awaiting confirmed reports', 'All seven barangays need complete, confirmed counts. Missing reports are never counted as zero.'],
+            no_prior_issue: ['No eligible issue date', 'The forecast needs a verified publication date before the end of this month.'],
+            unavailable: ['No saved forecast', 'This version has no estimate for this month.']
+        };
+        if (waiting[target.status]) {
+            const [heading, note] = waiting[target.status];
+            box.append(element('h3', heading), element('p', note));
+            return box;
         }
-        const button = element('button', 'Load confirmed outcomes', 'forecast-action');
-        button.type = 'button';
-        const output = element('div');
-        output.setAttribute('aria-live', 'polite');
-        button.addEventListener('click', async () => {
-            button.disabled = true;
-            output.textContent = 'Checking completed reports…';
+        const early = target.status === 'issued_before_target';
+        box.append(element('p', early ? 'Issued before the month · Prospective comparison' :
+            'Issued during the month · Partial advance notice only. Exclude these results from full-month validation.', early ? 'pv-ok' : 'pv-late'));
+        const rows = target.rows.filter(r => Number.isFinite(r.absolute_error));
+        const n = rows.length;
+        if (!n) {
+            box.append(element('p', 'No saved estimates to score.'));
+            return box;
+        }
+        const mean = fn => rows.reduce((sum,r) => sum + fn(r), 0) / n;
+        const mae = mean(r => r.absolute_error);
+        const bias = mean(r => r.prediction - r.actual);
+        const hits = rows.filter(r => r.within_tolerance).length;
+        const grid = element('dl', undefined, 'pv-grid');
+        for (const [key,value] of [['Scored pairs', n+' / '+target.rows.length],['MAE',number(mae,3)],
+            ['RMSE',number(Math.sqrt(mean(r => r.absolute_error ** 2)),3)],['Mean bias',number(bias,3)],['Within tolerance',percentage(hits/n)]]) {
+            const item = element('div');
+            item.append(element('dt', key), element('dd', value));
+            grid.append(item);
+        }
+        const note = element('div', undefined, 'pv-note');
+        const direction = Math.abs(bias)<0.0005 ? 'The mean signed error rounded to zero.' :
+            'On average, estimates were '+number(Math.abs(bias),3)+' cases '+(bias>0?'above':'below')+' confirmed counts.';
+        note.append(element('h3','Findings'),element('p',direction+' '+hits+' of '+n+' disease and barangay pairs fell within the larger of one case or 20% of the confirmed count.'));
+        box.append(grid,note);
+        const b = target.matched_errors;
+        if (b) {
+            box.append(element('h3','Forecast comparison'),element('p','Lower errors are better. All three methods use the same '+b.count+' matched pairs.'),
+                table(['Method','MAE (cases)','RMSE (cases)'],[['SARIMA',b.forecast],['Last observed · '+monthLabel(b.cutoff),b.last],['Same month last year · '+monthLabel(b.prior),b.seasonal]]
+                    .map(([name,m]) => [name,number(m.MAE,3),number(m.RMSE,3)]),{scroll:'Matched benchmark errors'}).wrap);
+            const delta = b.forecast.MAE - Math.min(b.last.MAE,b.seasonal.MAE);
+            box.append(element('p', Math.abs(delta)<0.0005 ? 'SARIMA matched the better baseline within 0.001 cases of mean absolute error.' :
+                'SARIMA’s average absolute error was '+number(Math.abs(delta),3)+' cases '+(delta>0?'higher':'lower')+' than the better baseline for this month.'));
+        } else box.append(element('p','No common set of saved forecasts and both historical benchmarks is available.'));
+        const p = target.probability_scores;
+        box.append(element('h3','COM-Poisson interval coverage'),element('p',p?.count ?
+            'Across '+p.count+' matched pairs, '+percentage(p.coverage80)+' of confirmed counts fell inside the 80% interval and '+percentage(p.coverage95)+' inside the 95% interval. One month alone cannot establish calibration.' :
+            'No verified published intervals are available for this month.'));
+        box.append(disclosure('Disease and barangay results',table(['Disease','Barangay','Issued estimate','Actual','Absolute error','Within tolerance'],
+            target.rows.map(r => [r.disease,r.barangay,number(r.prediction,4),number(r.actual),number(r.absolute_error,4),r.within_tolerance==null?'Unavailable':r.within_tolerance?'Yes':'No']),
+            {scroll:'Issued forecasts and confirmed counts'}).wrap),
+            disclosure('How to read the scores', element('p','Errors use unrounded forecasts in cases. MAE averages absolute errors. RMSE gives larger errors more weight. Mean bias averages forecast minus actual. Missing estimates are excluded. Confirmed zeros count.')));
+        return box;
+    }
+
+    function compare(overview) {
+        const section = element('section', undefined, 'forecast-panel pv-panel');
+        const bar = element('div',undefined,'pv-bar');
+        const refresh = element('button','Refresh','forecast-action');
+        refresh.type='button';
+        const issue = element('div');
+        const result = element('div');
+        result.setAttribute('aria-live','polite');
+        bar.append(element('h2','Prediction validation'),refresh);
+        section.append(bar,issue,result);
+        let seq=0;
+        async function score(id) {
+            const token=++seq;
+            result.textContent='Checking confirmed reports…';
             try {
-                const data = await request('/compare/' + encodeURIComponent(overview.model_version));
-                output.replaceChildren(element('p', 'First issued ' + issueLabel(data.issued) + ' PHT · Model ' + data.model_version + ' · Dataset ' + data.dataset_version.slice(0, 12), 'forecast-meta'));
-                for (const target of data.targets) {
-                    const label = monthLabel(target.target, 'long') + ' · H' + target.horizon;
-                    const statuses = { month_open: 'Reporting month still open', awaiting_confirmation: 'Awaiting complete confirmation', no_prior_issue: 'No eligible issue date', unavailable: 'No forecast saved for this horizon' };
-                    if (statuses[target.status]) output.append(element('p', label + ' · ' + statuses[target.status], 'forecast-info'));
-                    else {
-                        const details = element('div');
-                        const scored=target.rows.filter(row=>Number.isFinite(row.absolute_error));
-                        const n=scored.length;
-                        if(n){
-                            const metrics=element('dl',undefined,'review-metrics');
-                            const mae=scored.reduce((sum,row)=>sum+row.absolute_error,0)/n;
-                            const rmse=Math.sqrt(scored.reduce((sum,row)=>sum+row.absolute_error**2,0)/n);
-                            for(const [name,value] of [['Scored pairs',n+' / '+target.rows.length],['MAE',number(mae,3)+' '+cases(Number(mae.toFixed(3)))],['RMSE',number(rmse,3)+' '+cases(Number(rmse.toFixed(3)))],['Within tolerance',scored.filter(row=>row.within_tolerance).length+' / '+n]]){
-                                const item=element('div');
-                                item.append(element('dt',name),element('dd',value));
-                                metrics.append(item);
-                            }
-                            details.append(metrics,element('p','Each pair covers one disease in one barangay. Tolerance is the larger of 1 case or 20% of the confirmed count. Missing estimates are excluded.', 'forecast-info'));
-                        } else details.append(element('p','No saved estimates to score.','forecast-info'));
-                        if (target.benchmark) {
-                            const { matched, sarima_mae, baseline_mae } = target.benchmark;
-                            details.append(element('p', 'Average absolute error across ' + matched +
-                                ' matched disease and barangay results. SARIMA: ' + number(sarima_mae, 2) +
-                                ' cases. Same month last year: ' + number(baseline_mae, 2) + ' cases.', 'forecast-info'));
-                        }
-                        details.append(table(['Disease', 'Barangay', 'Issued estimate', 'Actual', 'Absolute error', 'Within tolerance'],
-                            target.rows.map(r => [r.disease, r.barangay, number(r.prediction, 4), number(r.actual), number(r.absolute_error, 4), r.within_tolerance == null ? 'Unavailable' : r.within_tolerance ? 'Yes' : 'No']),
-                            { scroll: 'Issued forecasts and confirmed counts' }).wrap);
-                        output.append(disclosure(label + (target.status === 'issued_during_target' ? ' (issued during target month)' : ' (issued before target month)'), details));
-                    }
+                const data=await request('/compare/'+encodeURIComponent(id));
+                if(token!==seq)return;
+                const months=element('div',undefined,'pv-months');
+                const detail=element('div');
+                result.replaceChildren(element('p','First issued '+issueLabel(data.issued)+' PHT · Dataset '+data.dataset_version.slice(0,12)),months,detail);
+                const choose=index=>{
+                    Array.from(months.children).forEach((button,j)=>button.setAttribute('aria-pressed',String(j===index)));
+                    detail.replaceChildren(validationResults(data.targets[index]));
+                };
+                data.targets.forEach((t,j)=>{
+                    const button=element('button',monthLabel(t.target)+' · H'+t.horizon);
+                    button.type='button';
+                    button.onclick=()=>choose(j);
+                    months.append(button);
+                });
+                if(data.targets.length)choose(Math.max(0,data.targets.findIndex(t=>t.status==='issued_before_target')));
+                else detail.textContent='No saved forecast months available.';
+            } catch(error){if(token===seq)result.textContent=error.message;}
+        }
+        async function update() {
+            if(overview)return score(overview.model_version);
+            const token=++seq;
+            const previous=issue.querySelector('select')?.value;
+            issue.replaceChildren();
+            result.textContent='Checking issued forecasts…';
+            try {
+                const list=await request((role==='mho'?'/publication':'/versions')+'?history=issued');
+                if(token!==seq)return;
+                if(!list.versions.length){
+                    result.replaceChildren(element('h3','No operational forecasts published yet'),
+                        element('p','Study previews and drafts are excluded. After Admin publishes a forecast, this tab compares each month with confirmed reports from all seven barangays.'));
+                    return;
                 }
-            } catch (error) { output.textContent = error.message; }
-            finally { button.disabled = false; }
-        });
-        section.append(button, output);
+                const picker=control('Issued version',list.versions.map(v=>[v.id,issueLabel(v.issued)+' PHT · '+v.id.slice(0,8)+(v.id===list.active?' · Current':'')]),score);
+                picker.select.value=[previous,list.active,list.versions[0].id].find(id=>list.versions.some(v=>v.id===id));
+                issue.append(picker.wrapper);
+                await score(picker.select.value);
+            }catch(error){if(token===seq)result.textContent=error.message;}
+        }
+        refresh.onclick=update;
+        void update();
         return section;
+    }
+
+    const nav = host.querySelector?.('[data-validation-nav]');
+    let validationOpen=false;
+    function setValidation(open) {
+        validationOpen=open;
+        forecastBody.hidden=open;
+        toolbar.hidden=open;
+        Array.from(nav.children).forEach((button,i)=>button.setAttribute('aria-pressed',String(i===Number(open))));
+        validationSlot.replaceChildren(...(open?[compare()]:[]));
+        validationSlot.hidden=!open;
+        if(!open) window.dispatchEvent(new Event('resize'));
+    }
+    const validationSlot = element('div',undefined,'pv-slot');
+    if(nav && usesMhoLayout) {
+        validationSlot.hidden=true;
+        host.append(validationSlot);
+        nav.children[0].onclick=()=>setValidation(false);
+        nav.children[1].onclick=()=>setValidation(true);
     }
 
     function seriesChart(container, dates, series, { split = dates.length, selected = -1, missingIndex = -1, intervals = [], intervalLevel = 80, formatCount = value => number(value, 4), annotate = false, pairedTests = false, matchedMonths = null, onSelect } = {}) {
@@ -1968,7 +2049,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             (select?.parentElement.querySelector('.hi-select-trigger') || select)?.focus({ preventScroll: true });
         });
         forecastBody.replaceChildren(workspace);
-        if (usesMhoLayout && data.source === 'operational' && data.status === 'published') forecastBody.append(compare(data));
+        if (!nav && usesMhoLayout && data.source === 'operational' && data.status === 'published') forecastBody.append(compare(data));
         const resize = new ResizeObserver(entries => {
             const width = Math.floor(entries[0].contentRect.width);
             if (width === resize.width) return;
@@ -2212,6 +2293,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         const next = !!host.getClientRects().length;
         if (next === visible) return;
         visible = next;
+        if (validationOpen && visible) setValidation(true);
         if (visible) {
             void load();
         } else if (role === 'admin') {

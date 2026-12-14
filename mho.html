@@ -46,7 +46,7 @@
     <link rel="stylesheet" href="assets/css/shared/resident-vital.css">
     <link rel="stylesheet" href="assets/css/shared/portal-responsive.css?v=20261120-loading">
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
-    <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261214-test-plot" />
+    <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261215-validation" />
       <link rel="stylesheet" href="assets/css/shared/planning.css?v=20261214-catalog">
     <link rel="stylesheet" href="assets/css/shared/referral-review.css?v=20261214-readings">
 </head>
@@ -339,9 +339,10 @@
             <header class="forecast-page-heading mho-prediction-heading">
               <div>
                 <h1 class="text-3xl font-bold tracking-tight text-foreground">Predictive Analytics</h1>
-                <p class="mho-prediction-intro">Explore estimated monthly disease cases and the history behind them.</p>
+                <p class="mho-prediction-intro">Explore forecasts or compare issued estimates with confirmed reports.</p>
               </div>
             </header>
+            <div class="pv-nav" data-validation-nav role="group" aria-label="Prediction view"><button type="button" aria-pressed="true">Forecast overview</button><button type="button" aria-pressed="false">Prediction validation</button></div>
           </section>
         </div>
 
@@ -626,7 +627,7 @@
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/shared/dataset-analytics.js?v=20261113-dataset"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261212-p1"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261214-catalog"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261215-validation"></script>
   </body>
 </html>
 

@@ -41,11 +41,11 @@ function registerMonthlyPredictionRoutes(app,db,service){
  }
  app.get(mho+'/overview',handle('mho',(s,r)=>planning(s,r)));
  app.get(admin+'/overview',handle('admin',(s,r)=>planning(s,r,true)));
- app.get(admin+'/versions',handle('admin',s=>s.publicationVersions()));
+ app.get(admin+'/versions',handle('admin',(s,r)=>r.query?.history==='issued'?s.issuedVersions():s.publicationVersions()));
  app.get(mho+'/compare/:id',handle('mho',(s,r)=>s.compareIssued(r.params.id)));
  app.get(admin+'/compare/:id',handle('admin',(s,r)=>s.compareIssued(r.params.id)));
 
- app.get(mho+'/publication',handle('mho',async s=>({...await s.publicationStatus(),calendar_month:s.calendarMonth?.()})));
+ app.get(mho+'/publication',handle('mho',async (s,r)=>r.query?.history==='issued'?s.issuedVersions():({...await s.publicationStatus(),calendar_month:s.calendarMonth?.()})));
  app.get(admin+'/status',handle('admin',s=>s.list()));
  app.get(admin+'/history',handle('admin',(s,r)=>s.worksheet(r.query,r.user)));
  app.post(admin+'/history',handle('admin',(s,r)=>s.worksheet(r.body,r.user,true)));

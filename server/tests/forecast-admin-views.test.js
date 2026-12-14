@@ -18,6 +18,10 @@ function workspace(role, response, predictionSource, hidden = new Set()) {
             Object.assign(this, { tag, children: [], handlers: {}, dataset: {}, value: '', hidden: false, classes: new Set() });
             this.classList = { add: name => this.classes.add(name), remove: name => this.classes.delete(name) };
         }
+        querySelector(){return null;}
+        createTHead(){return this;}
+        createTBody(){return this;}
+        insertRow(){const tr=new Element('tr');this.append(tr);return tr;}
         append(...nodes) { this.children.push(...nodes); }
         replaceChildren(...nodes) { this.children = nodes; }
         add(option) { if (!this.children.length) this.value = option.value; this.append(option); }
@@ -30,6 +34,9 @@ function workspace(role, response, predictionSource, hidden = new Set()) {
         closest() { return this; }
     }
     const host = new Element();
+    const nav=new Element();
+    nav.append(new Element('button'),new Element('button'));
+    if(role==='mho'||predictionSource==='current')host.querySelector=q=>q==='[data-validation-nav]'?nav:null;
     host.dataset.forecastBoard = role;
     if (predictionSource) host.dataset.predictionSource = predictionSource;
     vm.runInNewContext(board, {
@@ -50,7 +57,7 @@ function workspace(role, response, predictionSource, hidden = new Set()) {
         }
     });
     return {
-        calls, navigation, events, poll: () => poll(),
+        host, nav, calls, navigation, events, poll: () => poll(),
         toolbar: () => host.children[0],
         source: () => host.children[0].children[0].children[0],
         version: () => host.children[0].children[1],
@@ -191,5 +198,37 @@ test('a real read failure provides retry, and non-Admin publication requests kee
         assert.equal(scoped.calls.length, 1);
         assert.equal(scoped.calls[0].searchParams.toString(), 'source=auto');
         assert.equal(scoped.meta().textContent, 'No operational predictions are published yet.');
+    }
+});
+
+test('Validation opens independently of the study preview for Admin and MHO',async()=>{
+    for(const role of ['admin','mho']){
+        let published=false;
+        const issued='2026-11-29T00:00:00Z';
+        const view=workspace(role,url=>{
+            if(url.searchParams.get('history')==='issued')return {success:true,data:{active:current.id,versions:published?[{...current,issued}]:[]}};
+            if(url.pathname.endsWith('/compare/'+current.id))return {success:true,data:{
+                issued,dataset_version:'example',targets:[
+                    {target:'2026-12',horizon:1,status:'issued_before_target',rows:[
+                        {disease:'A',barangay:'B',prediction:1,actual:3,absolute_error:2,within_tolerance:false}],
+                        probability_scores:{count:1,coverage80:0,coverage95:1}},
+                    {target:'2027-01',horizon:2,status:'month_open',rows:[]}
+                ]}};
+            return {success:false,error:'No fixture preview',status:503};
+        },role==='admin'?'current':undefined);
+        const slot=view.host.children[2];
+        const text=node=>typeof node==='string'?node:[node.textContent,...(node.children||[]).map(text)].join(' ');
+        view.nav.children[1].onclick();
+        await settle();
+        assert.match(text(slot),/No operational forecasts/);
+        published=true;
+        view.nav.children[1].onclick();
+        await settle();
+        assert.match(text(slot),/2 cases below/);
+        assert.match(text(slot),/100%/);
+        const months=slot.children[0].children[2].children[1];
+        months.children[1].onclick();
+        assert.match(text(slot),/Reporting month still open/);
+        assert.doesNotMatch(text(slot),/2 cases below/);
     }
 });

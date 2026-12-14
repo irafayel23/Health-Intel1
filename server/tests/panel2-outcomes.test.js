@@ -23,3 +23,18 @@ test('Only score confirmed outcomes, keeping missing forecasts separate',()=>{
     rows[2].confirmed=false;
     assert.equal(score().status,'awaiting_confirmation');
 });
+
+test('validation benchmarks compare only complete matched pairs and retain verified zeros',()=>{
+    const views = {};
+    const rows = [0,1,2].map(i=>{
+        views[H.keyFor('A',String(i))]={dates:['2025-12','2026-11'],history:[i===1?null:2,0]};
+        return {disease:'A',barangay:String(i),actual:0,prediction:i===2?null:1};
+    });
+    const compare = rows=>H.matchedErrors(rows,views,'2026-11','2025-12');
+    const result=compare(rows);
+    assert.equal(result.count,1);
+    assert.deepEqual(result.forecast,{MAE:1,RMSE:1});
+    assert.deepEqual(result.seasonal,{MAE:2,RMSE:2});
+    assert.deepEqual(result.last,{MAE:0,RMSE:0});
+    assert.equal(compare(rows.slice(1)),null);
+});

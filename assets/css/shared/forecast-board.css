@@ -1492,3 +1492,33 @@
 }
 .prediction-workspace .test-coverage strong { color: var(--fb-link); }
 .prediction-workspace .prediction-benchmark-plot .legend { margin-bottom: .45rem; }
+
+/* Issued forecast validation */
+.forecast-board [hidden].forecast-board,.forecast-board .pv-slot[hidden],.forecast-board .forecast-toolbar[hidden]{display:none!important}
+.pv-nav,.pv-months,.pv-bar{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.pv-nav{border-bottom:1px solid var(--fb-border);margin:0 0 1rem}
+.pv-nav button,.pv-months button{font:inherit;font-size:.9rem;font-weight:600;padding:.72rem .9rem;color:var(--fb-secondary);background:transparent;border:0;cursor:pointer}
+.pv-nav button{border-bottom:3px solid transparent}
+.pv-nav button[aria-pressed=true]{border-color:var(--fb-accent);color:var(--fb-link)}
+.pv-months button{border:1px solid var(--fb-border);border-radius:.65rem}
+.pv-nav button:hover,.pv-months button:hover{background:var(--fb-soft)}
+.pv-months button[aria-pressed=true]{background:#086a61;color:white;border-color:#086a61}
+.pv-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:.8rem;color:var(--fb-text);padding:clamp(1rem,2vw,1.65rem)}
+.pv-bar{justify-content:space-between}
+.pv-slot,.pv-panel>*{min-width:0}
+.pv-panel .forecast-control{width:min(100%,26rem);max-width:100%}
+.pv-panel select{max-width:100%;width:100%}
+.pv-panel p{font-size:.92rem;line-height:1.55;color:var(--fb-secondary);margin:.35rem 0}
+.pv-panel h3{font-weight:650;font-size:1rem;margin:1.1rem 0 .25rem}
+.pv-panel .pv-ok{color:var(--fb-link);font-weight:600}
+.pv-panel .pv-late{background:var(--fb-warn-bg);color:var(--fb-warn);padding:.75rem;border-radius:.65rem}
+.pv-months{margin:1rem 0}
+.pv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.7rem;margin:1rem 0}
+.pv-grid div{background:var(--fb-soft);padding:.9rem;border-radius:.75rem}
+.pv-grid dt{font-size:.82rem;color:var(--fb-secondary)}
+.pv-grid dd{font-weight:650;font-size:1.35rem;font-variant-numeric:tabular-nums;margin:.25rem 0 0}
+.pv-note{background:var(--fb-tint);border-left:4px solid var(--fb-accent);padding:.9rem 1rem;border-radius:.65rem}
+.pv-note h3{margin:0;color:var(--fb-link)}
+.pv-panel details{margin-top:.85rem;border-top:1px solid var(--fb-border);padding-top:.9rem}
+.pv-panel summary{cursor:pointer;color:var(--fb-link);font-weight:600}
+@media(max-width:520px){.pv-nav button,.pv-months button{padding:.6rem .35rem;font-size:.82rem}.pv-grid{gap:.35rem}.pv-grid div{padding:.65rem}}
