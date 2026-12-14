@@ -230,6 +230,7 @@
     const source=$('monthly-history-source').value;
     return previewMode()&&source.startsWith('upload:')?source.slice(7):undefined;
  };
+ let useHistory=false;
  let coverageRevision=0,coverageTimer;
  function reviewCatalog(start,cutoff,enabled){
     const host=$('training-catalog');
@@ -244,17 +245,21 @@
     if(!enabled)return;
     const title=node('strong','','Additional monitored diseases');
     const info=node('p','','Checking confirmed reports…');
-    host.append(title,info);
+    const choice=node('label',''),include=document.createElement('input');
+    include.type='checkbox';include.id='use-catalog-history';include.checked=useHistory;
+    include.onchange=()=>{useHistory=include.checked;delete host.dataset.key;reviewCatalog(start,cutoff,true)};
+    choice.append(include,node('span','','Include confirmed Disease Catalog history'));
+    host.append(title,choice,info);
     coverageTimer=setTimeout(async()=>{
         try{
-            const data=await request('/eligibility?'+new URLSearchParams({start,cutoff}));
+            const data=await request('/eligibility?'+new URLSearchParams({start,cutoff,history_enabled:useHistory?'1':'0'}));
             if(revision!==coverageRevision)return;
             host.hidden=!data.extra.length;
             info.textContent=data.confirmed+' of '+data.months+' months confirmed across all seven barangays. Select only diseases tracked throughout this period. Months without cases must be verified zeros.';
             for(const item of data.extra){
                 const label=node('label',''),check=document.createElement('input');
                 check.type='checkbox';check.disabled=!item.eligible;check.value=item.name;
-                label.append(check,node('b','',item.name),node('span','',item.eligible?'Ready for review':item.observed?'Incomplete reports':'Collecting data'));
+                label.append(check,node('b','',item.name),node('span','',item.covered+'/'+data.months+' months · '),node('span','',item.eligible?'Ready for review':item.observed?'Incomplete reports':'Collecting data'));
                 host.append(label);
             }
         }catch{
@@ -758,7 +763,7 @@
         const prediction_start=dataset_id&&first!==shiftMonth(cutoff,1)?first:undefined;
         const count=monthIndex(cutoff)-monthIndex(start)+1;
         if(count<45||count>120){tell('Choose 45 to 120 months in a row. Use the 45-month range button for the minimum.');return;}
-        if(!dataset_id&&loadedReportMonth>=start&&loadedReportMonth<=cutoff&&!reportComplete){
+        if(!useHistory&&!dataset_id&&loadedReportMonth>=start&&loadedReportMonth<=cutoff&&!reportComplete){
             tell('Finish confirming all seven reports for '+loadedReportMonth+' before preparing this update.');
             return;
         }
@@ -769,13 +774,14 @@
             const description=dataset_id?'Fit and test SARIMA from scratch using the selected CSV. Review this preview in Training Results.':'Confirm that these reports are complete and genuine, exclude demonstration data, and that final outcomes for the current month are still unknown. SARIMA and eligible COM-Poisson calibration will run before your publication review.';
             const catalog=$('training-catalog');
             const selected=()=>dataset_id||!catalog?.querySelectorAll||catalog.dataset.key!==start+'|'+cutoff?[]:
-                [...catalog.querySelectorAll('input:checked:not(:disabled)')].map(input=>input.value);
+                [...catalog.querySelectorAll('input:checked:not(:disabled)')].filter(input=>input.id!=='use-catalog-history').map(input=>input.value);
             const catalog_diseases=selected();
+            const history_enabled=!dataset_id&&useHistory;
             const review=catalog_diseases.length?' I confirm continuous reporting, including verified zero counts, for '+catalog_diseases.join(', ')+' across all seven barangays.':'';
             if(!await approval('Prepare a new SARIMA update?',description+review))return;
             if(JSON.stringify(selected())!==JSON.stringify(catalog_diseases))return;
             if(!hasTrainingSource()||start!==$('monthly-start').value||cutoff!==$('monthly-cutoff').value||mode!==trainingMode()||dataset_id!==uploadId()||first!==firstPredictionMonth(cutoff))return;
-            const run=await request('/runs',{start,cutoff,mode,...(catalog_diseases.length?{catalog_diseases,coverage_reviewed:true}:{}),...(dataset_id?{dataset_id}:{}),...(prediction_start?{prediction_start}:{}),...(!dataset_id?{genuine_history_reviewed:true}:{})});
+            const run=await request('/runs',{start,cutoff,mode,...(history_enabled?{history_enabled}:{}),...(catalog_diseases.length?{catalog_diseases,coverage_reviewed:true}:{}),...(dataset_id?{dataset_id}:{}),...(prediction_start?{prediction_start}:{}),...(!dataset_id?{genuine_history_reviewed:true}:{})});
             if(run.id&&run.cutoff){
                 lastRuns=[{...run,mode,dataset_id,prediction_start},...lastRuns.filter(previous=>previous.id!==run.id)];
                 renderSteps();

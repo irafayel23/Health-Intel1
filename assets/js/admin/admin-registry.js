@@ -19,11 +19,16 @@ async function loadDiseases() {
         return `<tr class="admin-disease-row">
           <td><button type="button" class="admin-disease-open" aria-label="View disease details for ${name}">${name}</button><span class="admin-disease-hint" aria-hidden="true">View disease details</span></td>
           <td><span class="admin-case-status" data-status="${archived ? 'archived' : 'available'}">${archived ? 'Archived' : 'Available for new cases'}</span>
-          ${archived?'':'<small class="catalog-note">'+(entry.study?'Study disease':'Additional category')+' · '+(entry.bands?'Monthly cutoffs '+entry.bands.moderate+' / '+entry.bands.high:'Thresholds not configured')+'</small>'}</td>
+          ${archived?'':'<small class="catalog-note">'+(entry.study?'Study disease':'Additional category')+' · '+(entry.bands?'Monthly cutoffs '+entry.bands.moderate+' / '+entry.bands.high:'Thresholds not configured')+'</small>'}
+          ${archived||entry.study?'':'<button class="history-launch" type="button">Manage history</button>'}</td>
         </tr>`;
       }).join('') || `<tr><td colspan="2" class="text-center py-12">${archived ? 'No archived disease names.' : 'No active disease names.'}</td></tr>`;
       if (entries.length) {
         body.querySelectorAll('.admin-disease-row').forEach((row, index) => {
+          row.querySelector('.history-launch')?.addEventListener('click',event=>{
+            event.stopPropagation();
+            window.openCatalogHistory(entries[index]);
+          });
           row.addEventListener('click', () => {
             row.querySelector('button').focus({ preventScroll: true });
             return viewDiseaseDetails(entries[index], archived);
@@ -79,6 +84,7 @@ async function viewDiseaseDetails(entry, archived) {
 }
 
       function openDiseaseModal() {
+        document.querySelector('input[name="history-choice"][value="skip"]').checked=true;
         const host=document.getElementById('catalog-settings');
         host.innerHTML='<label><input type="checkbox" id="catalog-enable"> Set monthly thresholds</label><div hidden>'+catalogEditor({})+'</div>';
         host.querySelector('input').onchange=e=>{host.querySelector('div').hidden=!e.target.checked;};
@@ -105,6 +111,7 @@ async function viewDiseaseDetails(entry, archived) {
           input.focus();
           return;
         }
+        const addHistory=document.getElementById('history-now').checked;
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
 
@@ -117,8 +124,14 @@ async function viewDiseaseDetails(entry, archived) {
         const data = await response.json();
         if (!response.ok || !data.success) throw new Error(data.error || 'The disease name could not be added.');
         closeModal("diseaseModal");
-        Swal.fire({ icon: "success", title: "Disease name added", text: 'Available in BHW and MHO consultation forms.', showConfirmButton: false, timer: 2000 });
-        loadDiseases();
+        await loadDiseases();
+        if(addHistory){
+          const created=window.adminRegistryChoices?.find(row=>row.name.toLowerCase()===payload.name.toLowerCase());
+          if(created&&!created.study){await window.openCatalogHistory(created);return;}
+          Swal.fire({icon:'info',title:'Disease saved',text:'Refresh the catalog to find the saved disease. History entry is available for additional diseases.'});
+          return;
+        }
+        Swal.fire({icon:'success',title:'Disease saved',text:'Available for new cases.',showConfirmButton:false,timer:1600});
         } catch(error) {
           errorNotice.textContent = error.message || 'Please check the form and try again.';
           errorNotice.hidden = false;

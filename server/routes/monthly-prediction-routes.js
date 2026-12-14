@@ -47,6 +47,8 @@ function registerMonthlyPredictionRoutes(app,db,service){
 
  app.get(mho+'/publication',handle('mho',async s=>({...await s.publicationStatus(),calendar_month:s.calendarMonth?.()})));
  app.get(admin+'/status',handle('admin',s=>s.list()));
+ app.get(admin+'/history',handle('admin',(s,r)=>s.worksheet(r.query,r.user)));
+ app.post(admin+'/history',handle('admin',(s,r)=>s.worksheet(r.body,r.user,true)));
  app.get(admin+'/eligibility',handle('admin',(s,r)=>s.eligibility(r.query)));
  app.get(admin+'/reports',handle('admin',(s,r)=>s.reports(r.query.month)));
  app.post(admin+'/reports',handle('admin',(s,r)=>s.confirm(r.body,r.user)));

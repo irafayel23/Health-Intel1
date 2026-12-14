@@ -39,6 +39,7 @@
     <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261214-test-plot" />
       <link rel="stylesheet" href="assets/css/shared/planning.css?v=20261214-catalog">
     <link rel="stylesheet" href="assets/css/shared/referral-review.css?v=20261212-p3">
+<link rel="stylesheet" href="assets/css/admin/catalog-history.css">
 </head>
   <body class="hi-portal hi-role-readable">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
@@ -720,6 +721,11 @@
             <p id="disease-form-error" role="alert" class="mt-2 text-sm text-red-700 dark:text-red-300" hidden></p>
           </div>
           <div id="catalog-settings"></div>
+          <fieldset class="history-choice">
+            <legend>Historical case counts <span>Optional</span></legend>
+            <label><input type="radio" name="history-choice" value="skip" checked><span>Skip for now<small>You can add past counts later in the catalog.</small></span></label>
+            <label><input type="radio" name="history-choice" id="history-now" value="enter"><span>Add history after saving<small>Enter counts, paste from Excel or import a CSV or XLSX file.</small></span></label>
+          </fieldset>
           <input id="new_disease_cat" type="hidden" value="morbidity">
           <input id="new_disease_class" type="hidden" value="Standard">
         </div>
@@ -737,7 +743,7 @@
     <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
     <script src="assets/js/shared/role-overview.js?v=20261206-training-tabs"></script>
     <script src="assets/js/admin/admin-shell.js?v=20261125-polish"></script>
-    <script src="assets/js/admin/operational-monthly.js?v=20261214-catalog"></script>
+    <script src="assets/js/admin/operational-monthly.js?v=20261215-history"></script>
     <script src="assets/js/admin/monthly-submissions.js?v=20261209-current-month"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
@@ -745,7 +751,9 @@
     <script src="assets/js/admin/admin-analytics.js?v=20261208-prediction-management"></script>
     <script src="assets/js/admin/admin-records.js?v=20261204-admin-case-page-size"></script>
     <script src="assets/js/admin/catalog-editor.js?v=20261214-catalog"></script>
-    <script src="assets/js/admin/admin-registry.js?v=20261214-catalog"></script>
+    <script src="assets/js/vendor/history-jszip.min.js"></script>
+    <script src="assets/js/admin/catalog-history.js?v=3"></script>
+    <script src="assets/js/admin/admin-registry.js?v=20261215-history"></script>
     <script src="assets/js/admin/admin-audit.js?v=20261204-admin-datasets"></script>
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
