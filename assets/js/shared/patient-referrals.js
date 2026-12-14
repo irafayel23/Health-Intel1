@@ -528,7 +528,7 @@
         if(!section)return;
         const barangay=document.getElementById('mho-referral-barangay');
         const procedures={
-            incoming:['Incoming referrals','Review the request, issue and acknowledge it. Once the patient arrives, mark arrival and claim or assign the referral. Review deadlines are administrative only.','No incoming referrals for this selection.'],
+            incoming:['Incoming referrals','Review requests and record arrivals. Review deadlines are administrative only.','No incoming referrals for this selection.'],
             followups:['Referral follow-ups','Referrals for existing cases and tasks assigned to BHWs.','No referral follow-ups for this selection.'],
             completed:['Completed referrals','Referrals with a recorded outcome and any required barangay follow-up completed.','No completed referrals for this selection.']
         };
@@ -542,7 +542,6 @@
             statusFilter._hiSelect?.refresh();
             clear.hidden=!focus;
             clear.textContent=focus?'Clear #INT-'+id:'';
-            document.querySelectorAll('[data-workload]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.workload===status)));
         }
         function showAll(status='',id=null){
             barangay.value='all';
@@ -579,7 +578,7 @@
         function selectView(){
             const filtered=!!(focus||statusFilter.value);
             [heading.textContent,help.textContent]=filtered?
-                [focus?'Referral #INT-'+focus:statusFilter.selectedOptions[0].textContent,'Across referral lists. Select a tab to return to its queue.']:procedures[view];
+                [focus?'Referral #INT-'+focus:statusFilter.selectedOptions[0].textContent,'Select a tab to return to its queue.']:procedures[view];
             for(const button of buttons)button.setAttribute('aria-pressed',String(!filtered&&button.dataset.referralView===view));
             clinical.hidden=filtered||view!=='followups';
             if(!clinical.hidden)window.dispatchEvent(new Event('health-intel:return-consultations-opened'));
@@ -599,53 +598,29 @@
             refreshSummary();
             selectView();
         });
-        const total=document.getElementById('mho-referrals-action-total');
-        const summary=document.getElementById('mho-referrals-action-summary');
         const badge=add(document.querySelector('[data-target="view-referrals"]'),'span','','review-nav-count');
         badge.hidden=true;
-        const stamp=document.getElementById('mho-counts-updated');
         section.querySelector('#mho-referral-queue [data-referral-tools] .hi-referral-icon-action')?.addEventListener('click',refreshSummary);
         let summaryVersion=0, previousSummary;
         async function refreshSummary(){
-            if (!total || !summary) return;
             const current=++summaryVersion;
             try{
                 const {counts,notices}=await request('/api/mho/referrals/summary?notices=1');
                 if(current!==summaryVersion)return;
                 updateBell(notices);
-                const labels={to_issue:'Awaiting approval',to_acknowledge:'To acknowledge',to_assess:'To assess',overdue:'Overdue'};
                 const pending=notices?.actionable??(counts.to_issue+counts.to_acknowledge);
                 badge.hidden=!pending;
                 badge.textContent=String(pending);
                 badge.title=pending+(notices?' to approve, acknowledge or assess (unassigned or yours)':' to approve or acknowledge');
                 badge.setAttribute('aria-label',badge.title);
-                total.textContent=String(counts.to_issue+counts.to_acknowledge+counts.to_assess+counts.awaiting_arrival+counts.to_complete);
-                stamp.textContent='Updated '+new Date().toLocaleTimeString('en-PH',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit'})+' PHT';
-                for(const [key,label] of Object.entries(labels)){
-                    let item=summary.querySelector('[data-workload="'+key+'"]');
-                    if(!item){
-                        if(!summary.querySelector('button'))summary.replaceChildren();
-                        item=add(summary,'button','','work-chip');
-                        item.type='button';
-                        item.dataset.workload=key;
-                        add(item,'strong','');
-                        add(item,'span',label);
-                        item.onclick=()=>showAll(statusFilter.value===key?'':key);
-                    }
-                    item.setAttribute('aria-pressed',String(statusFilter.value===key));
-                    item.querySelector('strong').textContent=String(counts[key]);
-                    item.dataset.attention=String(key==='overdue'&&counts[key]>0);
-                }
                 const snapshot=JSON.stringify(counts);
                 if(previousSummary && previousSummary!==snapshot && !section.classList.contains('hidden') &&
                     !window.Swal?.isVisible() && !section.contains(document.activeElement))void queue.load();
                 previousSummary=snapshot;
             }catch{
                 if(current!==summaryVersion)return;
-                updateBell(null);total.textContent='—';
+                updateBell(null);
                 badge.hidden=true;
-                if(stamp)stamp.textContent='Update failed';
-                summary.textContent='Counts unavailable. Refresh the queue.';
             }
         }
         document.querySelector('[data-target="view-analytics"]')?.addEventListener('click',refreshSummary);
