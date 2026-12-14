@@ -89,29 +89,38 @@
 #actionCards details { border-top: 1px solid var(--line); margin: 0; padding: 0; }
 #actionCards summary {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    gap: .65rem;
-    min-height: 44px;
-    padding: .65rem 0;
+    gap: .7rem;
+    min-height: 46px;
+    padding: .6rem .2rem;
     list-style: none;
     text-decoration: none;
-    color: var(--fb-link);
+    color: var(--ink);
     font-size: .88rem;
+    border-radius: .4rem;
 }
 #actionCards summary::-webkit-details-marker { display: none; }
-#actionCards summary::after {
+#actionCards summary::before {
     content: '';
     flex: none;
-    width: .48rem;
-    height: .48rem;
-    margin: 0 .35rem .18rem;
-    border: solid currentColor;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    color: var(--fb-link);
+    background:
+        linear-gradient(currentColor,currentColor) center / 12px 2px no-repeat,
+        linear-gradient(currentColor,currentColor) center / 2px 12px no-repeat,
+        var(--soft);
 }
-#actionCards details[open] summary::after { transform: rotate(225deg); margin-block: .18rem 0; }
-#actionCards summary:hover { color: var(--blue); }
+#actionCards details[open] summary, #actionCards summary:hover { color: var(--fb-link); }
+#actionCards details[open] summary::before {
+    background: linear-gradient(var(--panel),var(--panel)) center / 12px 2px no-repeat var(--fb-link);
+}
+#actionCards summary:is(:hover,:focus-visible)::before { outline: 1px solid var(--teal); }
+@media (forced-colors: active) {
+    #actionCards summary::before { content: '+'; text-align:center; }
+    #actionCards details[open] summary::before { content: '−'; }
+}
 #actionCards details > div { padding: .15rem 0 .9rem; }
 #actionCards details p { margin: 0; }
 #actionCards details small { display: block; margin-top: .4rem; font-size: .79rem; color: var(--muted); }
