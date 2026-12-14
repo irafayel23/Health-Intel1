@@ -1576,21 +1576,35 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 const rule=data.planningBands?.[estimate.target]?.[row.disease];
                 const plan=window.HealthIntelActionGuidance.preparedness(row.disease,estimate.mean,rule);
                 card.dataset.volume=plan?.band || 'Unavailable';
-                header.append(element('h3', row.disease),element('span',plan ? plan.band+(rule?' volume':'') : 'Unavailable'));
-                card.append(header);
+                const heading = element('div');
+                heading.append(element('h3', row.disease), element('p', label));
+                const classified = plan && ['Low','Moderate','High'].includes(plan.band);
+                header.append(heading, element('span', classified ? plan.band + ' volume' : card.dataset.volume));
                 const count = Math.round(estimate.mean);
-                const context = Number.isFinite(estimate.mean) ? 'About ' + number(count) + ' ' + cases(count) + ' (SARIMA estimate)' : 'Prediction unavailable';
-                card.append(element('p', context+' · '+label, 'prediction-section-context'));
+                const forecast = element('div', undefined, 'action-forecast');
+                forecast.append(element('strong', Number.isFinite(estimate.mean) ? 'About ' + number(count) + ' ' + cases(count) : 'Prediction unavailable'),
+                    element('span', 'SARIMA estimate · ' + monthLabel(estimate.target)));
+                card.append(header, forecast);
                 if(plan){
                     const box=element('div',undefined,'planning-check');
-                    box.append(element('strong',rule?'What to prepare':'Review thresholds'),element('p',plan.action));
+                    box.append(element('strong', classified ? 'What to prepare' : 'Review thresholds'), element('p', plan.action));
                     card.append(box);
-                    if(rule){
-                        const detail=element('div',undefined,'planning-basis');
-                        detail.append(element('p','Low 0–'+(rule.moderate-1)+' · Moderate '+rule.moderate+'–'+(rule.high-1)+' · High '+rule.high+'+ cases per month'),
-                            element('p','Effective '+monthLabel(rule.effective,'long')+' · '+rule.source));
+                    if (classified) {
+                        const detail = element('div', undefined, 'planning-basis');
+                        const bands = element('div', undefined, 'action-ranges');
+                        for (const [level, range] of [['Low','0–'+(rule.moderate-1)], ['Moderate',rule.moderate+'–'+(rule.high-1)], ['High',rule.high+'+']]) {
+                            const cell = element('div');
+                            if (level === plan.band) cell.setAttribute('aria-current','true');
+                            cell.append(element('span', level), element('strong', range));
+                            bands.append(cell);
+                        }
+                        detail.append(element('p', number(count) + ' predicted ' + cases(count) + ' in ' + barangay +
+                            (count === 1 ? ' falls' : ' fall') + ' in the ' + plan.band.toLowerCase() + ' monthly band.'), bands);
                         const prior=previous?.cases ?? row.estimates.find(item=>item.target===previousMonth)?.mean;
-                        if(Number.isFinite(prior))detail.append(element('p',monthLabel(previousMonth)+' '+(previous?.cases!=null?'count':'estimate')+' · '+number(Math.round(prior))+' → '+number(count)+' this month'));
+                        if (Number.isFinite(prior)) detail.append(element('p', monthLabel(previousMonth) +
+                            (previous?.cases != null ? ' count' : ' estimate') + ' · ' + number(Math.round(prior)) +
+                            ' → ' + number(count) + ' in ' + monthLabel(estimate.target)));
+                        detail.append(element('small', 'Effective ' + monthLabel(rule.effective,'long') + ' · ' + rule.source));
                         card.append(disclosure('Why this band?',detail));
                     }
                 }
@@ -1603,7 +1617,10 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     source.rel = 'noopener noreferrer';
                     const background=element('div');
                     background.append(element('h4',primary.title),list,source);
-                    card.append(element('p','Suggested lead · '+primary.owner,'note'),disclosure('General guidance and reference',background));
+                    const lead = element('p', undefined, 'action-lead');
+                    lead.append(element('strong', 'Suggested lead'), element('span', primary.owner));
+                    card.insertBefore(lead, card.querySelector('details'));
+                    card.append(disclosure('General guidance and reference', background));
                     if (followUp.length && actionDisease !== allDiseases) {
                         const notes = element('div', undefined, 'prediction-action-followup');
                         for (const item of followUp) notes.append(element('h4', item.title), element('p', item.action));
