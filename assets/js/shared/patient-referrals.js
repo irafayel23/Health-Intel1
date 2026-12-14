@@ -222,14 +222,21 @@
         }
         function renderDetails(card,row,errorStatus=status) {
             const concern=add(card,'div','','hi-referral-concern');
-            add(concern,'strong','Reason for visit');
-            add(concern,'p',row.concern);
+            const reason=mho?add(concern,'div',''):concern;
+            add(reason,'strong','Reason for visit');
+            add(reason,'p',row.concern);
+            if(mho && row.referral_reason){
+                const details=add(concern,'div','');
+                add(details,'strong','Referral reason');
+                add(details,'p',row.referral_reason);
+                if(row.destination)add(details,'small',row.destination,'hi-referral-meta');
+            }
             if(row.bhw_measurements){
                 const m=row.bhw_measurements;
                 const reading=(value,unit)=>value==null?'Unavailable':value+' '+unit;
-                const box=add(card,'section','','review-readings');
+                const box=add(card,'section','',mho?'ref-vitals':'review-readings');
                 add(box,'h4','BHW measurements');
-                const readings=add(box,'dl','','review-metrics');
+                const readings=add(box,'dl','',mho?'':'review-metrics');
                 for(const [label,value,unit] of [['Temperature',m.temperature_c,'°C'],['Blood pressure',m.blood_pressure,'mmHg'],['Height',m.height_cm,'cm'],['Weight',m.weight_kg,'kg']]){
                     const item=add(readings,'div','');
                     add(item,'dt',label);
@@ -242,7 +249,7 @@
                 const deadline=add(card,'p',due?(row.review_overdue?'Review overdue · ':'Review by ')+formatDate(due):'Awaiting review · No deadline recorded','review-deadline');
                 deadline.dataset.overdue=String(!!row.review_overdue);
             }
-            if(row.referral_reason)add(card,'p','Referral · '+row.destination+' · '+row.referral_reason,'hi-field-help');
+            if(!mho&&row.referral_reason)add(card,'p','Referral · '+row.destination+' · '+row.referral_reason,'hi-field-help');
             if(mho&&row.case_id)add(card,'p','Linked clinical case · #REC-'+row.case_id,'hi-field-help');
             if(row.outcome)add(card,'p',(row.follow_up_due?'Follow-up instructions · ':'Referral outcome · ')+row.outcome,'mt-2');
             if(row.follow_up_due)add(card,'p','Follow-up due · '+formatDay(row.follow_up_due),'hi-field-help');

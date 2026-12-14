@@ -107,7 +107,69 @@
         for(const row of rows)select.add(HealthIntelEncoding.caseOption(row));
         select.disabled=!rows.length;select._hiSelect?.refresh();updateSummary();
     }
+    const comparisonFields = [
+        ['bp','blood_pressure','mmHg',[300,220]],
+        ['temperature','temperature_c','°C',[45]],
+        ['height','height_cm','cm',[300]],
+        ['weight','weight_kg','kg',[700]]
+    ];
+    function measurementChange(before,after,limits,unit) {
+        const parse = raw => {
+            const parts=String(raw ?? '').trim().split(/\s*\/\s*/);
+            const pattern=limits.length===2 ? /^\d{1,3}$/ : /^\d+(?:\.\d{1,2})?$/;
+            return parts.length===limits.length && parts.every((v,i)=>pattern.test(v)&&+v>0&&+v<=limits[i])
+                ? parts.map(Number) : null;
+        };
+        const previous=parse(before), current=parse(after);
+        if(!previous || !current)return '—';
+        const changes=current.map((v,i)=>Math.round((v-previous[i])*100)/100);
+        if(changes.every(v=>v===0))return 'No change';
+        return changes.map(v=>v>0?'+'+v:String(v)).join(' / ')+' '+unit;
+    }
+    function updateComparison(){
+        const grid=field('assessment-readings');
+        const readings=activeReferral?.bhw_measurements;
+        const note=field('assessment-source');
+        note.hidden=!activeReferral;
+        grid.classList.toggle('compare-readings',!!readings);
+        const sent=Number(activeReferral?.request_epoch);
+        const when=sent>0 ? ' · Requested '+new Date(sent*1000).toLocaleString('en-PH',{
+            timeZone:'Asia/Manila',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'
+        })+' PHT' : '';
+        note.textContent=!activeReferral?'':!readings?'No BHW measurements were recorded for this referral.':
+            'BHW referral #INT-'+activeReferral.id+when+(readings.unavailable?' · Missing readings — '+readings.unavailable:'');
+        for(const [id,key,unit,limits] of comparisonFields){
+            const input=field('walkin-'+id);
+            const row=input.closest('.walkin-field');
+            const reference=row.querySelector('.ref-value');
+            const change=row.querySelector('output');
+            reference.hidden=change.hidden=!readings;
+            const original=readings?.[key];
+            reference.lastElementChild.textContent=!readings?'':original==null||original===''?'Unavailable':original+' '+unit;
+            change.lastElementChild.textContent=readings?measurementChange(original,input.value,limits,unit):'';
+        }
+    }
+    function setupComparison(){
+        const grid=field('assessment-readings');
+        for(const [id] of comparisonFields){
+            const row=field('walkin-'+id).closest('.walkin-field');
+            const controls=Array.from(row.querySelectorAll('input:not([type=hidden])'));
+            const ref=document.createElement('div');
+            ref.className='ref-value';
+            ref.id='ref-'+id;
+            ref.innerHTML='<span>BHW referral</span><strong></strong>';
+            const change=document.createElement('output');
+            change.setAttribute('for',controls.map(el=>el.id).join(' '));
+            change.innerHTML='<span>Change</span><strong></strong>';
+            for(const el of controls)el.setAttribute('aria-describedby',((el.getAttribute('aria-describedby')||'')+' '+ref.id).trim());
+            row.append(ref,change);
+        }
+        grid.addEventListener('input',updateComparison);
+        grid.addEventListener('change',updateComparison);
+    }
+
     function visitFields() {
+        updateComparison();
         const linkedReferral=Boolean(activeReferral);
         const directFollowup=!linkedReferral && value('walkin-nature')==='Follow-up visit';
         const fixedArrival=linkedReferral || directFollowup;
@@ -460,6 +522,7 @@
                 draftEdited=true;
         });
         HealthIntelVisits.bindBloodPressure('walkin');
+        setupComparison();
         field('walkin-followup-plan').innerHTML=HealthIntelVisits.followupMarkup('walkin');
         bindViews();
         patientPicker=HealthIntelPatientPicker.bind({prefix:'walkin',section:form.querySelector('.walkin-section'),fields:field('walkin-patient-fields'),identity:{first_name:'walkin-first',last_name:'walkin-last',suffix:'walkin-suffix',birthdate:'walkin-birthdate',purok:'walkin-purok',barangay:'walkin-barangay'},barangay:'walkin-barangay',busy:()=>isSaving,onChange:()=>{updateAge();visitFields();scheduleMatches();}});

@@ -43,7 +43,7 @@ test('MHO fixes follow-up arrival to Walk-in or linked Referral and keeps manual
             return fields.get(id);
         };
         vm.runInNewContext(visitFields+'visitFields()',{
-            field,activeReferral,returnCase:null,value:()=>nature,
+            field,activeReferral,returnCase:null,value:()=>nature,updateComparison(){},
             returning:()=>nature==='Follow-up visit',updateSummary(){}
         });
         assert.equal(field('walkin-transaction').value,arrival);
@@ -82,4 +82,15 @@ test('MHO final Save does not submit until all required earlier fields and condi
   const r=await submit({success:true,id:123},true,{changes:{[id]:''}});assert.equal(r.popups.length,0,id);assert.equal(r.statuses.at(-1)[1],'error',id);
  }
  const r=await submit({success:true,id:123},true,{invalidCondition:true});assert.equal(r.popups.length,0);assert.equal(r.statuses.at(-1)[1],'error');
+});
+
+test('MHO compares only complete valid readings and preserves systolic and diastolic order',()=>{
+    const change=vm.runInNewContext(source.slice(source.indexOf('    function measurementChange('),
+        source.indexOf('    function updateComparison('))+'measurementChange');
+    assert.equal(change('120/80','125/75',[300,220],'mmHg'),'+5 / -5 mmHg');
+    assert.equal(change('120/80','125/',[300,220],'mmHg'),'—');
+    assert.equal(change(38.5,'39',[45],'°C'),'+0.5 °C');
+    assert.equal(change(165,'165.0',[300],'cm'),'No change');
+    assert.equal(change(null,'60',[700],'kg'),'—');
+    assert.equal(change(37,'46',[45],'°C'),'—');
 });

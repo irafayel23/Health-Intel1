@@ -32,7 +32,7 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="assets/js/shared/chart-theme.js?v=20261101-summary-cards"></script>
-    <link rel="stylesheet" href="assets/css/mho/mho-page.css?v=20261206-archive-dialog-2" />
+    <link rel="stylesheet" href="assets/css/mho/mho-page.css?v=20261214-compare" />
   
     <!-- Built with npm --prefix tools/styles run build:mho. -->
     <link rel="stylesheet" href="assets/css/mho/mho-utilities.css?v=20261113-dataset" />
@@ -565,8 +565,8 @@
               </div>
             </div>
             <div class="walkin-section">
-              <div class="walkin-section-heading"><span class="walkin-step">3</span><div><h2>Measurements</h2><p>Enter the blood pressure, temperature, height and weight recorded at this assessment.</p></div></div>
-              <div class="walkin-grid"><div class="hi-pressure-temperature-row walkin-full"><div class="walkin-field hi-bp-field"><label for="walkin-bp">Blood pressure (mmHg) <span class="walkin-required" aria-hidden="true">*</span></label><input id="walkin-bp" inputmode="numeric" maxlength="7" required><p class="walkin-help">Maximum 300 systolic / 220 diastolic</p></div><div class="walkin-field hi-temperature-field"><label for="walkin-temperature">Temperature (°C) <span class="walkin-required" aria-hidden="true">*</span></label><input id="walkin-temperature" inputmode="decimal" maxlength="5" aria-describedby="walkin-temperature-reference" required><p id="walkin-temperature-reference" class="walkin-help">Maximum 45 °C. Below 35.0 °C is low. 38.0 °C or higher is the fever threshold.</p></div></div><div class="walkin-field"><label for="walkin-height">Height (cm) <span class="walkin-required" aria-hidden="true">*</span></label><input id="walkin-height" inputmode="decimal" maxlength="6" aria-describedby="walkin-height-limit" required><p class="walkin-help" id="walkin-height-limit">Maximum 300 cm</p></div><div class="walkin-field"><label for="walkin-weight">Weight (kg) <span class="walkin-required" aria-hidden="true">*</span></label><input id="walkin-weight" inputmode="decimal" maxlength="6" aria-describedby="walkin-weight-limit" required><p class="walkin-help" id="walkin-weight-limit">Maximum 700 kg</p></div></div>
+              <div class="walkin-section-heading"><span class="walkin-step">3</span><div><h2>Measurements</h2><p>Enter the MHO readings from this assessment.</p></div></div>
+              <p id="assessment-source" hidden></p><div class="walkin-grid" id="assessment-readings"><div class="hi-pressure-temperature-row walkin-full"><div class="walkin-field hi-bp-field"><label for="walkin-bp">Blood pressure (mmHg) <span class="walkin-required" aria-hidden="true">*</span></label><input id="walkin-bp" inputmode="numeric" maxlength="7" required><p class="walkin-help">Maximum 300 systolic / 220 diastolic</p></div><div class="walkin-field hi-temperature-field"><label for="walkin-temperature">Temperature (°C) <span class="walkin-required" aria-hidden="true">*</span></label><input id="walkin-temperature" inputmode="decimal" maxlength="5" aria-describedby="walkin-temperature-reference" required><p id="walkin-temperature-reference" class="walkin-help">Maximum 45 °C. Below 35.0 °C is low. 38.0 °C or higher is the fever threshold.</p></div></div><div class="walkin-field"><label for="walkin-height">Height (cm) <span class="walkin-required" aria-hidden="true">*</span></label><input id="walkin-height" inputmode="decimal" maxlength="6" aria-describedby="walkin-height-limit" required><p class="walkin-help" id="walkin-height-limit">Maximum 300 cm</p></div><div class="walkin-field"><label for="walkin-weight">Weight (kg) <span class="walkin-required" aria-hidden="true">*</span></label><input id="walkin-weight" inputmode="decimal" maxlength="6" aria-describedby="walkin-weight-limit" required><p class="walkin-help" id="walkin-weight-limit">Maximum 700 kg</p></div></div>
             </div>
             <div class="walkin-section">
               <div class="walkin-section-heading"><span class="walkin-step">4</span><div><h2>Condition and remarks</h2><p>Review the case and record the findings from this assessment.</p></div></div>
@@ -594,8 +594,8 @@
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
     <script src="assets/js/shared/case-heatmap.js?v=20261212-p1"></script>
     <script src="assets/js/mho/mho-insights.js?v=20261118-month-any-year"></script>
-    <script src="assets/js/shared/patient-referrals.js?v=20261212-p3"></script>
-    <script src="assets/js/mho/mho-walkins.js?v=20261208-linked-followup"></script>
+    <script src="assets/js/shared/patient-referrals.js?v=20261214-compare"></script>
+    <script src="assets/js/mho/mho-walkins.js?v=20261214-compare"></script>
     <div id="mho-cursor-tooltip" aria-hidden="true"></div>
     <script src="assets/js/mho/mho-disease-review.js?v=20261115-review-refresh"></script>
     <script src="assets/js/shared/patient-case-download.js?v=20261120-placeholder"></script>
