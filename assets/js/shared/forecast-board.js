@@ -1319,6 +1319,37 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 'Historical comparisons cannot establish accuracy for future months.</small></div>';
         }
 
+        function barangayRanking(name, index) {
+            const total = mean(name, all, index);
+            if (!Number.isFinite(total)) return null;
+            const entries = places.map(area => ({area, value: mean(name, area, index)}));
+            if (entries.length !== 7 || entries.some(entry => !Number.isFinite(entry.value))) return null;
+            entries.sort((a,b) => b.value - a.value || a.area.localeCompare(b.area));
+            const highest = entries[0].value;
+            const leaders = entries.filter(entry => entry.value === highest);
+            const format = value => value > 0 && value < .005 ? '<0.01' : number(value, 2);
+            const share = value => total > 0 ? percentage(value / total) : '—';
+            const label = total === 0 ? 'No predicted cases' : leaders.length === 1 ? leaders[0].area :
+                leaders.length + ' barangays tied';
+            const detail = total === 0 ? 'All 7 barangays' : format(highest) + ' expected ' + cases(highest) +
+                ' · ' + share(highest) + (leaders.length > 1 ? ' each' : ' of total');
+            return {label, detail, entries, share, format, total};
+        }
+
+        function compareBarangays(name, button) {
+            const ranking = barangayRanking(name, month);
+            if (!ranking) return;
+            const {entries, share, format, total} = ranking;
+            const body = element('div');
+            body.append(element('p', name + ' · ' + monthLabel(periods[month].target, 'long') +
+                ' · ' + format(total) + ' expected cases across 7 barangays'));
+            body.append(table(['Barangay','Expected cases','Share'], entries.map(({area,value}) =>
+                [area, format(value), share(value)]), {scroll:'Forecast comparison by barangay'}).wrap);
+            body.append(element('p', 'Rankings use unrounded SARIMA estimates. Share is each barangay’s portion of the forecast for this disease and month. Small differences may reflect model uncertainty.' +
+                (total === 0 ? ' Shares are unavailable when the total is zero.' : ''), 'note'));
+            openPredictionDialog($('drawer'), 'prediction-drawer-title', 'Compare barangays', body, [], button);
+        }
+
         function mhoOverview() {
             const active = periods[month];
             const ranked = ranking(place,month);
@@ -1347,18 +1378,20 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero'
                 }).format(change / 100);
                 const unavailable = '<span aria-label="Unavailable">—</span>';
-                const highest = place === all && Number.isFinite(current) ? Math.max(...places.map(p => mean(name, p, month))) : null;
-                const leaders = highest == null ? [] : places.filter(p => mean(name, p, month) === highest);
+                const comparison = place === all ? barangayRanking(name, month) : null;
                 const diseaseButton = (label, action, cls, description) => '<button type="button" class="' + cls +
                     '" data-overview-' + action + '="' + esc(name) + '" aria-label="' + esc(description) +
-                    (action === 'details' ? '" aria-haspopup="dialog' : '') + '">' + label + '</button>';
+                    (action === 'details' || action === 'compare' ? '" aria-haspopup="dialog' : '') + '">' + label + '</button>';
                 return [
                     diseaseButton(esc(name), 'disease', 'prediction-breakdown-disease', 'Show ' + name + ' on the chart'),
                     diseaseTrend(history, forecast),
                     ...forecast.map((value, index) => '<span' + (index === month ? ' class="prediction-active-estimate"' : '') +
                         '>' + (value == null ? unavailable : cell(name, place, index, fmt(value))) + '</span>'),
                     changeLabel === '—' ? unavailable : changeLabel,
-                    ...(place === all ? [leaders.length ? esc(leaders.join(', ')) + ' (' + fmt(highest) + ')' : unavailable] : []),
+                    ...(place === all ? [comparison ? diseaseButton(
+                        '<span>' + esc(comparison.label) + ' <span aria-hidden="true">›</span></span><small>' + esc(comparison.detail) + '</small>',
+                        'compare', 'forecast-leader', comparison.label + ', ' + comparison.detail + '. Compare all barangays for ' + name
+                    ) : unavailable] : []),
                     diseaseButton('Model details', 'details', 'prediction-breakdown-details', 'Model details for ' + name)
                 ];
             });
@@ -1377,9 +1410,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 '<aside id="detailsBox" class="prediction-model-sidebar" tabindex="-1" aria-label="Model details"' + (detailsVisible ? '' : ' hidden') + '></aside></div></article>' +
                 forecastFindings(selected, place, month) + overviewPerformance() + '<article class="prediction-compact-breakdown">' +
                 sectionHeading('Disease breakdown by month','<button id="sort" class="prediction-action">Sort by ' + (sort ? 'name' : 'estimate') + '</button>') +
-                '<p class="prediction-section-context">' + esc(place) + ' · Select a disease to update the chart. Trends show the last six months of ' +
+                '<p class="prediction-section-context">' + esc(place) + ' · Select a disease to update the chart. ' + (place === all ? 'Select the highest forecast to compare all 7 barangays. ' : '') + 'Trends show the last six months of ' +
                 (studyHistory ? 'study history' : 'recorded counts') + ' (solid) and the predictions (dashed).</p>' +
-                htmlTable(['Disease', 'Trend', ...captions, 'Vs. ' + monthLabel(priorMonth), ...(place === all ? ['Highest predicted barangay'] : []), 'Details'],
+                htmlTable(['Disease', 'Trend', ...captions, 'Vs. ' + monthLabel(priorMonth), ...(place === all ? ['Highest forecast · ' + monthLabel(active.target)] : []), 'Details'],
                     breakdown, {region:'Monthly prediction breakdown', currentRow:breakdownNames.indexOf(selected)}) +
                 '<p class="note">Case estimates are rounded for display. The year-over-year change uses the unrounded estimate for ' +
                 monthLabel(active.target) + '. A dash indicates an unavailable value or a zero prior-year count for the comparison.</p></article>';
@@ -1815,6 +1848,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             }
             if (button.hasAttribute('data-close')) return button.closest('dialog').close();
             if (button.hasAttribute('data-month-details')) return openMonthSummary();
+            if (button.dataset.overviewCompare !== undefined) return compareBarangays(button.dataset.overviewCompare, button);
             if (button.dataset.overviewDetails !== undefined) {
                 return calculation(button.dataset.overviewDetails, place, month);
             }

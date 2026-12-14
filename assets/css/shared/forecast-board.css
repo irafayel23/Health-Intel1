@@ -1431,3 +1431,21 @@
     .prediction-workspace .forecast-narrative > div { grid-template-columns: minmax(0,1fr); }
     .prediction-workspace .forecast-evidence > div + div { border-inline-start: none; border-top: 1px solid var(--line); }
 }
+
+.prediction-workspace .prediction-compact-breakdown td button.forecast-leader {
+    display: grid;
+    width: 100%;
+    min-width: 13rem;
+    gap: .12rem;
+    text-align: left;
+    color: var(--fb-link);
+    font-weight: 650;
+    border: 0;
+    background: transparent;
+}
+.prediction-workspace .forecast-leader > span { display: flex; align-items: center; justify-content: space-between; }
+.prediction-workspace .forecast-leader small { color: var(--muted); font-size: .8rem; font-weight: 450; white-space: normal; }
+.prediction-workspace .prediction-compact-breakdown td button.forecast-leader:is(:hover,:focus-visible) {
+    background: var(--soft);
+    text-decoration: none;
+}
