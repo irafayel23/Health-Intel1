@@ -6,7 +6,7 @@ function registerMonthlyPredictionRoutes(app,db,service){
  // Lazy construction keeps existing demonstration and ordinary modules available before local migration/configuration.
  let cached=service;const get=()=>cached||(cached=createMonthlyPredictions(db));
  const handle=(role,work)=>async(req,res)=>{if(req.user?.role!==role)return res.status(403).json({success:false,error:(role==='admin'?'Admin':'MHO')+' access is required.'});try{res.set('Cache-Control','no-store');res.json({success:true,data:await work(get(),req)});}catch(e){res.status(e.status||503).json({success:false,error:e.status?e.message:'The operational monthly workflow is unavailable. Ask the maintainer to check its migration and scientific environment.',code:e.code||'MONTHLY_WORKFLOW_UNAVAILABLE'});}};
- registerAdminAnalyticsRoutes(app, db, { reports: (...args) => get().reports(...args), recorded: (...args) => get().recorded(...args), list: (...args) => get().list(...args), review: (...args) => get().review(...args), start: (...args) => get().start(...args), publicationStatus: (...args) => get().publicationStatus(...args), forecast: (...args) => get().forecast(...args) });
+ registerAdminAnalyticsRoutes(app, db, { activeExtras: () => get().activeExtras?.()??[], reports: (...args) => get().reports(...args), recorded: (...args) => get().recorded(...args), list: (...args) => get().list(...args), review: (...args) => get().review(...args), start: (...args) => get().start(...args), publicationStatus: (...args) => get().publicationStatus(...args), forecast: (...args) => get().forecast(...args) });
  const mho='/api/mho/operational-predictions';
  const admin='/api/admin/operational-predictions';
  const denyBhw=(_req,res)=>res.status(403).json({success:false,error:'Predictive Analytics is available to Admin and MHO only.'});
@@ -47,6 +47,7 @@ function registerMonthlyPredictionRoutes(app,db,service){
 
  app.get(mho+'/publication',handle('mho',async s=>({...await s.publicationStatus(),calendar_month:s.calendarMonth?.()})));
  app.get(admin+'/status',handle('admin',s=>s.list()));
+ app.get(admin+'/eligibility',handle('admin',(s,r)=>s.eligibility(r.query)));
  app.get(admin+'/reports',handle('admin',(s,r)=>s.reports(r.query.month)));
  app.post(admin+'/reports',handle('admin',(s,r)=>s.confirm(r.body,r.user)));
  app.post(admin+'/runs',handle('admin',(s,r)=>s.start(r.body,r.user,{managed:true})));

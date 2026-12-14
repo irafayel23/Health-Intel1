@@ -230,6 +230,40 @@
     const source=$('monthly-history-source').value;
     return previewMode()&&source.startsWith('upload:')?source.slice(7):undefined;
  };
+ let coverageRevision=0,coverageTimer;
+ function reviewCatalog(start,cutoff,enabled){
+    const host=$('training-catalog');
+    if(!host)return;
+    const key=enabled?start+'|'+cutoff:'';
+    if(host.dataset.key===key)return;
+    host.dataset.key=key;
+    const revision=++coverageRevision;
+    clearTimeout(coverageTimer);
+    host.hidden=!enabled;
+    host.replaceChildren();
+    if(!enabled)return;
+    const title=node('strong','','Additional monitored diseases');
+    const info=node('p','','Checking confirmed reports…');
+    host.append(title,info);
+    coverageTimer=setTimeout(async()=>{
+        try{
+            const data=await request('/eligibility?'+new URLSearchParams({start,cutoff}));
+            if(revision!==coverageRevision)return;
+            host.hidden=!data.extra.length;
+            info.textContent=data.confirmed+' of '+data.months+' months confirmed across all seven barangays. Select only diseases tracked throughout this period. Months without cases must be verified zeros.';
+            for(const item of data.extra){
+                const label=node('label',''),check=document.createElement('input');
+                check.type='checkbox';check.disabled=!item.eligible;check.value=item.name;
+                label.append(check,node('b','',item.name),node('span','',item.eligible?'Ready for review':item.observed?'Incomplete reports':'Collecting data'));
+                host.append(label);
+            }
+        }catch{
+            if(revision!==coverageRevision)return;
+            info.textContent='Coverage unavailable. Only the original study diseases can be included.';
+            host.append(button('Retry coverage',()=>{delete host.dataset.key;reviewCatalog(start,cutoff,true);}));
+        }
+    },350);
+ }
  const trainingMode=()=>previewMode()?mixedMode:'operational';
  function setDatasets(versions, studyPreview){
     studyDataset=studyPreview;
@@ -297,6 +331,7 @@
     }
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(cutoff)||cutoff>cutoffField.max||cutoff<cutoffField.min){
         $('monthly-use-range').disabled=true;
+        reviewCatalog('','',false);
         predictionStart.disabled=true;
         message('—','monthly-forecast-month');
         message('Choose a valid last completed month.','monthly-range-help');
@@ -312,6 +347,7 @@
         start.max=shiftMonth(cutoff,-44);
     }
     const count=start.value?monthIndex(cutoff)-monthIndex(start.value)+1:null;
+    reviewCatalog(start.value,cutoff,!upload&&count>=45&&count<=120);
     const picked=count===null?'':count<1?'The first month must come before the last month. ':count+' months selected. ';
     const first=firstPredictionMonth(cutoff);
     message('Prediction period · '+monthLabel(first)+' – '+monthLabel(shiftMonth(first,2)),'monthly-forecast-month');
@@ -325,7 +361,7 @@
     $('monthly-review').replaceChildren();
     ($('monthly-review-run-'+run)||$('monthly-refresh')).focus();
  }
- async function review(run,focus=false){refreshReportingCalendar();clearTimeout(probabilityTimer);reviewedRun=run;const data=await request('/runs/'+run),host=$('monthly-review');if(!host||reviewedRun!==run)return;host.replaceChildren();const mixed=data.mode===mixedMode;
+ async function review(run,focus=false){refreshReportingCalendar();clearTimeout(probabilityTimer);reviewedRun=run;const data=await request('/runs/'+run),host=$('monthly-review');if(!host||reviewedRun!==run)return;host.replaceChildren();const mixed=data.mode===mixedMode;const scopeCount=data.scopes?.length||70;
  const heading=node('h3','text-lg font-semibold',mixed?'Dataset-backed forecast preview':'Candidate review');
  heading.tabIndex=-1;
  const titlebar=node('div','admin-monthly-titlebar');
@@ -337,7 +373,7 @@
  else host.append(node('p','text-sm','Training data · Confirmed barangay reports'));
  if(data.worker?.progress?.state){
   const worker=data.worker.progress;
-  const completed=Number.isInteger(worker.completed)?' ('+worker.completed+' of 70 combinations)':'';
+  const completed=Number.isInteger(worker.completed)?' ('+worker.completed+' of '+(worker.total||70)+' combinations)':'';
   host.append(node('p','text-sm','SARIMA progress: '+worker.state.replaceAll('_',' ')+completed+
    (Number.isInteger(worker.fit_calls)?'. Fit calls: '+worker.fit_calls:'.')));
  }
@@ -349,11 +385,11 @@
  if(!data.overall){
   if(isUpdating(data.run)&&active)probabilityTimer=setTimeout(()=>review(run).catch(e=>message(e.message)),5000);
   host.append(node('p','text-sm',`${data.run.status}: ${data.run.error||'The fitting run has not completed.'}`));return;}
- host.append(node('p','text-sm text-slate-800 dark:text-slate-200',`${data.prediction_start||data.context.main_target}: ${data.available}/70 accepted SARIMA predictions. ${data.dataset_id?(data.current_data_matches?'Saved CSV verified.':'The saved CSV could not be verified.'):(data.current_data_matches?'Confirmed input records still match.':'Records changed since fitting; reconfirm and prepare a new version.')}`));
+ host.append(node('p','text-sm text-slate-800 dark:text-slate-200',`${data.prediction_start||data.context.main_target}: ${data.available}/${scopeCount} accepted SARIMA predictions. ${data.dataset_id?(data.current_data_matches?'Saved CSV verified.':'The saved CSV could not be verified.'):(data.current_data_matches?'Confirmed input records still match.':'Records changed since fitting; reconfirm and prepare a new version.')}`));
  if(mixed&&!data.dataset_id&&data.current_data_matches)host.append(node('p','text-sm','Review the forecasts by disease and barangay below. This dataset-backed preview stays in Model Training. After the forecast month ends, confirm its reports to prepare the following month’s forecast.'));
  const probability=data.probability;
  if(!mixed)host.append(node('p','text-sm text-slate-800 dark:text-slate-200',probability?.status==='prepared'
-  ? `COM-Poisson probabilities ${data.run.status==='published'?'published':'prepared'} for ${probability.available}/${Object.keys(probability.by_horizon||{1:true}).length*70} estimates.`
+  ? `COM-Poisson probabilities ${data.run.status==='published'?'published':'prepared'} for ${probability.available}/${Object.keys(probability.by_horizon||{1:true}).length*scopeCount} estimates.`
   : probability?.status==='invalid'?'The COM-Poisson probability file could not be verified. Ask the maintainer to check it.'
   : ['queued','calculating'].includes(probability?.status)?'Preparing COM-Poisson probabilities. You can leave and return to this version.'
   : ['failed','ineligible'].includes(probability?.status)?(probability.reason||'COM-Poisson probabilities are unavailable for these estimates.')+' You can publish verified SARIMA estimates.'
@@ -389,8 +425,8 @@
  for(const [h,m] of steps){
     const row=body.insertRow(), available=data.context.availability?.[h] ?? data.available;
     const probabilityCount=data.probability?.by_horizon?.[h] ?? (h==='1'?data.probability?.available:null);
-    for(const value of [h+' month'+(h==='1'?'':'s')+' ahead',available+'/70',m.available+'/'+m.attempted,
-       fmt(m.within_tolerance_pct)+'%',fmt(m.MAE),fmt(m.RMSE),fmt(m.MAPE_positive_pct)+'%',probabilityCount==null?'Unavailable':probabilityCount+'/70']){
+    for(const value of [h+' month'+(h==='1'?'':'s')+' ahead',available+'/'+scopeCount,m.available+'/'+m.attempted,
+       fmt(m.within_tolerance_pct)+'%',fmt(m.MAE),fmt(m.RMSE),fmt(m.MAPE_positive_pct)+'%',probabilityCount==null?'Unavailable':probabilityCount+'/'+scopeCount]){
        row.append(node('td','p-3',value));
     }
  }
@@ -438,7 +474,7 @@
  if(isPublished&&activePublication===run)host.append(node('p','text-sm','This forecast is active in Admin and MHO Predictive Analytics.'));
  if(!mixed&&activePublication!==run&&data.current_data_matches&&data.available>0&&(isPublished||(!targetEnded&&!['invalid','queued','calculating'].includes(probability?.status)))){
     const counts=data.context.availability||{1:data.available};
-    const coverage=[0,1,2].map(offset=>monthLabel(shiftMonth(reviewStart,offset))+' · '+(counts[offset+(data.prediction_start?2:1)]??0)+'/70 estimates').join(', ');
+    const coverage=[0,1,2].map(offset=>monthLabel(shiftMonth(reviewStart,offset))+' · '+(counts[offset+(data.prediction_start?2:1)]??0)+'/'+scopeCount+' estimates').join(', ');
     host.append(button(isPublished?'Set as active forecast':'Review and publish this version',async()=>{
         const description=coverage+'. This version will become active in Admin and MHO Predictive Analytics. Available COM-Poisson probabilities appear with the estimates.';
         if(!await approval(isPublished?'Switch the active forecast?':'Publish this operational version?',description))return;
@@ -499,8 +535,9 @@
     progressRun=lastRuns.find(isUpdating)||lastRuns[0];
     const run=progressRun,badge=$('monthly-progress-state'),meter=$('monthly-progress-meter'),progress=$('monthly-progress-value');
     const updating=run&&isUpdating(run),ready=run&&['ready','published'].includes(run.status);
-    const count=run?.progress?.completed,hasCount=Number.isInteger(count)&&count>=0&&count<=70;
-    const verifying=updating&&(count===70||run.progress?.state==='complete');
+    const total=run?.progress?.total||70;
+    const count=run?.progress?.completed,hasCount=Number.isInteger(count)&&count>=0&&count<=total;
+    const verifying=updating&&(count===total||run.progress?.state==='complete');
     let label='',countText='',note='';
     badge.hidden=!run;
     meter.hidden=!updating;
@@ -515,11 +552,11 @@
         badge.dataset.state=ready?'confirmed':updating?'waiting':'failed';
         if(updating){
             label=verifying?'Verifying results':run.status==='queued'?'Queued':hasCount?'Training and testing':'Starting training';
-            countText=hasCount?count+' of 70 combinations processed':run.status==='queued'?'Waiting for the training worker to start':'Waiting for the first progress update';
-            note=verifying?'The server is checking the saved results before review.':hasCount?'Training and historical testing cover 10 diseases across 7 barangays. Progress updates automatically.':'The request was received. The percentage appears when the worker reports its first count.';
+            countText=hasCount?count+' of '+total+' combinations processed':run.status==='queued'?'Waiting for the training worker to start':'Waiting for the first progress update';
+            note=verifying?'The server is checking the saved results before review.':hasCount?'Training and historical testing cover the selected diseases across 7 barangays. Progress updates automatically.':'The request was received. The percentage appears when the worker reports its first count.';
             if(hasCount)progress.value=count;
             else progress.removeAttribute('value');
-            message(hasCount?Math.round(count*100/70)+'%':'','monthly-progress-percent');
+            message(hasCount?Math.round(count*100/total)+'%':'','monthly-progress-percent');
         }else if(ready){
             label='Ready to review';
             note='Saved results passed verification. Open the version to review its predictions and historical test results.';
@@ -637,6 +674,8 @@
     if(active===next)return;
     active=next;
     if(active){
+        const catalog=$('training-catalog');
+        if(catalog){delete catalog.dataset.key;updateRange();}
         if(loadConfirmation&&!uploadId())loadReports().catch(e=>message(e.message));
         if(reviewedRun)review(reviewedRun).catch(e=>message(e.message));
         return loadStatus();
@@ -728,9 +767,15 @@
         tell('');
         try{
             const description=dataset_id?'Fit and test SARIMA from scratch using the selected CSV. Review this preview in Training Results.':'Confirm that these reports are complete and genuine, exclude demonstration data, and that final outcomes for the current month are still unknown. SARIMA and eligible COM-Poisson calibration will run before your publication review.';
-            if(!await approval('Prepare a new SARIMA update?',description))return;
+            const catalog=$('training-catalog');
+            const selected=()=>dataset_id||!catalog?.querySelectorAll||catalog.dataset.key!==start+'|'+cutoff?[]:
+                [...catalog.querySelectorAll('input:checked:not(:disabled)')].map(input=>input.value);
+            const catalog_diseases=selected();
+            const review=catalog_diseases.length?' I confirm continuous reporting, including verified zero counts, for '+catalog_diseases.join(', ')+' across all seven barangays.':'';
+            if(!await approval('Prepare a new SARIMA update?',description+review))return;
+            if(JSON.stringify(selected())!==JSON.stringify(catalog_diseases))return;
             if(!hasTrainingSource()||start!==$('monthly-start').value||cutoff!==$('monthly-cutoff').value||mode!==trainingMode()||dataset_id!==uploadId()||first!==firstPredictionMonth(cutoff))return;
-            const run=await request('/runs',{start,cutoff,mode,...(dataset_id?{dataset_id}:{}),...(prediction_start?{prediction_start}:{}),...(!dataset_id?{genuine_history_reviewed:true}:{})});
+            const run=await request('/runs',{start,cutoff,mode,...(catalog_diseases.length?{catalog_diseases,coverage_reviewed:true}:{}),...(dataset_id?{dataset_id}:{}),...(prediction_start?{prediction_start}:{}),...(!dataset_id?{genuine_history_reviewed:true}:{})});
             if(run.id&&run.cutoff){
                 lastRuns=[{...run,mode,dataset_id,prediction_start},...lastRuns.filter(previous=>previous.id!==run.id)];
                 renderSteps();

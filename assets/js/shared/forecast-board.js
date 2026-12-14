@@ -643,7 +643,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         const places = [...new Set(rows.map(row => row.barangay))];
         const diseases = [...new Set(rows.map(row => row.disease))];
         const all = '7 barangays';
-        const allDiseases = 'All study diseases';
+        const allDiseases = 'All forecast diseases';
         const geography = data.barangay ? 'My Barangay' : 'Barangay Analysis';
         const selection = usesMhoLayout ? readPredictionSelection() : {};
         const performanceTab = usesMhoLayout ? 'Performance & Baselines' : 'Performance';
@@ -1080,10 +1080,10 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const peakMonths = totals.filter(([, value]) => value === peak).map(([item]) => monthLabel(item.target));
             const previousYear = shiftMonth(period, -12);
             const prior = rows.map(row => row.history.find(item => item.month === previousYear)?.cases);
-            const previous = rows.length === 70 && prior.every(Number.isFinite) ? prior.reduce((sum, count) => sum + count, 0) : null;
+            const previous = rows.length === new Set(rows.map(r=>r.disease)).size * 7 && prior.every(Number.isFinite) ? prior.reduce((sum, count) => sum + count, 0) : null;
             const delta = total != null && previous > 0 ? 100 * (total - previous) / previous : null;
             const summary = [
-                ['Expected cases', total == null ? 'Unavailable' : fmt(total) + ' cases', monthLabel(period, 'long') + ' · All study diseases · 7 barangays'],
+                ['Expected cases', total == null ? 'Unavailable' : fmt(total) + ' cases', monthLabel(period, 'long') + ' · All forecast diseases · 7 barangays'],
                 ['Top disease', top.map(esc).join(' / ') || 'Unavailable', highest == null ? '' : fmt(highest) + ' cases' + (top.length > 1 ? ' each' : '') + ' across 7 barangays'],
                 ['Top barangay', topPlaces.map(esc).join(' / ') || 'Unavailable', Number.isFinite(mostLocal) ? fmt(mostLocal) + ' cases of ' + esc(top[0]) + (topPlaces.length > 1 ? ' each' : '') : top.length > 1 ? 'Multiple diseases tied for highest estimate.' : ''],
                 ['Peak month', peakMonths.join(' / ') || 'Unavailable', peakMonths.length ? fmt(peak) + ' estimated cases across 7 barangays' : ''],
@@ -1468,7 +1468,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const total = complete ? counts.reduce((sum, count) => sum + count, 0) : null;
             return `<article class="prediction-outlook">
                     ${sectionHeading('Predicted cases by disease', ps() + months())}
-                    <p class="prediction-section-context">${monthLabel(periods[month].target,'long')} · ${esc(place)} · All study diseases <small class="prediction-model-label">SARIMA</small></p>
+                    <p class="prediction-section-context">${monthLabel(periods[month].target,'long')} · ${esc(place)} · All forecast diseases <small class="prediction-model-label">SARIMA</small></p>
                     ${periods.some(period => period.outside) ? '<p class="note">Months beyond this version’s saved forecast horizons are unavailable.</p>' : ''}
                     <div class="prediction-outlook-grid"><div class="prediction-ranking">
                         ${bars(ranked, name => mean(name,place,month), name => 'aria-haspopup="dialog" data-d="'+esc(name)+'" data-p="'+esc(place)+'" data-i="'+month+'"', true)}
@@ -1536,7 +1536,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             }
             return '<article class="prediction-barangay-panel chart-first-geography">' +
                 sectionHeading('Predicted cases by barangay') +
-                '<p class="barangay-table-guide">All study diseases · ' + monthLabel(periods[month].target, 'long') +
+                '<p class="barangay-table-guide">All forecast diseases · ' + monthLabel(periods[month].target, 'long') +
                 ' · Select a count for details. <span class="barangay-table-scroll-hint">Swipe to see all barangays.</span></p>' + table + '</article>';
         }
 

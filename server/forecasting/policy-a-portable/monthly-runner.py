@@ -19,7 +19,10 @@ def main():
     # Node's canonical insertion order is retained by Python's JSON reader.
     assert digest(manifest)==policy_hash and data['policy_sha256']==policy_hash
     for name,h in manifest.items():assert hashlib.sha256((ROOT.parent/'policy-a'/name).read_bytes()).hexdigest()==h
-    assert data['mode'] in ('operational', 'dataset_plus_reports') and len(data['scopes'])==70
+    extra=data.get('catalog_diseases',[])
+    assert isinstance(extra,list) and (not extra or data['mode']=='operational')
+    total=7*(10+len(extra))
+    assert data['mode'] in ('operational', 'dataset_plus_reports') and len(data['scopes'])==total
     count=len(data['scopes'][0]['history']);assert 45<=count<=120
     dates=[];y,m=map(int,data['start'].split('-'))
     for i in range(count+1):dates.append(f'{y+(m-1+i)//12:04}-{(m-1+i)%12+1:02}')
@@ -50,7 +53,7 @@ def main():
                     if not fresh_fit and cache.exists():
                         saved=json.loads(cache.read_text());assert saved['key']==key
                         local[n,c]=saved['result'];return local[n,c]
-                    put(progress,{'state':'fitting_or_waiting_for_memory','completed':index,'total':70,'prefix_months':n,'candidate':c,'fit_calls':calls})
+                    put(progress,{'state':'fitting_or_waiting_for_memory','completed':index,'total':total,'prefix_months':n,'candidate':c,'fit_calls':calls})
                     if time.monotonic()-started>12*60*60:raise RuntimeError('Overall run time budget exceeded')
                     if worker is None:gate.acquire('monthly');worker=Worker(sample_observer=lambda b:gate.observe('monthly',b),host_check=gate.emergency_reason)
                     calls+=1
@@ -72,9 +75,9 @@ def main():
                     chosen=select(n,values,get,'optimized')
                     outputs.append({'n':n,'target':dates[n],'actual':values[n] if n<count else None,'training_digest':digest(values[:n]),'sarima':chosen})
                 scopes.append({**item,'outputs':outputs})
-                put(dest.parent/f'scope-{index:02}.json',scopes[-1]);put(progress,{'state':'fitting','completed':index+1,'total':70,'fit_calls':calls})
+                put(dest.parent/f'scope-{index:02}.json',scopes[-1]);put(progress,{'state':'fitting','completed':index+1,'total':total,'fit_calls':calls})
             put(dest,{'input_sha256':digest(data),'policy_sha256':policy_hash,'seasonal_evidence_year_labels_are_relative':True,'scopes':scopes})
-            put(progress,{'state':'complete','completed':70,'total':70,'fit_calls':calls})
+            put(progress,{'state':'complete','completed':total,'total':total,'fit_calls':calls})
         finally:
             if worker:worker.close();gate.release('monthly')
             lock.seek(0)

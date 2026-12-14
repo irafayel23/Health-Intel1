@@ -80,7 +80,7 @@ async function viewDiseaseDetails(entry, archived) {
 
       function openDiseaseModal() {
         const host=document.getElementById('catalog-settings');
-        host.innerHTML='<label><input type="checkbox" id="catalog-enable"> Set monthly thresholds now</label><div hidden>'+catalogEditor({})+'</div>';
+        host.innerHTML='<label><input type="checkbox" id="catalog-enable"> Set monthly thresholds</label><div hidden>'+catalogEditor({})+'</div>';
         host.querySelector('input').onchange=e=>{host.querySelector('div').hidden=!e.target.checked;};
         bindCatalogEditor(host);
         document.getElementById("new_disease_name").value = "";
@@ -97,7 +97,7 @@ async function viewDiseaseDetails(entry, archived) {
         const payload = { name: input.value.trim() };
         if(document.getElementById('catalog-enable').checked){
           try{payload.bands=readCatalogEditor(document.getElementById('catalog-settings'));}
-          catch(error){errorNotice.textContent=error.message;errorNotice.hidden=false;return;}
+          catch(error){errorNotice.textContent=error.message;errorNotice.hidden=false;errorNotice.scrollIntoView({block:'nearest'});return;}
         }
         if (!payload.name || payload.name.length > 255) {
           errorNotice.textContent = 'Enter a disease name using 1–255 characters.';

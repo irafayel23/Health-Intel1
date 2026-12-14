@@ -3,7 +3,7 @@
     if (!section) return;
 
     const role = section.dataset.caseHeatmap;
-    const allDiseasesLabel = 'All 10 study diseases';
+    const allDiseasesLabel = 'All monitored diseases';
     const endpoint = (window.HealthIntel?.apiOrigin || 'http://localhost:3000') + '/api/' + role + '/analytics/heatmap';
     const container = section.querySelector('.case-heatmap-canvas');
     const output = section.querySelector('[data-map-status]');
@@ -88,7 +88,8 @@
 
     function monthlyBand(cases, disease) {
         const monthly = thresholdBands.find(([name]) => name === disease)?.[1];
-        if (!monthly || !Number.isSafeInteger(cases) || cases < 0) return noCountBand;
+        if (!Number.isSafeInteger(cases) || cases < 0) return noCountBand;
+        if (!monthly) return {...noCountBand,label:'Thresholds not configured'};
         const [moderate, high] = monthly;
         return riskBands[cases >= high ? 2 : cases >= moderate ? 1 : 0];
     }
@@ -100,10 +101,10 @@
         const note = legend.querySelector('[data-map-legend-note]');
         const heading = legend.querySelector('[data-map-threshold-heading]');
         heading.textContent = monthly ? disease + ' · Monthly cutoffs' : 'Monthly cutoffs';
-        note.textContent = !monthly ? 'Monthly cutoffs unavailable for this selection.' : 'Colors use the selected disease’s monthly case count. Select a barangay to see its count and band.';
+        note.textContent = !monthly ? 'Thresholds not configured for this month. Recorded counts are shown without a band.' : 'Colors use the selected disease’s monthly case count. Select a barangay to see its count and band.';
         key.replaceChildren();
         const ranges = monthly ? thresholdRanges(monthly) : null;
-        for (const { label, color, index } of [...riskBands, noCountBand]) {
+        for (const { label, color, index } of (monthly?[...riskBands, noCountBand]:[{...noCountBand,label:'Unclassified'}])) {
             const item = node('li');
             item.append(swatch(color), node('strong', label));
             if (ranges && index >= 0) item.append(node('span', ranges[index] + ' cases'));
@@ -213,7 +214,7 @@
             const badge = node('p');
             badge.className = 'case-map-popup-threshold';
             let message = assessment.label;
-            if (assessment !== noCountBand) {
+            if (assessment.index >= 0) {
                 const monthly = thresholdBands.find(([name]) => name === disease)[1];
                 message += ' monthly band (' + thresholdRanges(monthly)[assessment.index] + ' cases)';
             }
@@ -393,11 +394,13 @@
 
     function initializePeriods() {
         const {study, operational} = options.periods;
+        const previous=filters.year.value+'-'+filters.month.value;
+        const period=/^\d{4}-\d{2}$/.test(previous)?previous:operational.last;
         const firstYear = Number(study.first.slice(0, 4));
         const lastYear = Math.max(Number(study.last.slice(0, 4)), Number(operational.last.slice(0, 4)));
         setOptions(filters.year, Array.from({length:lastYear - firstYear + 1}, (_, index) =>
-            [String(lastYear - index), String(lastYear - index)]), study.last.slice(0, 4));
-        updateMonths(study.last.slice(5));
+            [String(lastYear - index), String(lastYear - index)]), period.slice(0, 4));
+        updateMonths(period.slice(5));
     }
 
     async function getData(part, signal) {
@@ -527,6 +530,9 @@
                 const data = await getData('/options', signal);
                 if (signal.aborted) return;
                 options = data;
+                for(const [i,name] of data.diseases.entries()){
+                    if(!colors.has(name))colors.set(name,'hsl('+Math.round(i*137.508%360)+', 58%, 42%)');
+                }
                 initializePeriods();
                 updateDiseases();
                 setOptions(filters.barangay, [['all','All barangays'], ...data.barangays.map(name => [name,name])]);
@@ -543,7 +549,7 @@
                 thresholdBands=Object.entries(result.monthlyRules||{}).filter(([,rule])=>rule).map(([name,r])=>
                     [name,[r.moderate,r.high],r.weeklyModerate==null?null:[r.weeklyModerate,r.weeklyHigh],r.source]);
                 await draw(result, params.get('disease'), signal);
-                if (!signal.aborted) status(source === 'study' ? historicalStatus(result) : '');
+                if (!signal.aborted) status(source === 'study' ? historicalStatus(result) : result.rows.length&&result.rows.every(r=>r.cases===0&&r.status==='Confirmed')?'No recorded cases for this selection.':'');
             } catch (error) {
                 if (controller.signal.aborted) return;
                 container.hidden = true;
@@ -572,7 +578,7 @@
         const next = active();
         if (next === visible) return;
         visible = next;
-        if (visible) void load();
+        if (visible) { options=null; void load(); }
         else request?.abort();
     }
     new MutationObserver(syncVisibility).observe(section, {attributes:true, attributeFilter:['class']});

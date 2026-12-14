@@ -137,3 +137,29 @@
     #actionCards .prediction-preparedness-card[data-volume] { padding:.8rem .75rem .15rem; }
     #actionCards .action-ranges > div { font-size:.73rem; }
 }
+
+/* Keep the dialog actions in view while editing cutoffs. */
+#diseaseModal {padding:12px}
+#diseaseModal > div:first-child {display:flex;flex-direction:column;max-width:640px;width:100%;max-height:calc(100dvh - 32px);border-radius:18px;overflow:hidden}
+#diseaseModal > div:first-child > div {flex:none;padding:16px 22px}
+#diseaseModal > div:first-child > div:nth-child(2) {flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;gap:14px}
+#diseaseModal #disease-name-help,.catalog-editor small {font-size:.82rem;line-height:1.5;color:#536980}
+#catalog-settings label:has(#catalog-enable) {padding:12px 14px;border:1px solid #cbdde4;border-radius:10px;cursor:pointer;font-weight:600}
+#catalog-settings label:has(#catalog-enable:checked) {background:#e9f8f6;color:#09685f;border-color:#9dd9d1}
+.catalog-editor input {width:100%;min-height:42px;border-color:#b2c6da;font-weight:400}
+.catalog-editor .catalog-pair,.catalog-basis {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.catalog-basis {grid-template-columns:minmax(155px,2fr) minmax(0,3fr)}
+.catalog-editor .weekly-reference {border-block:1px solid #849bb836;padding:.7rem 0}
+.weekly-reference[open] summary {margin-bottom:.6rem}
+.catalog-editor summary {cursor:pointer}
+#training-catalog:not([hidden]) {display:grid;gap:.55rem;padding:1rem;border:1px solid #829fbb52;border-radius:14px;margin:.8rem 0;font-size:.875rem}
+#training-catalog label {display:flex;gap:.7rem;align-items:center;padding:.65rem;background:#8baabc14;border-radius:9px;overflow-wrap:anywhere}
+#training-catalog input {width:18px;height:18px;flex:none;accent-color:#08796c}
+#training-catalog span {margin-left:auto;font-size:.8rem}
+.dark #diseaseModal #disease-name-help,.dark .catalog-editor small {color:#becfe3}
+.dark #catalog-settings label:has(#catalog-enable:checked) {background:#103e40;color:#8be5d7}
+@media(max-width:520px){
+ #diseaseModal > div:first-child > div {padding:13px 15px}
+ .catalog-basis {grid-template-columns:1fr}
+ #training-catalog label {flex-wrap:wrap}
+}

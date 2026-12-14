@@ -47,7 +47,7 @@
     <link rel="stylesheet" href="assets/css/shared/portal-responsive.css?v=20261120-loading">
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
     <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261214-test-plot" />
-      <link rel="stylesheet" href="assets/css/shared/planning.css?v=20261214-expand">
+      <link rel="stylesheet" href="assets/css/shared/planning.css?v=20261214-catalog">
     <link rel="stylesheet" href="assets/css/shared/referral-review.css?v=20261214-readings">
 </head>
   <body class="hi-portal hi-role-readable hi-clinical-readable h-screen flex overflow-hidden antialiased selection:bg-emerald-500/30 bg-slate-100 dark:bg-neutral-950">
@@ -313,7 +313,7 @@
               <div id="mho-map-filters" class="case-heatmap-filters" role="group" aria-label="Filter case map">
                 <label>Year<select id="mho-map-year" data-map-filter="year" disabled></select></label>
                 <label>Month<select id="mho-map-month" data-map-filter="month" disabled></select></label>
-                <label>Disease<select id="mho-map-disease" data-map-filter="disease" disabled><option value="all">All 10 study diseases</option></select></label>
+                <label>Disease<select id="mho-map-disease" data-map-filter="disease" disabled><option value="all">All monitored diseases</option></select></label>
                 <label>Barangay<select id="mho-map-barangay" data-map-filter="barangay" disabled><option value="all">All barangays</option></select></label>
               </div>
               <div class="case-map-views" role="group" aria-label="Map display">
@@ -602,10 +602,10 @@
     <script src="assets/js/shared/app.js"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
-    <script src="assets/js/shared/case-heatmap.js?v=20261212-p1"></script>
+    <script src="assets/js/shared/case-heatmap.js?v=20261214-catalog"></script>
     <script src="assets/js/mho/mho-insights.js?v=20261118-month-any-year"></script>
     <script src="assets/js/shared/patient-referrals.js?v=20261214-readings"></script>
-    <script src="assets/js/mho/mho-walkins.js?v=20261214-compare"></script>
+    <script src="assets/js/mho/mho-walkins.js?v=20261214-catalog"></script>
     <div id="mho-cursor-tooltip" aria-hidden="true"></div>
     <script src="assets/js/mho/mho-disease-review.js?v=20261115-review-refresh"></script>
     <script src="assets/js/shared/patient-case-download.js?v=20261120-placeholder"></script>
@@ -626,7 +626,7 @@
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/shared/dataset-analytics.js?v=20261113-dataset"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261212-p1"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261214-actions"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261214-catalog"></script>
   </body>
 </html>
 

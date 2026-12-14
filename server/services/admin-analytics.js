@@ -230,12 +230,14 @@ function createAdminAnalytics(db, operational, { directory = storage, now = () =
         };
     }
 
+    const additional=()=>operational.activeExtras?.()??[];
     async function map({ period, disease = 'all', barangay = 'all', source = 'auto' }) {
         month(period);
         const periods = mapPeriods();
+        const extra=await additional();
         const range = source === 'auto' ? {first:periods.study.first, last:periods.operational.last} : periods[source];
         if (!['auto', 'study', 'operational'].includes(source) || period < range.first || period > range.last ||
-            (disease !== 'all' && !DISEASES.includes(disease)) ||
+            (disease !== 'all' && !DISEASES.includes(disease) && !extra.includes(disease)) ||
             (barangay !== 'all' && !BARANGAYS.includes(barangay))) throw fail('Choose a supported data source, month, disease and barangay.');
         const historicalPeriod = source === 'study' || (source === 'auto' && period < periods.operational.first);
         const syntheticExtension = source === 'study' && period >= periods.operational.first;
@@ -249,8 +251,8 @@ function createAdminAnalytics(db, operational, { directory = storage, now = () =
                     counts, status: rows.length ? (syntheticExtension ? 'Synthetic study counts' : 'Historical study counts') : 'Missing' };
             });
         } else {
-            const reports = await operational.reports(period).catch(error => {
-                if (error.code === 'ER_NO_SUCH_TABLE') return operational.recorded(period);
+            const reports = await operational.reports(period,db,extra).catch(error => {
+                if (error.code === 'ER_NO_SUCH_TABLE') return operational.recorded(period,db,extra);
                 throw error;
             });
             rows = reports.map(report => {
@@ -269,7 +271,7 @@ function createAdminAnalytics(db, operational, { directory = storage, now = () =
 
     return {
         datasets, preview, save, map,
-        mapOptions: () => ({ diseases: DISEASES, barangays: BARANGAYS, current: latest(), periods: mapPeriods() }),
+        mapOptions: async () => ({ diseases: [...DISEASES,...await additional()], barangays: BARANGAYS, current: latest(), periods: mapPeriods() }),
         exportCsv: async () => stringify(loadStudyDataset(), { header: true, columns }),
         template: () => stringify([], { header: true, columns })
     };

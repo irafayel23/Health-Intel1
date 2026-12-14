@@ -6,11 +6,12 @@ function catalogEditor(entry){
       <strong>Monthly case counts per barangay</strong>
       <div class="catalog-pair">${field('moderate','Moderate starts at')}${field('high','High starts at')}</div>
       <output aria-live="polite"></output>
-      <strong>Weekly reference only · optional</strong>
+      <details class="weekly-reference" ${b.weeklyModerate!=null?"open":""}><summary>Weekly reference · optional</summary>
       <div class="catalog-pair">${field('weeklyModerate','Moderate starts at')}${field('weeklyHigh','High starts at')}</div>
-      <label>Effective month<input type="month" data-cut="effective" value="${month}" min="${month}"></label>
-      <label>Source or rationale<input data-cut="source" maxlength="240" placeholder="Document, version or local review basis"></label>
-      <small>Applies to Heat View and forecast planning from the selected month. The latest save for the same month takes precedence. These bands do not determine a diagnosis or change predictions.</small>
+      </details>
+      <div class="catalog-basis"><label>Effective month<input type="month" data-cut="effective" value="${month}" min="${month}"></label>
+      <label>Source or rationale<input data-cut="source" maxlength="240" placeholder="Guideline or local review basis"></label></div>
+      <small>Applies to Heatmap and forecast planning from this month. Saving again for the same month replaces the cutoffs. Forecast values stay unchanged.</small>
       ${entry.history?.length?`<details><summary>Threshold history (${entry.history.length})</summary>${entry.history.map(v=>`<p><b>${escapeText(v.effective)}</b> · Monthly ${v.moderate} / ${v.high} · Weekly ${v.weeklyModerate==null?'—':v.weeklyModerate+' / '+v.weeklyHigh}<br>${escapeText(v.source)} · ${escapeText(v.author||'Proposed default')}</p>`).join('')}</details>`:''}
     </section>`;
 }
@@ -45,7 +46,7 @@ function bindCatalogEditor(host){
         }catch(e){
             output.className='catalog-prompt';
             output.textContent=!editor.querySelector('[data-cut="moderate"]').value||!editor.querySelector('[data-cut="high"]').value
-                ?'Enter both monthly cutoffs to preview the three ranges.':e.message;
+                ?'Enter both cutoffs to preview low, moderate and high ranges.':e.message;
         }
     };
     editor.oninput();

@@ -427,6 +427,9 @@
             updateAge();visitFields();scheduleMatches();
             draftEdited=false;
         }
+        if(!draftEdited){
+            try{await loadOptions();}catch(error){optionsFailed(error);}
+        }
         window.HealthIntelModal.open(modal);
         showStep(step,true);
     }
@@ -441,7 +444,7 @@
         const current=++openVersion;
         if(!await canReplaceDraft('Open referral')||current!==openVersion||isSaving)return;
         try {
-            if(!optionsReady)await loadOptions();
+            await loadOptions();
             if(current!==openVersion||isSaving)return;
             activeReferral=null;returnCase=null;
             form.reset();patientPicker.reset();

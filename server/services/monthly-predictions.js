@@ -31,8 +31,29 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
  function verifyEngine(){const runtime=JSON.parse(fs.readFileSync(path.join(PORTABLE,'runtime-manifest.json'),'utf8'));for(const [name,digest]of Object.entries(runtime)){if(crypto.createHash('sha256').update(fs.readFileSync(path.join(PORTABLE,name))).digest('hex')!==digest)throw D.fail('The portable runtime failed verification.',503);}for(const [name,digest] of Object.entries(frozen)){if(crypto.createHash('sha256').update(fs.readFileSync(path.join(engine,name))).digest('hex')!==digest)throw D.fail('The operational SARIMA policy files failed verification.',503);}}
  async function locked(work){const c=await db.getConnection();try{const [[r]]=await c.query("SELECT GET_LOCK('health_intel_monthly_predictions',0) AS acquired");if(!r.acquired)throw D.fail('Another monthly update is being prepared. Try again shortly.',409);try{return await work(c);}finally{await c.query("SELECT RELEASE_LOCK('health_intel_monthly_predictions')");}}finally{c.release();}}
  const monthRows=(value,c=db)=>readMonthlyCases(c,value);
- async function recorded(value){const rows=await monthRows(value);return D.BARANGAYS.map(barangay=>D.summarize(rows,barangay));}
- async function reports(value,c=db){const rows=await monthRows(value,c),[saved]=await c.execute('SELECT barangay,digest,confirmed_by,confirmed_at FROM prediction_month_reports WHERE month=?',[value]);return D.BARANGAYS.map(b=>{const current=D.summarize(rows,b),record=saved.find(r=>r.barangay===b);return {...current,confirmed:!!record&&record.digest===current.digest,stale:!!record&&record.digest!==current.digest,confirmed_by:record?.confirmed_by||null,confirmed_at:record?.confirmed_at||null};});}
+ async function activeExtras(c=db){
+  const [rows]=await c.execute("SELECT name FROM disease_registry WHERE is_archived=0 AND status='Active' ORDER BY name");
+  return rows.map(r=>r.name).filter(name=>!D.DISEASES.includes(name));
+ }
+ async function eligibility({start,cutoff}){
+  const names=await activeExtras();
+  if(!names.length)return {extra:[]};
+  if(!start||!cutoff)throw D.fail('Choose a reporting range.');
+  const dates=D.months(start,cutoff);
+  D.closed(cutoff,now());
+  let confirmed=0;
+  const seen=new Map(names.map(n=>[n,0]));
+  for(const date of dates){
+   const rows=await reports(date,db,names);
+   if(rows.some(r=>!r.confirmed||r.pending))continue;
+   confirmed++;
+   for(const name of names)if(rows.some(r=>r.counts[name]>0))seen.set(name,seen.get(name)+1);
+  }
+  return {confirmed,months:dates.length,extra:names.map(name=>({name,observed:seen.get(name),
+   eligible:confirmed===dates.length&&confirmed>=45&&seen.get(name)>0}))};
+ }
+ async function recorded(value,c=db,extra=[]){const rows=await monthRows(value,c);return D.BARANGAYS.map(barangay=>D.summarize(rows,barangay,extra));}
+ async function reports(value,c=db,extra=[]){const rows=await monthRows(value,c),[saved]=await c.execute('SELECT barangay,digest,confirmed_by,confirmed_at FROM prediction_month_reports WHERE month=?',[value]);return D.BARANGAYS.map(b=>{const current=D.summarize(rows,b,extra),record=saved.find(r=>r.barangay===b);return {...current,confirmed:!!record&&record.digest===current.digest,stale:!!record&&record.digest!==current.digest,confirmed_by:record?.confirmed_by||null,confirmed_at:record?.confirmed_at||null};});}
  async function uploadedInput(start,cutoff,version,predictionStart){
   if(start<D.DATASET_START)throw D.fail('Choose a month from January 2023 onward.');
   const dates=D.months(start,cutoff);
@@ -53,7 +74,7 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
   return input;
  }
 
- async function inputFor(start,cutoff,c=db,mode='operational',datasetId,requestedStart){
+ async function inputFor(start,cutoff,c=db,mode='operational',datasetId,requestedStart,extra=[]){
   D.closed(cutoff,now());
   if(!['operational',D.MIXED].includes(mode))throw D.fail('Choose a valid training history source.');
   const mixed=mode===D.MIXED;
@@ -68,7 +89,7 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
   const historical=mixed?new Map(loadDataset().map(row=>[[row.Date,row.Barangay,row.Disease].join('|'),row.Cases])):null;
   const liveReports=new Map();
   for(const month of dates.filter(month=>!mixed||month>=D.FIRST_REPORT_MONTH)){
-   const rows=await reports(month,c);
+   const rows=await reports(month,c,extra);
    if(rows.some(row=>!row.confirmed||row.pending))throw Object.assign(D.fail(`Reporting is incomplete or changed for ${month}. Confirm every pilot barangay, including genuinely zero-case reports.`,409),{code:'FORECAST_REPORTS_INCOMPLETE',month,
     confirmed:rows.filter(row=>row.confirmed&&!row.pending).length});
    liveReports.set(month,rows);
@@ -77,7 +98,8 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
    ...(mixed?{historical_dataset_sha256:SOURCE_HASH}:{}),
    ...(predictionStart?{prediction_start:predictionStart}:{}),
    report_digests:[...liveReports].map(([month,rows])=>({month,barangays:rows.map(({barangay,digest})=>({barangay,digest}))})),
-   scopes:D.DISEASES.flatMap(disease=>D.BARANGAYS.map(barangay=>({disease,barangay,history:dates.map(month=>
+   ...(extra.length?{catalog_diseases:extra}:{}),
+   scopes:[...D.DISEASES,...extra].flatMap(disease=>D.BARANGAYS.map(barangay=>({disease,barangay,history:dates.map(month=>
     mixed&&month<D.FIRST_REPORT_MONTH?historical.get([month,barangay,disease].join('|')):
     liveReports.get(month).find(row=>row.barangay===barangay).counts[disease])})))
   };
@@ -124,7 +146,7 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
   try{exitedSuccessfully=read(row.id,'worker-exit.json').succeeded===true;}catch{}
   return finishRun(row.id,exitedSuccessfully,connection);
  }
- async function freshness(input,c=db){try{const current=await inputFor(input.start,input.cutoff,c,input.mode,input.uploaded_dataset_sha256,input.prediction_start);if(!input.forecast_format)delete current.forecast_format;return D.hash(current)===D.hash(input);}catch{return false;}}
+ async function freshness(input,c=db){try{const current=await inputFor(input.start,input.cutoff,c,input.mode,input.uploaded_dataset_sha256,input.prediction_start,input.catalog_diseases);if(!input.forecast_format)delete current.forecast_format;return D.hash(current)===D.hash(input);}catch{return false;}}
  async function list(){const readiness=await probe(python);const [rows]=await db.query('SELECT * FROM prediction_runs ORDER BY created_at DESC LIMIT 30');const result=[];for(const row of rows){const r=await reconcile(row);let progress=null;try{progress=read(row.id,'progress.json');}catch{}let mode,dataset_id,prediction_start;try{const input=read(row.id,'input.json');mode=input.mode;dataset_id=input.uploaded_dataset_sha256;prediction_start=input.prediction_start||(probabilityRequest(row.id)?.managed?D.next(input.target):undefined);}catch{}result.push({...r,progress,mode,dataset_id,prediction_start});}const [[publication]]=await db.query('SELECT * FROM prediction_publications WHERE id=1');return {runs:result,publication,minimum_months:45,source:'Operational database cases only',dataset_history:{start:D.DATASET_START,last_month:'2026-09',first_report_month:D.FIRST_REPORT_MONTH},worker_platform:process.platform==='win32'?'Windows bounded worker':process.platform==='linux'?'Linux cgroup-v2 bounded worker':'Unsupported worker platform',worker_ready:readiness.ready,worker_message:readiness.message||null,python_configured:readiness.ready,diseases:D.DISEASES,barangays:D.BARANGAYS};}
  async function confirm({month,barangay,complete,reports:selection},user){
   D.closed(month,now());
@@ -165,7 +187,9 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
  }
 
  function start(selection,user,{managed=false}={}){return startRun(selection,user,managed);}
- async function startRun({start,cutoff,mode,dataset_id,prediction_start,genuine_history_reviewed},user,managed){
+ async function startRun({start,cutoff,mode,dataset_id,prediction_start,genuine_history_reviewed,catalog_diseases:extra=[],coverage_reviewed},user,managed){
+  D.cohort({catalog_diseases:extra});
+  if(extra.length&&(dataset_id||mode!=='operational'||coverage_reviewed!==true||genuine_history_reviewed!==true))throw D.fail('Confirm continuous reporting and genuine zeros for each additional disease.');
   const workflow=managed&&(!mode||mode==='operational')&&!dataset_id;
   if(workflow&&cutoff!==H.shift(D.currentMonth(now()),-1)){
    throw D.fail('Use the latest completed Philippine reporting month for an operational update.',409);
@@ -188,7 +212,12 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
    await c.beginTransaction();
    let run;
    try{
-    const input=await inputFor(start,cutoff,c,mode,dataset_id,prediction_start);
+    if(extra.length){
+     const active=await activeExtras(c);
+     if(extra.some(name=>!active.includes(name)))throw D.fail('Select active catalog diseases only.');
+    }
+    const input=await inputFor(start,cutoff,c,mode,dataset_id,prediction_start,extra);
+    if(extra.some(name=>!input.scopes.some(scope=>scope.disease===name&&scope.history.some(n=>n>0))))throw D.fail('Additional diseases need recorded cases in the selected period.');
     const digest=D.hash(input);
     if(!dataset_id){
      const statuses=['ready','published'];
@@ -437,9 +466,9 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
   if(!displayed.some(h=>Object.values(v.result.views).some(view=>Number.isFinite(view.production[h]?.prediction))))throw D.fail('No accepted SARIMA prediction is available in the review window.',409);
   if(row.status==='ready'&&probabilityRequest(row.id)?.managed&&['queued','calculating'].includes((await probabilityReview(row,v)).status))throw D.fail('Wait for automatic COM-Poisson calibration to finish before publishing.',409);if(!await freshness(v.input,c))throw D.fail('Monthly records changed. Reconfirm the affected reports and prepare a new version.',409);const packet=row.status==='ready'?probabilityPacket(row,v):null;const digest=packet?D.hash(packet):null;if(digest&&D.currentMonth(now())!==v.input.target)throw D.fail('The target month changed. Prepare a current version before publishing probabilities.',409);if(row.status==='ready'&&digest!==probability_sha256)throw D.fail('COM-Poisson probability preparation changed. Review the candidate again before publishing.',409);const [[prior]]=await c.query('SELECT run_id FROM prediction_publications WHERE id=1 FOR UPDATE');await c.execute('UPDATE prediction_publications SET run_id=?,published_by=?,published_at=CURRENT_TIMESTAMP WHERE id=1',[row.id,user.system_id]);await c.execute("UPDATE prediction_runs SET status='published',first_published_epoch=COALESCE(first_published_epoch,?) WHERE id=?",[Math.floor(now().getTime()/1000),row.id]);await createSystemAudit(c).record(user,'Predictions Published',{summary:'Verified operational prediction version selected',target_type:'Prediction version',target_id:row.id,previous_run_id:prior.run_id,...(digest?{probability_sha256:digest}:{}),outcome:'Succeeded'});await c.commit();return {run_id:row.id,previous_run_id:prior.run_id};}catch(e){await c.rollback();throw e;}});}
  async function published(){const [[p]]=await db.query('SELECT * FROM prediction_publications WHERE id=1');if(!p?.run_id)throw Object.assign(D.fail('No operational prediction version is published. Complete and confirm operational reporting history first. The demonstration remains separate.',409),{code:'OPERATIONAL_PREDICTIONS_UNPUBLISHED'});const row=await getRun(p.run_id);if(row.status!=='published'||!row.output_hash)throw D.fail('The selected publication is unavailable.',503);verifyEngine();const v=verified(row);if(v.input.mode!=='operational')throw D.fail('The selected publication is unavailable.',503);return {...v,row,publication:p};}
- async function options(){const v=await published();return {diseases:D.DISEASES,barangays:D.BARANGAYS,context:v.result.context,overall:v.result.overall,provenance:{mode:'verified_operational_monthly_snapshot',synthetic:false,retraining:false,version:v.row.id,dataset_sha256:v.row.input_hash},current_data_matches:await freshness(v.input)};}
- async function forecast(query){if(!D.DISEASES.includes(query.disease)||!D.BARANGAYS.includes(query.barangay)||!['80_20','70_30',undefined].includes(query.protocol)||!['1',undefined].includes(query.horizon))throw D.fail('Choose one pilot disease and barangay for a one-month prediction.');const v=await published(),view=v.result.views[query.disease+'\0'+query.barangay];return {context:v.result.context,view,experimental_probability:await publishedProbability(v,view),selection:{disease:query.disease,barangay:query.barangay,protocol:query.protocol||'80_20',horizon:'1'},overall:v.result.overall,provenance:{mode:'verified_operational_monthly_snapshot',synthetic:false,version:v.row.id,dataset_sha256:v.row.input_hash,sarima_output_sha256:v.row.output_hash,sarima_policy_sha256:v.input.policy_sha256},loaded_saved_results:true,retrained:false,current_data_matches:await freshness(v.input)};}
- async function outcomes(run){const row=await getRun(run);if(row.status!=='published')throw D.fail('Only predictions published before outcomes were available can be assessed.',409);const v=verified(row),target=v.input.target;D.closed(target,now());if(!row.first_published_epoch||Number(row.first_published_epoch)>=Date.parse(D.next(target)+'-01T00:00:00+08:00')/1000)throw D.fail('This version was not published before the target month ended. It cannot be reported as a forward-issued prediction.',409);const actual=await reports(target);if(actual.some(x=>!x.confirmed||x.pending))throw D.fail('Confirm the target month reporting before assessing prediction errors.',409);const rows=Object.values(v.result.views).map(s=>({disease:s.disease,barangay:s.barangay,actual:actual.find(x=>x.barangay===s.barangay).counts[s.disease],prediction:s.production['1'].prediction,actual_model:s.production['1'].actual_model}));return {target,run_id:row.id,evaluation_type:Number(row.first_published_epoch)<Date.parse(target+'-01T00:00:00+08:00')/1000?'issued_before_target_month':'issued_during_target_month_not_full_month_independent_validation',metrics:require('./seasonal6200-sarima-demo').metrics(rows),rows};}
+ async function options(){const v=await published();return {diseases:D.cohort(v.input),barangays:D.BARANGAYS,context:v.result.context,overall:v.result.overall,provenance:{mode:'verified_operational_monthly_snapshot',synthetic:false,retraining:false,version:v.row.id,dataset_sha256:v.row.input_hash},current_data_matches:await freshness(v.input)};}
+ async function forecast(query){const v=await published();if(!D.cohort(v.input).includes(query.disease)||!D.BARANGAYS.includes(query.barangay)||!['80_20','70_30',undefined].includes(query.protocol)||!['1',undefined].includes(query.horizon))throw D.fail('Choose one pilot disease and barangay for a one-month prediction.');const view=v.result.views[query.disease+'\0'+query.barangay];return {context:v.result.context,view,experimental_probability:await publishedProbability(v,view),selection:{disease:query.disease,barangay:query.barangay,protocol:query.protocol||'80_20',horizon:'1'},overall:v.result.overall,provenance:{mode:'verified_operational_monthly_snapshot',synthetic:false,version:v.row.id,dataset_sha256:v.row.input_hash,sarima_output_sha256:v.row.output_hash,sarima_policy_sha256:v.input.policy_sha256},loaded_saved_results:true,retrained:false,current_data_matches:await freshness(v.input)};}
+ async function outcomes(run){const row=await getRun(run);if(row.status!=='published')throw D.fail('Only predictions published before outcomes were available can be assessed.',409);const v=verified(row),target=v.input.target;D.closed(target,now());if(!row.first_published_epoch||Number(row.first_published_epoch)>=Date.parse(D.next(target)+'-01T00:00:00+08:00')/1000)throw D.fail('This version was not published before the target month ended. It cannot be reported as a forward-issued prediction.',409);const actual=await reports(target,db,v.input.catalog_diseases);if(actual.some(x=>!x.confirmed||x.pending))throw D.fail('Confirm the target month reporting before assessing prediction errors.',409);const rows=Object.values(v.result.views).map(s=>({disease:s.disease,barangay:s.barangay,actual:actual.find(x=>x.barangay===s.barangay).counts[s.disease],prediction:s.production['1'].prediction,actual_model:s.production['1'].actual_model}));return {target,run_id:row.id,evaluation_type:Number(row.first_published_epoch)<Date.parse(target+'-01T00:00:00+08:00')/1000?'issued_before_target_month':'issued_during_target_month_not_full_month_independent_validation',metrics:require('./seasonal6200-sarima-demo').metrics(rows),rows};}
  async function overview(barangay, version, {live=false}={}){
   let v;
   if(version){
@@ -507,7 +536,7 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
    if(horizon>1&&!v.result.context.horizons){targets.push({target,horizon,status:'unavailable',rows:[]});continue;}
    if(target>=D.currentMonth(now())){targets.push({target,horizon,status:'month_open',rows:[]});continue;}
    const forecast=Object.values(v.result.views).map(view=>({disease:view.disease,barangay:view.barangay,horizon,prediction:view.production[horizon]?.prediction??null}));
-   const outcome=H.outcomesFor(target,forecast,await reports(target),issued);
+   const outcome=H.outcomesFor(target,forecast,await reports(target,db,v.input.catalog_diseases),issued);
    const previousYear=H.shift(target,-12);
    const matched=[];
    for(const entry of outcome.rows){
@@ -530,6 +559,6 @@ function createMonthlyPredictions(db,{directory=DIRECTORY,engine=ENGINE,python=p
 
  const calendarMonth=()=>D.currentMonth(now());
  async function publicationStatus(){const [[p]]=await db.query('SELECT run_id FROM prediction_publications WHERE id=1');return {publication:p?.run_id?{run_id:p.run_id}:null};}
- return {reports,recorded,confirm,start,startCalibrationRecovery,calendarMonth,list,review,prepareProbability,publish,options,forecast,outcomes,publicationStatus,overview,publicationVersions,compareIssued};
+ return {eligibility,activeExtras,reports,recorded,confirm,start,startCalibrationRecovery,calendarMonth,list,review,prepareProbability,publish,options,forecast,outcomes,publicationStatus,overview,publicationVersions,compareIssued};
 }
 module.exports={migrateMonthlyPredictions,createMonthlyPredictions,probeWorker};

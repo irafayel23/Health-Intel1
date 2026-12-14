@@ -37,7 +37,7 @@
       <script src="assets/js/shared/date-format.js"></script>
     <script defer src="assets/js/shared/daily-submissions.js?v=20261201-report-preview"></script>
     <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261214-test-plot" />
-      <link rel="stylesheet" href="assets/css/shared/planning.css?v=20261214-expand">
+      <link rel="stylesheet" href="assets/css/shared/planning.css?v=20261214-catalog">
     <link rel="stylesheet" href="assets/css/shared/referral-review.css?v=20261212-p3">
 </head>
   <body class="hi-portal hi-role-readable">
@@ -281,7 +281,7 @@
                   <p>Manage consultation choices and monthly cutoffs for Heat View and forecast planning.</p>
                 </div>
                 <button type="button" onclick="openDiseaseModal()" class="admin-add-disease">
-                  <i data-lucide="plus-circle" class="admin-add-disease-icon" aria-hidden="true"></i> Add Disease Name
+                  <i data-lucide="plus-circle" class="admin-add-disease-icon" aria-hidden="true"></i> Add disease
                 </button>
               </header>
               <div class="admin-list-body">
@@ -332,7 +332,7 @@
                 <div id="aa-map-filters" class="case-heatmap-filters" role="group" aria-label="Filter case map">
                   <label>Year<select id="aa-map-year" data-map-filter="year" disabled></select></label>
                   <label>Month<select id="aa-map-month" data-map-filter="month" disabled></select></label>
-                  <label>Disease<select id="aa-map-disease" data-map-filter="disease" disabled><option value="all">All 10 study diseases</option></select></label>
+                  <label>Disease<select id="aa-map-disease" data-map-filter="disease" disabled><option value="all">All monitored diseases</option></select></label>
                   <label>Barangay<select id="aa-map-barangay" data-map-filter="barangay" disabled><option value="all">All barangays</option></select></label>
                 </div>
                 <div class="case-map-views" role="group" aria-label="Map display">
@@ -443,6 +443,7 @@
                           <option value="" disabled selected>Choose an uploaded dataset</option>
                         </select></div>
                         <div id="monthly-schedule" class="monthly-schedule">
+                          <section id="training-catalog" hidden aria-label="Additional monitored diseases"></section>
                           <p id="monthly-history-description" hidden></p>
                           <div class="admin-monthly-fields">
                             <div id="monthly-start-field" hidden><div class="aa-help-heading"><label for="monthly-start" id="monthly-start-label">History starts</label><button type="button" class="aa-help-button" data-aa-help="start" aria-label="About history starts" aria-haspopup="dialog">i</button></div><input id="monthly-start" type="month" aria-describedby="monthly-range-help" required></div>
@@ -708,14 +709,14 @@
     <div id="diseaseModal" role="dialog" aria-modal="true" aria-labelledby="disease-modal-title" tabindex="-1" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden">
       <div class="bg-white dark:bg-slate-900 rounded-xl shadow-xl w-full max-w-md overflow-hidden border border-slate-200 dark:border-slate-700">
         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-800">
-          <h3 id="disease-modal-title" class="font-bold text-slate-800 dark:text-slate-100 text-lg flex items-center gap-2"><i data-lucide="plus-circle" class="w-5 h-5 text-brandBlue"></i> Add Disease Name</h3>
+          <h3 id="disease-modal-title" class="font-bold text-slate-800 dark:text-slate-100 text-lg flex items-center gap-2"><i data-lucide="plus-circle" class="w-5 h-5 text-brandBlue"></i> Add disease</h3>
           <button aria-label="Close disease form" onclick="closeModal('diseaseModal')" class="text-slate-600 dark:text-slate-300 hover:text-slate-600 transition-colors"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <div class="p-6 flex flex-col gap-4 bg-white dark:bg-slate-900">
           <div>
             <label for="new_disease_name" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-2">Disease Name *</label>
             <input type="text" id="new_disease_name" required maxlength="255" aria-describedby="disease-name-help disease-form-error" data-modal-initial-focus class="w-full px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 focus:outline-none focus:ring-2 focus:ring-brandBlue/50 focus:border-brandBlue transition-all text-slate-700 dark:text-slate-100 bg-white dark:bg-slate-800" placeholder="Enter an approved disease name" />
-            <p id="disease-name-help" class="mt-2 text-sm text-slate-600 dark:text-slate-300">Use a clear, consistent disease name. It will be available in BHW and MHO consultation forms.</p>
+            <p id="disease-name-help" class="mt-2 text-sm text-slate-600 dark:text-slate-300">Available in consultations and Heatmap after saving. Forecasts require confirmed history and publication.</p>
             <p id="disease-form-error" role="alert" class="mt-2 text-sm text-red-700 dark:text-red-300" hidden></p>
           </div>
           <div id="catalog-settings"></div>
@@ -724,7 +725,7 @@
         </div>
         <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-3">
           <button onclick="closeModal('diseaseModal')" class="px-5 py-2.5 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600 transition-colors">Cancel</button>
-          <button id="disease-save-button" onclick="saveNewDisease()" class="px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 shadow-sm transition-colors flex items-center gap-2 disabled:opacity-50"><i data-lucide="save" class="w-4 h-4"></i> Add Disease Name</button>
+          <button id="disease-save-button" onclick="saveNewDisease()" class="px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 shadow-sm transition-colors flex items-center gap-2 disabled:opacity-50"><i data-lucide="save" class="w-4 h-4"></i> Add disease</button>
         </div>
       </div>
     </div>
@@ -736,20 +737,20 @@
     <script src="assets/js/shared/account-settings.js?v=20261129-password-visibility"></script>
     <script src="assets/js/shared/role-overview.js?v=20261206-training-tabs"></script>
     <script src="assets/js/admin/admin-shell.js?v=20261125-polish"></script>
-    <script src="assets/js/admin/operational-monthly.js?v=20261206-reporting-month"></script>
+    <script src="assets/js/admin/operational-monthly.js?v=20261214-catalog"></script>
     <script src="assets/js/admin/monthly-submissions.js?v=20261209-current-month"></script>
     <script src="assets/js/shared/map-details.js?v=20261123-map-periods"></script>
     <script src="assets/js/shared/map-fullscreen.js?v=20261124-admin-fullscreen"></script>
-    <script src="assets/js/shared/case-heatmap.js?v=20261212-p1"></script>
+    <script src="assets/js/shared/case-heatmap.js?v=20261214-catalog"></script>
     <script src="assets/js/admin/admin-analytics.js?v=20261208-prediction-management"></script>
     <script src="assets/js/admin/admin-records.js?v=20261204-admin-case-page-size"></script>
-    <script src="assets/js/admin/catalog-editor.js?v=20261212-p3"></script>
-    <script src="assets/js/admin/admin-registry.js?v=20261212-p1"></script>
+    <script src="assets/js/admin/catalog-editor.js?v=20261214-catalog"></script>
+    <script src="assets/js/admin/admin-registry.js?v=20261214-catalog"></script>
     <script src="assets/js/admin/admin-audit.js?v=20261204-admin-datasets"></script>
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261212-p1"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261214-actions"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261214-catalog"></script>
   </body>
 </html>
 
