@@ -1333,7 +1333,13 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 leaders.length + ' barangays tied';
             const detail = total === 0 ? 'All 7 barangays' : format(highest) + ' expected ' + cases(highest) +
                 ' · ' + share(highest) + (leaders.length > 1 ? ' each' : ' of total');
-            return {label, detail, entries, share, format, total};
+            const countLabel = total === 0 ? 'All 7 barangays' :
+                format(highest) + ' expected ' + cases(highest) + (leaders.length > 1 ? ' each' : '');
+            const content = '<span class="rank-place">' + esc(label) + '<small>' + esc(countLabel) + '</small></span>' +
+                (total ? '<span class="rank-share" title="Share of the disease forecast across all 7 barangays">' +
+                    esc(share(highest)) + '</span>' : '') +
+                '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            return {label, detail, entries, share, format, total, content};
         }
 
         function compareBarangays(name, button) {
@@ -1389,8 +1395,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                         '>' + (value == null ? unavailable : cell(name, place, index, fmt(value))) + '</span>'),
                     changeLabel === '—' ? unavailable : changeLabel,
                     ...(place === all ? [comparison ? diseaseButton(
-                        '<span>' + esc(comparison.label) + ' <span aria-hidden="true">›</span></span><small>' + esc(comparison.detail) + '</small>',
-                        'compare', 'forecast-leader', comparison.label + ', ' + comparison.detail + '. Compare all barangays for ' + name
+                        comparison.content, 'compare', 'rank-compare', comparison.label + ', ' + comparison.detail + '. Compare all barangays for ' + name
                     ) : unavailable] : []),
                     diseaseButton('Model details', 'details', 'prediction-breakdown-details', 'Model details for ' + name)
                 ];
@@ -1410,9 +1415,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 '<aside id="detailsBox" class="prediction-model-sidebar" tabindex="-1" aria-label="Model details"' + (detailsVisible ? '' : ' hidden') + '></aside></div></article>' +
                 forecastFindings(selected, place, month) + overviewPerformance() + '<article class="prediction-compact-breakdown">' +
                 sectionHeading('Disease breakdown by month','<button id="sort" class="prediction-action">Sort by ' + (sort ? 'name' : 'estimate') + '</button>') +
-                '<p class="prediction-section-context">' + esc(place) + ' · Select a disease to update the chart. ' + (place === all ? 'Select the highest forecast to compare all 7 barangays. ' : '') + 'Trends show the last six months of ' +
+                '<p class="prediction-section-context">' + esc(place) + ' · Select a disease to update the chart. ' + (place === all ? 'Select a top barangay to compare all 7. Percentages in that column show each leader’s share of the disease forecast. ' : '') + 'Trends show the last six months of ' +
                 (studyHistory ? 'study history' : 'recorded counts') + ' (solid) and the predictions (dashed).</p>' +
-                htmlTable(['Disease', 'Trend', ...captions, 'Vs. ' + monthLabel(priorMonth), ...(place === all ? ['Highest forecast · ' + monthLabel(active.target)] : []), 'Details'],
+                htmlTable(['Disease', 'Trend', ...captions, 'Vs. ' + monthLabel(priorMonth), ...(place === all ? ['Top barangay · ' + monthLabel(active.target)] : []), 'Details'],
                     breakdown, {region:'Monthly prediction breakdown', currentRow:breakdownNames.indexOf(selected)}) +
                 '<p class="note">Case estimates are rounded for display. The year-over-year change uses the unrounded estimate for ' +
                 monthLabel(active.target) + '. A dash indicates an unavailable value or a zero prior-year count for the comparison.</p></article>';
