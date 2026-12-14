@@ -454,16 +454,27 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         return section;
     }
 
-    function seriesChart(container, dates, series, { split = dates.length, selected = -1, missingIndex = -1, intervals = [], intervalLevel = 80, formatCount = value => number(value, 4), annotate = false, pairedTests = false, onSelect } = {}) {
+    function seriesChart(container, dates, series, { split = dates.length, selected = -1, missingIndex = -1, intervals = [], intervalLevel = 80, formatCount = value => number(value, 4), annotate = false, pairedTests = false, matchedMonths = null, onSelect } = {}) {
         const width = Math.max(235, Math.floor(container.clientWidth));
         const height = annotate
             ? Math.min(460, Math.max(300, Math.round(width * .43)))
             : container.classList.contains('prediction-performance-chart') ? 222 : Math.min(390, Math.max(268, Math.round(width * .31)));
         const left = 33, right = width - 22, top = annotate ? 35 : 20, bottom = height - 40;
-        const max = Math.max(4, ...series.flatMap(line => line.values), ...intervals.flatMap(value => value || []));
-        const step = Math.ceil(max / 4);
+        const max = Math.max(4, ...series.flatMap(line => line.values).filter(Number.isFinite), ...intervals.flatMap(value => value || []));
+        let lower = 0, step = Math.ceil(max / 4);
+        if (matchedMonths) {
+            const finite = series.flatMap(line => line.values).filter(Number.isFinite);
+            if (finite.length) {
+                const min = Math.min(...finite), peak = Math.max(...finite);
+                const pad = Math.max(0.5, (peak - min) * .1);
+                const floor = Math.max(0, min - pad);
+                const unit = peak - floor >= 30 ? 5 : 1;
+                lower = Math.floor(floor / unit) * unit;
+                step = Math.max(unit, Math.ceil((peak + pad - lower) / (4 * unit)) * unit);
+            }
+        }
         const x = index => left + index * (right - left) / Math.max(1, dates.length - 1);
-        const y = value => bottom - value / (step * 4) * (bottom - top);
+        const y = value => bottom - (value - lower) / (step * 4) * (bottom - top);
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
         svg.setAttribute('aria-label', container.getAttribute('aria-label'));
@@ -508,10 +519,16 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const radius = Math.min(10, (right - left) / Math.max(1, dates.length - 1) / 2);
             mark('rect', { x: x(missingIndex) - radius, y: top, width: radius * 2, height: bottom - top, class: 'prediction-missing-band' });
         }
+        if (matchedMonths) matchedMonths.forEach((matched, i) => {
+            if (matched) return;
+            const start = Math.max(left, x(i) - spacing / 2);
+            const end = Math.min(right, x(i) + spacing / 2);
+            mark('rect', {x:start, y:top, width:end-start, height:bottom-top, class:'test-month-gap'});
+        });
         for (let i = 0; i <= 4; i++) {
-            const tick = y(i * step);
+            const tick = y(lower + i * step);
             mark('line', { x1: left, x2: right, y1: tick, y2: tick, class: 'prediction-gridline' });
-            mark('text', { x: left - 7, y: tick + 4, 'text-anchor': 'end' }, String(i * step));
+            mark('text', { x: left - 7, y: tick + 4, 'text-anchor': 'end' }, String(lower + i * step));
         }
         intervals.forEach((interval, i) => {
             if (!interval?.every(Number.isFinite)) return;
@@ -540,6 +557,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 const values = series.filter(other => index !== other.bridge && Number.isFinite(other.values[index]))
                     .map(other => other.label +
                         ' · ' + formatCount(other.values[index]) + ' cases');
+                if (matchedMonths && !matchedMonths[index]) values.push('Incomplete comparison · excluded from scoring');
                 if (index === missingIndex) values.push('Actual report unavailable');
                 const interval = intervals[index - split];
                 if (line.className === 'predicted' && interval?.every(Number.isFinite)) {
@@ -581,8 +599,13 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         }
         const last = dates.length - 1;
         // Reserve space for prediction labels before adding historical ticks.
+        if (matchedMonths && dates.length && spacing >= 34) {
+            dates.forEach((date,i) => mark('text', {x:x(i), y:bottom+20, 'text-anchor':'middle'}, monthLabel(date).split(' ')[0]));
+            mark('text', {x:left,y:12}, 'Cases');
+            mark('text', {x:right,y:12,'text-anchor':'end'}, [...new Set(dates.map(d => d.slice(0,4)))].join('–'));
+        }
         let next = Infinity;
-        for (let i = last; i >= 0; i--) {
+        for (let i = matchedMonths && spacing >= 34 ? -1 : last; i >= 0; i--) {
             if (next - x(i) < (i === last - 1 ? 75 : 58)) continue;
             if (i < split && i !== split - 1 && i !== 0 && i % Math.max(1, Math.ceil(split / 4)) !== 0) continue;
             mark('text', { x: x(i), y: bottom + 23, 'text-anchor': i === last ? 'end' : i === 0 ? 'start' : 'middle' },
@@ -726,12 +749,12 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 const results = usesMhoLayout ? scopedBenchmarkRows(overviewDisease(), place, horizon)
                     : scopes(disease, analysisPlace())[0]?.performance.find(item => item.horizon === horizon)?.rows || [];
                 if (!results.length) return;
-                const values = key => results.map(row => !usesMhoLayout || isMatched(row) ? row[key] : null);
+                const values = key => results.map(row => Number.isFinite(row[key]) ? row[key] : null);
                 seriesChart(performancePlot, results.map(item => item.target), [
                     { label: usesMhoLayout && studyHistory ? 'Study count' : 'Recorded count', values: values('actual'), className: 'recorded' },
                     { label: 'SARIMA test prediction', values: values('prediction'), className: 'predicted' },
                     ...(usesMhoLayout ? [{ label: 'Same month last year', values: values('seasonal'), className: 'seasonal' }] : [])
-                ]);
+                ], {matchedMonths: usesMhoLayout ? results.map(isMatched) : null});
             }
         }
         function bars(items, value, button, highlightLeader = false, scale = Math.max(0, ...items.map(value))) {
@@ -1683,10 +1706,13 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 performanceFinding(matched, horizon) +
                 '<div class="prediction-benchmark-workspace"><section><h3>Predicted versus observed</h3><p class="prediction-section-context">' +
                 esc(selected) + ' · ' + esc(place) + ' · ' + leadLabel(horizon) + '</p>' +
-                (scopedMatched.length ? '<div class="prediction-benchmark-plot"><div class="legend"><span class="prediction-history-key">' + observedLabel +
+                (results.some(row => [row.actual,row.prediction,row.seasonal].some(Number.isFinite)) ? '<div class="prediction-benchmark-plot"><div class="legend"><span class="prediction-history-key">' + observedLabel +
                 '</span><span class="prediction-sarima-key">SARIMA</span><span class="prediction-baseline-key">Same month last year</span></div>' +
-                '<div id="performancePlot" class="prediction-plot prediction-performance-chart" aria-label="Historical case counts, SARIMA predictions and same month last year"></div></div>' :
-                '<p class="note">A test month needs observed counts and all three estimates to appear on the chart.</p>') +
+                '<div id="performancePlot" class="prediction-plot prediction-performance-chart" aria-label="Historical case counts, SARIMA predictions and same month last year"></div>' +
+                '<div class="test-coverage"><strong>' + scopedMatched.length + ' of ' + results.length + ' months scored</strong>' +
+                (results.length > scopedMatched.length ? '<span>Shaded months have incomplete comparisons. Only available values are shown.</span>' : '') +
+                '</div></div>' :
+                '<p class="note">No test values are available for this selection.</p>') +
                 '</section><section><h3>Monthly test results</h3><p class="prediction-section-context">' + assessment + '</p>' +
                 (results.length ? monthly : '') + (results.length > scopedMatched.length ? '<p class="note">A dash marks an unavailable value. The comparison uses months with all four values.</p>' : '') +
                 '</section></div></article>';
