@@ -137,7 +137,9 @@
             const change=row.querySelector('output');
             reference.hidden=change.hidden=!readings;
             const original=readings?.[key];
-            reference.lastElementChild.textContent=!readings?'':original==null||original===''?'Unavailable':original+' '+unit;
+            const available=original!=null&&original!=='';
+            reference.querySelector('strong').textContent=!readings?'':available?String(original):'Unavailable';
+            reference.querySelector('small').textContent=available?' '+unit:'';
             change.lastElementChild.textContent=readings?measurementChange(original,input.value,limits,unit):'';
         }
     }
@@ -149,7 +151,7 @@
             const ref=document.createElement('div');
             ref.className='ref-value';
             ref.id='ref-'+id;
-            ref.innerHTML='<span>BHW reading </span><strong></strong>';
+            ref.innerHTML='<span>BHW reading </span><strong></strong><small></small>';
             const caption=document.createElement('span');
             caption.className='reading-entry-label';
             caption.textContent='MHO reading';

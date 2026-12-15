@@ -205,6 +205,15 @@
 }
 #assessment-readings.compare-readings output{grid-area:1/4;color:var(--delta);font-size:.9rem}
 #assessment-readings.compare-readings :is(output,.ref-value){font-variant-numeric:tabular-nums}
+#assessment-readings.compare-readings .ref-value :is(strong,small){
+    font-family:"Segoe UI",system-ui,sans-serif;
+    font-variant-numeric:lining-nums tabular-nums;
+    letter-spacing:normal;
+    font-synthesis:none;
+    line-height:1.4;
+}
+#assessment-readings.compare-readings .ref-value strong{font-size:1.05rem;font-weight:500}
+#assessment-readings.compare-readings .ref-value small{font-size:.82rem;font-weight:400;color:inherit;opacity:.9}
 #assessment-readings.compare-readings :is(output,.ref-value) span{
     position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden
 }
