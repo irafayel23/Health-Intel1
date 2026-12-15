@@ -7,6 +7,7 @@
         const options = body === undefined ? {method} : {
             method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
         };
+        if(method==='GET'&&url.startsWith('/api/mho/referrals?'))options.cache='no-store';
         const response = await fetch(url,options);
         const result = await response.json();
         if ((!response.ok || !result.success) && result.code!=='RESIDENT_REVIEW_REQUIRED')
@@ -232,6 +233,7 @@
                 return;
             }
             const card=add(list,'article','','hi-referral-card');
+            card.dataset.referralId=String(row.id);
             const header=add(card,'div','','hi-referral-card-header');
             const identity=add(header,'div','');
             add(identity,'h3',patientHistory?formatDay(row.visit_date):row.patient_name);
@@ -239,10 +241,12 @@
             add(header,'span',stateLabel(row),'hi-referral-badge').dataset.state=row.state;
             if(mho&&(row.assigned_mho||row.state==='arrived')){
                 const assignment=add(card,'div','','hi-referral-assignment');
-                add(assignment,'span','Assigned MHO','hi-referral-assignment-label');
+                const active=row.state==='arrived'&&row.assigned_mho;
+                if(active)assignment.dataset.owner=row.assigned_to_me?'self':'other';
+                add(assignment,'span',active?(row.assigned_to_me?'Assigned to you':'Being handled by'):'Assigned MHO','hi-referral-assignment-label');
                 const identity=add(assignment,'div','','hi-referral-assignment-person');
                 add(identity,'strong',row.assigned_mho ? staffLabel(row.assigned_mho,row.assigned_mho_name) : 'Unassigned');
-                if(row.assigned_to_me)add(identity,'span','You','hi-referral-assignment-self');
+                if(!active&&row.assigned_to_me)add(identity,'span','You','hi-referral-assignment-self');
             }
             renderDetails(card,row);
         }
@@ -303,7 +307,16 @@
                 if(row.state==='arrived'&&!row.assigned_mho)primary('Claim referral',async()=>{
                     try {await save(row,'claim');}
                     catch(error){
-                        if(error.status===409)await load();
+                        if(error.status===409){
+                            await load();
+                            const updated=list.querySelector('[data-referral-id="'+row.id+'"] [data-owner]');
+                            if(updated){
+                                updated.setAttribute('tabindex','-1');
+                                updated.focus({preventScroll:true});
+                                updated.scrollIntoView({block:'nearest'});
+                                return;
+                            }
+                        }
                         throw error;
                     }
                     await load();
@@ -359,20 +372,33 @@
             }
             pageButton('Next',page+1,page===total);
         }
-        async function load(reset=false,targetPage=reset?1:page,targetSize=mhoPageSize) {
+        let lastSnapshot='', busy=false;
+        const paused=()=>document.hidden||!root.isConnected||root.hidden||
+            root.closest('.hidden,[hidden]')||window.Swal?.isVisible?.()||
+            pages.contains(document.activeElement)||list.querySelector('button:disabled:not([data-mho-page])');
+        async function load(reset=false,targetPage=reset?1:page,targetSize=mhoPageSize,quiet=false) {
+            if(quiet&&(busy||paused()))return;
+            busy=true;
+            if(!quiet)lastSnapshot='';
             if(reset){page=1;list.replaceChildren();pages.replaceChildren();}
             const current=++revision;
             const query=new URLSearchParams({page:targetPage,...filters()});
             if(mho)query.set('page_size',targetSize??mhoDefaultPageSize);
             if(pageSize)query.set('page_size',pageSize.value);
             const counter=mho&&query.get('view')==='followups'&&document.getElementById('task-total');
-            if(counter)counter.textContent='';
-            status.textContent=patientHistory?'Loading visits…':'Loading…';
-            if(targetPage===1)summarize();
-            list.setAttribute('aria-busy','true');
+            if(!quiet){
+                if(counter)counter.textContent='';
+                status.textContent=patientHistory?'Loading visits…':'Loading…';
+                if(targetPage===1)summarize();
+                list.setAttribute('aria-busy','true');
+            }
             try {
                 const result=await request(base+'?'+query);
                 if(!root.isConnected||revision!==current)return;
+                if(quiet&&paused())return;
+                const snapshot=mho?JSON.stringify(result):'';
+                if(quiet&&snapshot===lastSnapshot)return;
+                const openIds=mho?[...list.querySelectorAll('details[open]')].map(item=>item.closest('article')?.dataset.referralId):[];
                 if(!result.data.length&&targetPage>1)
                     return load(false,Math.max(1,Math.min(targetPage-1,result.total_pages ?? targetPage-1)),targetSize);
                 const focusedVisit=visitDialog ? document.activeElement?.closest('.bhw-visit-row')?.dataset.visitId : null;
@@ -383,6 +409,12 @@
                 if(targetPage===1)summarize(result.data.length?formatDay(result.data[0].visit_date):null,result.current_referral || 'No referral recorded');
                 assignmentStaff=result.assignment_staff || [];
                 result.data.forEach(render);
+                if(mho){
+                    for(const item of list.querySelectorAll('details')){
+                        if(openIds.includes(item.closest('article')?.dataset.referralId))item.open=true;
+                    }
+                    lastSnapshot=snapshot;
+                }
                 if(focusedVisit)(list.querySelector('button[data-visit-id="'+focusedVisit+'"]')||refresh).focus({preventScroll:true});
                 if(mho){
                     mhoPageSize=targetSize??mhoDefaultPageSize;
@@ -403,7 +435,9 @@
                 }
                 return result.data.length;
             }catch(error){
+                if(quiet&&error.status!==401&&error.status!==403)return;
                 if(revision===current){
+                    if(quiet){list.replaceChildren();pages.replaceChildren();lastSnapshot='';}
                     status.textContent=patientHistory?'Visit history could not be loaded. Use Refresh to try again.':error.message;
                     if(mho){
                         const control=pages.querySelector('[data-mho-page-size]');
@@ -412,7 +446,7 @@
                     if(targetPage===1)summarize();
                 }
             }finally{
-                if(revision===current)list.setAttribute('aria-busy','false');
+                if(revision===current){busy=false;list.setAttribute('aria-busy','false');}
             }
         }
         pageSize?.addEventListener('change',()=>load(true));
@@ -442,7 +476,7 @@
         icon.setAttribute('aria-hidden','true');
         refresh.append(icon);
         window.lucide?.createIcons();
-        return {load};
+        return {load,sync:()=>load(false,page,mhoPageSize,true)};
     }
     function mountPatientHistory(root) {
         return mountQueue(root,{
@@ -574,7 +608,7 @@
             statusFilter.value=status;
             statusFilter._hiSelect?.refresh();
             clear.hidden=!focus;
-            clear.textContent=focus?'Clear #INT-'+id:'';
+            clear.textContent=focus?'Back to referral list':'';
         }
         function showAll(status='',id=null){
             barangay.value='all';
@@ -643,6 +677,13 @@
         const badge=add(document.querySelector('[data-target="view-referrals"]'),'span','','review-nav-count');
         badge.hidden=true;
         section.querySelector('#mho-referral-queue [data-referral-tools] .hi-referral-icon-action')?.addEventListener('click',refreshSummary);
+        // An assignment or handover can change without changing any status totals.
+        function syncIncoming(){
+            if((view==='incoming'||focus)&&!section.classList.contains('hidden')&&!work.hidden&&!document.hidden)void queue.sync();
+        }
+        setInterval(syncIncoming,5000);
+        document.addEventListener('visibilitychange',syncIncoming);
+        window.addEventListener('focus',syncIncoming);
         let summaryVersion=0, previousSummary;
         async function refreshSummary(){
             const current=++summaryVersion;
@@ -657,7 +698,7 @@
                 badge.setAttribute('aria-label',badge.title);
                 const snapshot=JSON.stringify(counts);
                 if(previousSummary && previousSummary!==snapshot && !section.classList.contains('hidden') &&
-                    !window.Swal?.isVisible() && !section.contains(document.activeElement))void queue.load();
+                    !window.Swal?.isVisible() && !section.contains(document.activeElement))void queue.sync();
                 previousSummary=snapshot;
             }catch{
                 if(current!==summaryVersion)return;
