@@ -232,3 +232,30 @@ test('Validation opens independently of the study preview for Admin and MHO',asy
         assert.doesNotMatch(text(slot),/2 cases below/);
     }
 });
+
+test('January history and prior-year context do not change saved scores or fill SARIMA gaps', () => {
+    const { rows } = require('../data/mho-study-predictions-2027-q1.json');
+    const extract = (from, to) => board.slice(board.indexOf(from), board.indexOf(to, board.indexOf(from)));
+    const source = extract('function shiftMonth(', 'function verifiedCalculation(')
+        + extract('function comparisonCalendar(', 'function seriesChart(')
+        + extract('function baselineRows(', 'function performanceComparison(');
+    const api = vm.runInNewContext(source + '({ comparisonCalendar, scopedBenchmarkRows, isMatched })',
+        { scopes: () => rows, scopeSize: () => rows.length });
+    for (const horizon of [1, 2, 3]) {
+        const tests = api.scopedBenchmarkRows(null, null, horizon);
+        const calendar = api.comparisonCalendar(tests, rows, rows.length);
+        assert.equal(calendar.length, 11);
+        assert.equal(calendar[0].target, '2026-01');
+        assert.equal(calendar[0].actual, 119);
+        assert.equal(calendar[0].seasonal, 124);
+        assert.equal(calendar[0].prediction, null);
+        assert.equal(tests[0].target, '2026-02');
+        assert.equal(calendar.filter(api.isMatched).length, tests.filter(api.isMatched).length);
+        if (horizon === 1) {
+            assert.equal(tests.filter(api.isMatched).length, 7);
+            assert.equal(calendar[5].seasonal, 141);
+            for (const month of [5, 7, 8]) assert.equal(calendar[month - 1].prediction, null);
+        }
+        assert.equal(api.comparisonCalendar(tests, rows.slice(1), rows.length)[0].actual, null);
+    }
+});

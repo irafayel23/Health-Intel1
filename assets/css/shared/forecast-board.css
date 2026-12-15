@@ -1480,7 +1480,23 @@
 .prediction-workspace .rank-compare:hover .rank-place { color: var(--fb-link); }
 .prediction-workspace .prediction-compact-breakdown table:has(.rank-compare) thead th:nth-last-child(2) { text-align: center; }
 
-.prediction-workspace .test-month-gap { fill: var(--muted); fill-opacity: .1; }
+.prediction-workspace .prediction-performance-chart .prediction-series {
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    pointer-events: none;
+}
+.prediction-workspace .prediction-performance-chart .prediction-series.seasonal { stroke-dasharray: 1 5; }
+.prediction-workspace .comparison-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    margin: 0;
+    padding: .5rem .25rem;
+    font-size: .85rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+}
+.prediction-workspace .comparison-values strong { color: var(--ink); }
 .prediction-workspace .test-coverage {
     display: grid;
     gap: .2rem;

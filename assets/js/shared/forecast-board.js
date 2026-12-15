@@ -535,6 +535,26 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         nav.children[1].onclick=()=>setValidation(true);
     }
 
+    // Calendar context belongs to the plot only. Never extend the saved test set for scoring.
+    function comparisonCalendar(tests, parts, expected) {
+        if (!tests.length) return [];
+        const saved = new Map(tests.map(row => [row.target, row]));
+        const history = parts.map(part => new Map(part.history.map(row => [row.month, row.cases])));
+        function total(month) {
+            const counts = history.map(series => series.get(month));
+            return expected && counts.length === expected && counts.every(Number.isFinite)
+                ? counts.reduce((sum, count) => sum + count, 0) : null;
+        }
+        const calendar = [];
+        const end = tests[tests.length - 1].target;
+        for (let target = tests[0].target.slice(0, 4) + '-01'; target <= end; target = shiftMonth(target, 1)) {
+            calendar.push(saved.get(target) || {
+                target, actual: total(target), seasonal: total(shiftMonth(target, -12)), prediction: null
+            });
+        }
+        return calendar;
+    }
+
     function seriesChart(container, dates, series, { split = dates.length, selected = -1, missingIndex = -1, intervals = [], intervalLevel = 80, formatCount = value => number(value, 4), annotate = false, pairedTests = false, matchedMonths = null, onSelect } = {}) {
         const width = Math.max(235, Math.floor(container.clientWidth));
         const height = annotate
@@ -560,13 +580,17 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
         svg.setAttribute('aria-label', container.getAttribute('aria-label'));
         svg.setAttribute('role', 'group');
-        const readout = element('p', undefined, 'prediction-readout sr-only');
+        const readout = element('p', undefined, matchedMonths ? 'comparison-values' : 'prediction-readout sr-only');
         readout.setAttribute('aria-live', 'polite');
         const tip = element('div', undefined, 'prediction-point-tip');
         tip.hidden = true;
         tip.setAttribute('aria-hidden', 'true');
         let pinned = null;
         function showPoint(dot, heading, values) {
+            if (matchedMonths) {
+                readout.replaceChildren(element('strong', heading), ...values.map(value => element('span', value)));
+                return;
+            }
             tip.replaceChildren(element('strong', heading), ...values.map(value => element('span', value)));
             tip.hidden = false;
             readout.textContent = [heading, ...values].join(' · ');
@@ -600,12 +624,6 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const radius = Math.min(10, (right - left) / Math.max(1, dates.length - 1) / 2);
             mark('rect', { x: x(missingIndex) - radius, y: top, width: radius * 2, height: bottom - top, class: 'prediction-missing-band' });
         }
-        if (matchedMonths) matchedMonths.forEach((matched, i) => {
-            if (matched) return;
-            const start = Math.max(left, x(i) - spacing / 2);
-            const end = Math.min(right, x(i) + spacing / 2);
-            mark('rect', {x:start, y:top, width:end-start, height:bottom-top, class:'test-month-gap'});
-        });
         for (let i = 0; i <= 4; i++) {
             const tick = y(lower + i * step);
             mark('line', { x1: left, x2: right, y1: tick, y2: tick, class: 'prediction-gridline' });
@@ -625,20 +643,27 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             if (series.every(line => Number.isFinite(line.values[index]))) return;
             mark('text', {x:x(index), y:bottom-6, class:'prediction-unscored-mark', 'text-anchor':'middle', 'aria-hidden':'true'}, '×');
         });
-        for (const line of series) {
-            if (!pairedTests) {
+        if (!pairedTests) {
+            for (const line of series) {
                 const path = line.values.map((value, index) => Number.isFinite(value)
                     ? (Number.isFinite(line.values[index - 1]) ? 'L' : 'M') + x(index) + ' ' + y(value) : '').join(' ');
                 mark('path', { d: path, class: 'prediction-series ' + line.className });
             }
+        }
+        for (const line of series) {
             const offset = pairedTests ? (line.className === 'predicted' ? 4 : -4) : 0;
             line.values.forEach((value, index) => {
                 if (!Number.isFinite(value) || index === line.bridge) return;
                 const heading = monthLabel(dates[index], 'long');
-                const values = series.filter(other => index !== other.bridge && Number.isFinite(other.values[index]))
+                const values = matchedMonths ? series.map(other => {
+                    const name = other.className === 'seasonal' ? monthLabel(shiftMonth(dates[index], -12))
+                        : other.className === 'predicted' ? 'SARIMA' : other.label;
+                    const count = other.values[index];
+                    return name + ' · ' + (Number.isFinite(count) ? formatCount(count) + ' ' + cases(count) : 'Unavailable');
+                }) : series.filter(other => index !== other.bridge && Number.isFinite(other.values[index]))
                     .map(other => other.label +
                         ' · ' + formatCount(other.values[index]) + ' cases');
-                if (matchedMonths && !matchedMonths[index]) values.push('Incomplete comparison · excluded from scoring');
+                if (matchedMonths && !matchedMonths[index]) values.push('Outside scoring');
                 if (index === missingIndex) values.push('Actual report unavailable');
                 const interval = intervals[index - split];
                 if (line.className === 'predicted' && interval?.every(Number.isFinite)) {
@@ -655,6 +680,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                         'aria-hidden':'true'},number(Math.round(value)));
                 }
                 const show = () => showPoint(dot, heading, values);
+                if (matchedMonths && !readout.childElementCount) show();
                 const activate = () => {
                     if (selectable && index !== selected) {
                         onSelect(index - split);
@@ -680,13 +706,17 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         }
         const last = dates.length - 1;
         // Reserve space for prediction labels before adding historical ticks.
-        if (matchedMonths && dates.length && spacing >= 34) {
-            dates.forEach((date,i) => mark('text', {x:x(i), y:bottom+20, 'text-anchor':'middle'}, monthLabel(date).split(' ')[0]));
+        if (matchedMonths && dates.length) {
+            const stride = Math.max(1, Math.ceil(34 / spacing));
+            dates.forEach((date, i) => {
+                if (i !== last && (i % stride || last - i < stride)) return;
+                mark('text', {x:x(i), y:bottom+20, 'text-anchor':'middle'}, monthLabel(date).split(' ')[0]);
+            });
             mark('text', {x:left,y:12}, 'Cases');
             mark('text', {x:right,y:12,'text-anchor':'end'}, [...new Set(dates.map(d => d.slice(0,4)))].join('–'));
         }
         let next = Infinity;
-        for (let i = matchedMonths && spacing >= 34 ? -1 : last; i >= 0; i--) {
+        for (let i = matchedMonths ? -1 : last; i >= 0; i--) {
             if (next - x(i) < (i === last - 1 ? 75 : 58)) continue;
             if (i < split && i !== split - 1 && i !== 0 && i % Math.max(1, Math.ceil(split / 4)) !== 0) continue;
             mark('text', { x: x(i), y: bottom + 23, 'text-anchor': i === last ? 'end' : i === 0 ? 'start' : 'middle' },
@@ -827,7 +857,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const performancePlot = $('performancePlot');
             if (performancePlot) {
                 const horizon = evaluationHorizon ?? periods[month].horizon;
-                const results = usesMhoLayout ? scopedBenchmarkRows(overviewDisease(), place, horizon)
+                const results = usesMhoLayout ? comparisonCalendar(scopedBenchmarkRows(overviewDisease(), place, horizon),
+                    scopes(overviewDisease(), place), scopeSize(overviewDisease(), place))
                     : scopes(disease, analysisPlace())[0]?.performance.find(item => item.horizon === horizon)?.rows || [];
                 if (!results.length) return;
                 const values = key => results.map(row => Number.isFinite(row[key]) ? row[key] : null);
@@ -835,7 +866,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     { label: usesMhoLayout && studyHistory ? 'Study count' : 'Recorded count', values: values('actual'), className: 'recorded' },
                     { label: 'SARIMA test prediction', values: values('prediction'), className: 'predicted' },
                     ...(usesMhoLayout ? [{ label: 'Same month last year', values: values('seasonal'), className: 'seasonal' }] : [])
-                ], {matchedMonths: usesMhoLayout ? results.map(isMatched) : null});
+                ], {matchedMonths: usesMhoLayout ? results.map(isMatched) : null, formatCount: value => number(value, usesMhoLayout ? 2 : 4)});
             }
         }
         function bars(items, value, button, highlightLeader = false, scale = Math.max(0, ...items.map(value))) {
@@ -1824,6 +1855,10 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const matched = evaluation.filter(isMatched);
             const results = scopedBenchmarkRows(selected, place, horizon);
             const scopedMatched = results.filter(isMatched);
+            const priorYears = [...new Set(results.map(row => shiftMonth(row.target, -12).slice(0, 4)))].join('–');
+            const gaps = results.filter(row => !Number.isFinite(row.prediction)).map(row => monthLabel(row.target));
+            const context = results.length && !results[0].target.endsWith('-01')
+                ? 'Tests start in ' + monthLabel(results[0].target) + '. Earlier months show history only.' : '';
             const observedLabel = studyHistory ? 'Study count' : 'Recorded count';
             const leadLabel = lead => lead + (lead === 1 ? ' month ahead' : ' months ahead');
             const selector = '<div class="prediction-leads" role="group" aria-label="Evaluation lead time">' + performanceHorizons.map(lead =>
@@ -1851,10 +1886,11 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 '<div class="prediction-benchmark-workspace"><section><h3>Predicted versus observed</h3><p class="prediction-section-context">' +
                 esc(selected) + ' · ' + esc(place) + ' · ' + leadLabel(horizon) + '</p>' +
                 (results.some(row => [row.actual,row.prediction,row.seasonal].some(Number.isFinite)) ? '<div class="prediction-benchmark-plot"><div class="legend"><span class="prediction-history-key">' + observedLabel +
-                '</span><span class="prediction-sarima-key">SARIMA</span><span class="prediction-baseline-key">Same month last year</span></div>' +
+                '</span><span class="prediction-sarima-key">SARIMA</span><span class="prediction-baseline-key">Same month in ' + priorYears + '</span></div>' +
                 '<div id="performancePlot" class="prediction-plot prediction-performance-chart" aria-label="Historical case counts, SARIMA predictions and same month last year"></div>' +
-                '<div class="test-coverage"><strong>' + scopedMatched.length + ' of ' + results.length + ' months scored</strong>' +
-                (results.length > scopedMatched.length ? '<span>Shaded months have incomplete comparisons. Only available values are shown.</span>' : '') +
+                '<div class="test-coverage"><strong>' + scopedMatched.length + ' of ' + results.length + ' test months scored</strong>' +
+                (context ? '<span>' + context + '</span>' : '') +
+                (gaps.length ? '<span>SARIMA gaps · No complete estimate for ' + gaps.join(', ') + '.</span>' : '') +
                 '</div></div>' :
                 '<p class="note">No test values are available for this selection.</p>') +
                 '</section><section><h3>Monthly test results</h3><p class="prediction-section-context">' + assessment + '</p>' +
