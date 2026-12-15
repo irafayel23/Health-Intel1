@@ -40,6 +40,9 @@ test('Ten distinct checklists at each volume level and correct boundary handling
         for(const [n,band] of [[19,'Low'],[20,'Moderate'],[39,'Moderate'],[40,'High']]){
             const plan=preparedness(name,n,rule);
             assert.equal(plan.band,band);
+            assert.equal(plan.tasks.length,3);
+            assert.ok(plan.tasks.every(task=>typeof task==='string' && task.trim().length>15));
+            assert.equal(plan.action,plan.tasks.join(' '));
             actions.add(plan.action);
         }
     }

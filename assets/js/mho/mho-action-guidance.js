@@ -145,7 +145,7 @@
             })
             : 'the selected month';
         const count = Math.round(predicted);
-        const reason = view.disease + ': about ' + count + ' estimated cases for ' + month + '.';
+        const reason = view.disease + ': about ' + count + (count === 1 ? ' estimated case for ' : ' estimated cases for ') + month + '.';
         const steps = checks.map(check => check.replace('{place}', place));
         const result = [{ id: 'R2', title, owner, steps, action:steps.join(' '), reason, source: sources[source] }];
         if (count === previous || !Number.isFinite(previous) || predicted === 0) return result;
@@ -173,58 +173,118 @@
         return result;
     }
 
-    // Local preparedness checklists. WHO references support the general topic,
-    // not these local cutoffs or a particular stock quantity.
+    // Proposed operational checks. Local volume bands do not set clinical urgency.
+    // Each row contains supplies or space, a reporting check, and coordination.
     const plans = {
         Cough: [
-            'Check cough etiquette signs and routine tissue and soap stocks at intake.',
-            'Prepare tissues, masks and hand hygiene supplies at intake. Check waste bins and name a staff member to refill supplies.',
-            'Check reserve masks and tissues against current use. Ask the MHO to review extra respiratory intake space and staffing.'
+            ['Check masks, tissues, soap and working thermometers at intake.',
+             'Count new cough visits separately from return visits.',
+             'Confirm who refills the intake station and flags unusual patterns to the MHO.'],
+            ['Compare mask and tissue stocks with recent use. Request any shortfall.',
+             'Check which clinic days have the most cough visits.',
+             'Ask the nurse to review waiting space and assign refill duties on busy days.'],
+            ['Check reserve masks, hygiene supplies and space for another intake point.',
+             'Verify the rise against visit logs and check for duplicate entries.',
+             'Bring confirmed counts and staffing gaps to the MHO for a capacity review.']
         ],
         URTI: [
-            'Check soap and water at handwashing stations and keep hand hygiene reminders visible.',
-            'Restock soap and paper towels. Check ventilation and arrange a refill schedule for shared waiting areas.',
-            'Review handwashing supply reserves and waiting area capacity. Identify an extra intake station if visits increase.'
+            ['Check soap, hand towels and airflow in the waiting area.',
+             'Review new URTI entries for duplicate consultations.',
+             'Confirm the waiting area cleaning schedule with station staff.'],
+            ['Restock hand hygiene stations and check ventilation before busy sessions.',
+             'Compare URTI visits by clinic day with the previous reporting period.',
+             'Ask the nurse to review seating and patient flow at peak times.'],
+            ['Check reserve hygiene supplies and identify extra waiting space.',
+             'Reconcile URTI totals with the consultation register and flag unusual increases.',
+             'Review extra intake coverage and ventilation needs with the MHO.']
         ],
         ARI: [
-            'Verify respiratory referral contacts and the location of assessment equipment.',
-            'Check pulse oximeters, batteries and referral forms. Confirm transport contacts with the receiving facility.',
-            'Ask the MHO to verify backup respiratory assessment equipment, transport availability and staff coverage for urgent referrals.'
+            ['Check respiratory assessment equipment and referral forms.',
+             'Review open ARI referrals for missing updates.',
+             'Verify the receiving facility and transport contact list.'],
+            ['Check pulse oximeters, spare batteries and referral paperwork.',
+             'Review referral turnaround times and pending acknowledgments.',
+             'Confirm assessment coverage and transport availability with the nurse.'],
+            ['Check backup equipment and identify gaps in assessment space.',
+             'Reconcile consultation and referral logs before estimating extra workload.',
+             'Ask the MHO to review staffing and transport arrangements with receiving facilities.']
         ],
         Influenza: [
-            'Keep influenza prevention materials and the local vaccination schedule up to date.',
-            'Prepare masks, tissues and influenza information sheets. Check outreach schedules with the immunization team.',
-            'Review respiratory waiting space and reserve masks. Coordinate additional influenza outreach or consultation slots with the MHO.'
+            ['Check masks, tissues and current influenza prevention materials.',
+             'Review recent influenza entries for missing dates or duplicate reports.',
+             'Verify the local outreach schedule with the immunization team.'],
+            ['Compare respiratory supply stocks with recent consumption.',
+             'Check whether recorded influenza visits are concentrated on particular days.',
+             'Coordinate prevention reminders and review consultation slots with the nurse.'],
+            ['Review reserve masks and space for additional respiratory consultations.',
+             'Verify changes in influenza counts against the case register.',
+             'Discuss additional clinic coverage and outreach needs with the MHO.']
         ],
         'Acute Gastroenteritis': [
-            'Check expiry dates on oral rehydration supplies and review safe water reminders.',
-            'Prepare oral rehydration salts, clean water and cups. Review stock gaps with the health station nurse.',
-            'Review reserve oral rehydration stocks and assessment capacity. Coordinate a check of verified reports with sanitation staff.'
+            ['Check expiry dates on oral rehydration supplies and access to safe water.',
+             'Review the register for missing dates and duplicate entries.',
+             'Confirm who maintains drinking water and handwashing stations.'],
+            ['Review stocks of oral rehydration salts, clean water and cups.',
+             'Check for changes in recorded visits by date and area.',
+             'Report stock gaps to the nurse and confirm sanitation team contacts.'],
+            ['Check reserve rehydration supplies and available assessment space.',
+             'Verify any unusual concentration of cases against source reports.',
+             'Ask the MHO and sanitation team to review confirmed patterns and supply needs.']
         ],
         Hypertension: [
-            'Check the blood pressure monitor and routine follow-up register.',
-            'Prepare suitable cuff sizes, spare batteries and blood pressure recording sheets. Review scheduled follow-ups.',
-            'Verify backup monitors and cuff availability. Ask the MHO to review additional blood pressure check slots and refill appointment capacity.'
+            ['Test the blood pressure monitor and check cuff sizes.',
+             'Separate scheduled follow-ups from new hypertension cases.',
+             'Confirm the next blood pressure check session with the nurse.'],
+            ['Prepare suitable cuffs, spare batteries and recording sheets.',
+             'Compare booked follow-ups with available appointment slots.',
+             'Ask clinic staff to review coverage for the busiest sessions.'],
+            ['Check backup monitors, cuffs and seating for additional checks.',
+             'Reconcile the case register with return visits to avoid double counting.',
+             'Review extra appointment slots and staffing with the MHO.']
         ],
         Vertigo: [
-            'Keep paths clear and check seating for residents reporting dizziness.',
-            'Reserve accessible seating near assessment rooms and prepare fall prevention information and referral forms.',
-            'Review assisted movement and seating capacity. Arrange additional staff support and review available assessment slots.'
+            ['Check that paths to consultation rooms are clear and seating is accessible.',
+             'Review return dates recorded for vertigo consultations.',
+             'Confirm who can assist residents moving between rooms.'],
+            ['Reserve accessible seating near the assessment area and check handrails.',
+             'Review appointment times for overlapping requests for assistance.',
+             'Arrange staff coverage for assisted movement during busy sessions.'],
+            ['Check additional seating, accessible routes and assessment capacity.',
+             'Compare confirmed visits with available assisted consultation slots.',
+             'Ask the MHO to review staff coverage and referral support.']
         ],
         'All types of skin disease': [
-            'Check private examination space and routine skin assessment forms.',
-            'Prepare examination gloves, lighting and clean examination supplies. Check availability of private consultation slots.',
-            'Review reserve examination supplies and additional private clinic capacity. Check the referral roster with the MHO.'
+            ['Check lighting, privacy screens and clean examination supplies.',
+             'Check that the recorded condition matches the selected category.',
+             'Confirm availability of private examination space with the nurse.'],
+            ['Check glove stocks and clean supplies against recent use.',
+             'Group confirmed records by condition before estimating supply needs.',
+             'Review private consultation slots and referral availability with clinic staff.'],
+            ['Review reserve examination supplies and additional private rooms.',
+             'Check which recorded conditions account for changes in visit volume.',
+             'Bring verified counts and examination capacity gaps to the MHO.']
         ],
         'Fever unknown origin': [
-            'Check thermometers and the contact list for unexplained fever referrals.',
-            'Prepare thermometers, cleaning supplies and fever assessment forms. Confirm the receiving clinician’s schedule.',
-            'Verify backup thermometers and referral coverage. Ask the MHO to review confirmed fever reports and assessment capacity.'
+            ['Check thermometers, batteries and cleaning supplies.',
+             'Look for missing assessment dates and pending classification updates.',
+             'Verify the contact list for unexplained fever referrals.'],
+            ['Prepare clean thermometers, assessment forms and referral paperwork.',
+             'Check for unresolved referrals and reports awaiting clarification.',
+             'Confirm the receiving clinician’s schedule with the health station.'],
+            ['Check backup thermometers and space for additional assessments.',
+             'Reconcile unresolved records with follow-up diagnoses before counting new cases.',
+             'Ask the MHO to review confirmed reports, assessment coverage and referral capacity.']
         ],
         'Infection all types': [
-            'Check infection register entries for specific diagnoses and duplicate reports.',
-            'Prepare case review forms and hand hygiene supplies. Group verified records by diagnosis before requesting specific materials.',
-            'Arrange an MHO review of diagnosis groups and reporting completeness. Check infection prevention reserves against verified demand.'
+            ['Check hand hygiene supplies and case review forms.',
+             'Check for duplicate reports and missing condition details.',
+             'Route unclear classifications to the MHO for review.'],
+            ['Review hygiene supplies against current use at each intake point.',
+             'Group confirmed entries by diagnosis to identify changing workloads.',
+             'Discuss verified supply gaps with the nurse before requesting materials.'],
+            ['Review reserve prevention supplies and clinic space against actual demand.',
+             'Verify which diagnoses account for the increase and check reporting completeness.',
+             'Coordinate a review of staffing and condition-specific needs with the MHO.']
         ]
     };
     function preparedness(disease, mean, rule) {
@@ -235,9 +295,9 @@
         }
         const count = Math.round(mean);
         const level = count >= rule.high ? 2 : count >= rule.moderate ? 1 : 0;
-        const action = Object.hasOwn(plans,disease) ? plans[disease][level] :
-            'No disease-specific checklist is available. Ask the MHO to review local requirements.';
-        return {band:['Low','Moderate','High'][level],action};
+        const tasks = Object.hasOwn(plans,disease) ? plans[disease][level] : null;
+        const action = tasks ? tasks.join(' ') : 'No disease-specific checklist is available. Ask the MHO to review local requirements.';
+        return {band:['Low','Moderate','High'][level],action,tasks};
     }
     return { prediction, sources, preparedness };
 

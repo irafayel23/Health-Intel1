@@ -1625,10 +1625,10 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             return '<article class="prediction-preparedness"><header class="prediction-preparedness-heading"><h2>Recommended surveillance actions</h2>' +
                 '<span>For MHO review</span></header><p class="prediction-section-context">' +
                 esc(analysisPlace()) + ' · ' + monthLabel(periods[month].target, 'long') +
-                ' · Review confirmed reports before adjusting services.</p><p class="planning-key">Monthly bands use rounded SARIMA estimates per barangay. They describe workload, not patient severity or outbreak status. Preparation lists are local proposals for MHO review.</p><div id="actionCards" class="prediction-preparedness-grid"></div></article>';
+                ' · Review confirmed reports before adjusting services.</p><p class="planning-key">Monthly bands use rounded SARIMA estimates per barangay. They describe workload, not patient severity or outbreak status. Preparation lists are local proposals for MHO review.</p><div id="actionCards" class="prediction-preparedness-grid prep-list"></div></article>';
         }
 
-        function renderActionCards() {
+        function renderActionCards(cards = $('actionCards'), selectedDisease = actionDisease, barangay = analysisPlace(), periodIndex = month) {
             const categories = {
                 Hypertension: ['Routine follow-up', 'routine'],
                 URTI: ['Respiratory prevention', 'respiratory'],
@@ -1641,11 +1641,9 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 'Fever unknown origin': ['Report review', 'routine'],
                 'Infection all types': ['Report review', 'routine']
             };
-            const barangay = analysisPlace();
-            const selected = scopes(actionDisease, barangay);
-            const cards = $('actionCards');
+            const selected = scopes(selectedDisease, barangay);
             for (const row of selected) {
-                const estimate = row.estimates[month];
+                const estimate = row.estimates[periodIndex];
                 const previousMonth = shiftMonth(estimate.target, -1);
                 const previous = row.history.find(item => item.month === previousMonth);
                 const guidance = window.HealthIntelActionGuidance.prediction(row, estimate.mean, previous?.cases, estimate.target);
@@ -1658,7 +1656,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 const plan=window.HealthIntelActionGuidance.preparedness(row.disease,estimate.mean,rule);
                 card.dataset.volume=plan?.band || 'Unavailable';
                 const heading = element('div');
-                heading.append(element('h3', row.disease), element('p', label));
+                heading.append(element('h3', row.disease), element('p', barangay + ' · ' + label));
                 const classified = plan && ['Low','Moderate','High'].includes(plan.band);
                 header.append(heading, element('span', classified ? plan.band + ' volume' : card.dataset.volume));
                 const count = Math.round(estimate.mean);
@@ -1667,9 +1665,29 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     element('span', 'SARIMA estimate · ' + monthLabel(estimate.target)));
                 card.append(header, forecast);
                 if(plan){
-                    const box=element('div',undefined,'planning-check');
-                    box.append(element('strong', classified ? 'What to prepare' : 'Review thresholds'), element('p', plan.action));
-                    card.append(box);
+                    if (plan.tasks) {
+                        const tasks = element('ol', undefined, 'prep-tasks');
+                        const icons = [
+                            'M3 7h18v14H3z M8 7V3h8v4 M9 14h6 M12 11v6',
+                            'M3 3v18h18 M6 15l5-5 4 3 6-8',
+                            'M2 20v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2 M5 7a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0 M16 4a3 3 0 0 1 0 6 M17 13a5 5 0 0 1 5 5v2'
+                        ];
+                        const labels = ['Supplies and space', 'Monitoring', 'Coordination'];
+                        plan.tasks.forEach((task,index)=>{
+                            const item = element('li');
+                            const icon = element('span', undefined, 'prep-icon');
+                            icon.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="'+icons[index]+'"/></svg>';
+                            const text = element('div');
+                            text.append(element('strong',labels[index]),element('p',task));
+                            item.append(icon,text);
+                            tasks.append(item);
+                        });
+                        card.append(tasks);
+                    } else {
+                        const box=element('div',undefined,'planning-check');
+                        box.append(element('strong', classified ? 'MHO review needed' : 'Review thresholds'), element('p', plan.action));
+                        card.append(box);
+                    }
                     if (classified) {
                         const detail = element('div', undefined, 'planning-basis');
                         const bands = element('div', undefined, 'action-ranges');
@@ -1698,16 +1716,24 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     source.rel = 'noopener noreferrer';
                     const background=element('div');
                     background.append(element('h4',primary.title),list,source);
+                    if (category === 'respiratory') {
+                        const link=element('a','CDC · Infection prevention at intake','prediction-guidance-source');
+                        link.href='https://www.cdc.gov/infection-control/hcp/core-practices/index.html';
+                        link.target='_blank';
+                        link.rel='noopener noreferrer';
+                        background.append(element('br'),link);
+                    }
+                    background.append(element('small','References support general prevention. The checklist and local cutoffs are proposals for MHO review.'));
                     const lead = element('p', undefined, 'action-lead');
-                    lead.append(element('strong', 'Suggested lead'), element('span', primary.owner));
+                    lead.append(element('strong', 'Suggested lead'), element('span', plan?.band === 'High' ? 'MHO team with barangay staff' : primary.owner));
                     card.insertBefore(lead, card.querySelector('details'));
                     card.append(disclosure('General guidance and reference', background));
-                    if (followUp.length && actionDisease !== allDiseases) {
+                    if (followUp.length && selectedDisease !== allDiseases) {
                         const notes = element('div', undefined, 'prediction-action-followup');
                         for (const item of followUp) notes.append(element('h4', item.title), element('p', item.action));
                         card.append(disclosure('Reporting checks', notes));
                     }
-                } else {
+                } else if (!plan) {
                     card.append(element('p', 'No forecast-based preparedness checks are available for this selection.', 'note'));
                 }
                 cards.append(card);
@@ -1937,7 +1963,11 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 const metric = row.performance.find(item => item.horizon === estimate.horizon)?.metrics;
                 if (metric) body.append(element('p', 'Historical MAE · ' + number(metric.MAE, 3) + ' cases', 'note'));
                 body.append(seasonalTable(row.history, estimate.target, value, studyHistory));
-                if (usesMhoLayout && view !== 'Recommended Actions') body.append(element('h3','Recommended actions'), recommendationList([row], i, false));
+                if (usesMhoLayout && view !== 'Recommended Actions') {
+                    const cards=element('div',undefined,'prediction-preparedness-grid prep-list');
+                    renderActionCards(cards,d,p,i);
+                    body.append(element('h3','Recommended actions for MHO review'),cards);
+                }
                 if (!usesMhoLayout) body.append(disclosure('Recommended actions', recommendationList([row], i, false)));
             }
             const math = element('button', 'How was this calculated?', 'prediction-action');
