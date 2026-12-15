@@ -11,14 +11,14 @@
           const grid=document.getElementById('resident-grid');if(!grid)return;
           grid.setAttribute('aria-busy','true');
           if(!window.residentDirectoryZones){try{const response=await fetch('http://localhost:3000/api/bhw/puroks',{signal:controller.signal}),result=await response.json();if(response.ok&&result.success){window.residentDirectoryZones=result.data;refreshResidentPurokOptions();}}catch{}}
-          const params=new URLSearchParams({page:residentDirectoryPage,page_size:residentProfilesPerPage,q:document.getElementById('directory-search').value.trim(),purok:document.getElementById('resident-filter-purok').value,age_group:document.getElementById('resident-filter-age').value});
+          const params=new URLSearchParams({page:residentDirectoryPage,page_size:residentProfilesPerPage,q:document.getElementById('directory-search').value.trim(),purok:document.getElementById('resident-filter-purok').value,age_group:document.getElementById('resident-filter-age').value,profile_status:document.getElementById('resident-filter-status').value});
           if(window.currentBrgyId)params.set('barangay_id',window.currentBrgyId);
           const timer=setTimeout(()=>controller.abort(),15000);
           try{
               const response=await fetch('http://localhost:3000/api/residents?'+params,{signal:controller.signal}),result=await response.json();
               if(id!==residentRequest)return;
               if(!response.ok||!result.success||!Array.isArray(result.data))throw Error('Unavailable');
-              residentMeta=result;residentDirectoryPage=result.page;residentDirectoryQuery=JSON.stringify(['q','purok','age_group'].map(key=>params.get(key)));window.allResidents=result.data;
+              residentMeta=result;residentDirectoryPage=result.page;residentDirectoryQuery=JSON.stringify(['q','purok','age_group','profile_status'].map(key=>params.get(key)));window.allResidents=result.data;
               renderDirectory(result.data);
           }catch(error){if(id!==residentRequest)return;grid.textContent='Resident profiles could not be loaded. Use Refresh residents to retry.';const pager=document.getElementById('resident-pager');if(pager)pager.hidden=true;document.getElementById('resident-pagination')?.replaceChildren();document.getElementById('resident-page-count').textContent='Records unavailable';}
           finally{clearTimeout(timer);if(id===residentRequest)grid.setAttribute('aria-busy','false');}
@@ -54,7 +54,7 @@
       }
 
       function clearResidentFilters() {
-          for (const id of ['directory-search','resident-filter-purok','resident-filter-age']) document.getElementById(id).value = '';
+          for (const id of ['directory-search','resident-filter-purok','resident-filter-age','resident-filter-status']) document.getElementById(id).value = '';
           filterDirectory();
       }
 
@@ -68,7 +68,7 @@
       }
 
       function filterDirectory() {
-          const filterKey=JSON.stringify(['directory-search','resident-filter-purok','resident-filter-age'].map(id=>document.getElementById(id).value.trim()));
+          const filterKey=JSON.stringify(['directory-search','resident-filter-purok','resident-filter-age','resident-filter-status'].map(id=>document.getElementById(id).value.trim()));
           if(filterKey!==residentDirectoryQuery){residentDirectoryPage=1;residentDirectoryQuery=filterKey;}
           clearTimeout(residentTimer);residentController?.abort();residentRequest++;
           residentTimer=setTimeout(()=>loadResidentDirectory(),200);
@@ -92,12 +92,13 @@
             const age = window.HealthIntelDate?.residentAge ? HealthIntelDate.residentAge(res) : res.age;
             const ageText = res.is_deceased ? 'Historical profile' : age == null ? 'Unknown' : escapeText(age)+' yrs'+(Number(age)>=60?' · Senior Citizen':'');
             return `<tr data-resident-id="${Number(res.id)}">
-                <th scope="row"><button type="button" onclick="viewPatientProfile('${Number(res.id)}')" aria-label="View resident record for ${escapeText(name)}, RES-${Number(res.id)}">${escapeText(name)}<small>RES-${Number(res.id)}</small></button></th>
+                <td class="resident-number">RES-${Number(res.id)}</td>
+                <th scope="row"><button type="button" onclick="viewPatientProfile('${Number(res.id)}')" aria-label="View resident record for ${escapeText(name)}, RES-${Number(res.id)}">${escapeText(name)}</button></th>
                 <td>${escapeText(res.purok || 'Not recorded')}</td>
                 <td>${ageText}</td>
             </tr>`;
         }).join('');
-        grid.innerHTML = `<table aria-label="Resident directory"><thead><tr><th scope="col">Patient / record</th><th scope="col">Purok</th><th scope="col">Age / status</th></tr></thead><tbody>${rows}</tbody></table>`;
+        grid.innerHTML = `<table aria-label="Resident directory"><thead><tr><th scope="col">Resident ID</th><th scope="col">Resident name</th><th scope="col">Purok / zone</th><th scope="col">Age / status</th></tr></thead><tbody>${rows}</tbody></table>`;
         grid.querySelector('tbody').addEventListener('click', event => {
             if (event.target.closest('button')) return;
             const row = event.target.closest('[data-resident-id]');

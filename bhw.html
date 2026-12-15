@@ -40,7 +40,7 @@
     <link rel="stylesheet" href="assets/css/bhw/bhw-utilities.css?v=20261113-dataset" />
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
     <link rel="stylesheet" href="assets/css/shared/mobile-portal-layout.css?v=20261119-scroll">
-      <link rel="stylesheet" href="assets/css/bhw/resident-table.css?v=20261213-row-actions">
+      <link rel="stylesheet" href="assets/css/bhw/resident-table.css?v=20261215-resid">
     <link rel="stylesheet" href="assets/css/shared/referral-review.css?v=20261214-readings">
 </head>
   <body class="hi-portal bhw-portal hi-role-readable hi-clinical-readable h-screen flex overflow-hidden antialiased selection:bg-blue-500/30 bg-slate-100 dark:bg-neutral-950">
@@ -266,16 +266,15 @@
             <p class="text-[hsl(var(--muted-foreground))] mt-1">Find residents in your barangay and review their visits and referrals.</p>
           </div>
 
-          <div class="relative w-full max-w-md mb-8 group">
-            <i data-lucide="search" class="absolute left-3 top-3.5 w-5 h-5 text-[hsl(var(--muted-foreground))] group-focus-within:text-blue-500 transition-colors"></i>
-            <input type="text" id="directory-search" aria-label="Search resident profiles" oninput="filterDirectory()" placeholder="Search resident name..." class="w-full pl-10 pr-4 py-3 bg-[hsl(var(--card))] border border-[hsl(var(--border))] rounded-xl text-sm text-[hsl(var(--foreground))] outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all shadow-sm hover:shadow-md" />
-          </div>
-
-          <div class="hi-vital-toolbar mb-4" aria-label="Resident filters">
+          <div class="hi-vital-toolbar directory-tools" role="search" aria-label="Resident filters">
+            <label class="directory-lookup">Resident name or ID
+              <span><i data-lucide="search" aria-hidden="true"></i><input type="search" id="directory-search" maxlength="100" oninput="filterDirectory()" placeholder="Name or RES-1220" /></span>
+            </label>
             <label>Purok / zone <select id="resident-filter-purok" onchange="filterDirectory()"><option value="">All puroks / zones</option></select></label>
             <label>Age group <select id="resident-filter-age" onchange="filterDirectory()"><option value="">All age groups</option><option value="child">Children (0–12)</option><option value="teen">Teens (13–17)</option><option value="adult">Adults (18–59)</option><option value="senior">Seniors (60+)</option><option value="unknown">Age not recorded</option></select></label>
-            <button type="button" class="hi-vital-button" onclick="clearResidentFilters()">Clear filters</button>
-            <button type="button" class="hi-vital-button" onclick="loadResidentDirectory()">Refresh residents</button>
+            <label>Profile status <select id="resident-filter-status" onchange="filterDirectory()"><option value="">All profiles</option><option value="current">Current</option><option value="historical">Historical</option></select></label>
+            <div class="directory-actions"><button type="button" class="hi-vital-button" onclick="clearResidentFilters()">Clear filters</button>
+            <button type="button" class="hi-vital-button" onclick="loadResidentDirectory()" title="Refresh residents" aria-label="Refresh residents"><i data-lucide="refresh-cw" aria-hidden="true"></i></button></div>
           </div>
           <div id="resident-grid" class="resident-table">
             <!-- JS Injected -->
@@ -481,7 +480,7 @@
     <!-- UI Interaction Scripts -->
     <script src="assets/js/bhw/bhw-shell.js?v=20261108-bhw-icons"></script>
 
-    <script src="assets/js/bhw/bhw-residents.js?v=20261213-table-footer"></script>
+    <script src="assets/js/bhw/bhw-residents.js?v=20261215-resid"></script>
     <script src="assets/js/bhw/bhw-dashboard.js?v=20261214-readings"></script>
     <script src="assets/js/bhw/bhw-startup.js?v=20261127-dashboard-trend"></script>
     <script src="assets/js/bhw/bhw-monthly-reminder.js?v=20261210-current-month"></script>
