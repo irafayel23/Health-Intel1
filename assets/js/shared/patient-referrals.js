@@ -528,10 +528,10 @@
         if(!button||!panel)return ()=>{};
         const counter=button.querySelector('span'),list=panel.querySelector('ul');
         const mark=panel.querySelector('[data-mark-read]');
-        const titles={requested:'New referral',approved:'Referral approved',assessed:'Assessment recorded',
+        const titles={classification:'Condition needs classification',requested:'New referral',approved:'Referral approved',assessed:'Assessment recorded',
             followup:'Follow-up requested',assigned:'Assigned to you',soon:'Review due within an hour',overdue:'Review overdue'};
-        let feed=[],key='',read=new Set(),expanded=false;
-        const token=item=>[item.id,item.kind,item.at_epoch].join('.');
+        let referrals=[],classifications=[],feed=[],key='',read=new Set(),expanded=false;
+        const token=item=>[item.id,item.kind,item.version??item.at_epoch].join('.');
         function restore(){
             try{read=new Set(JSON.parse(localStorage.getItem(key)||'[]'));}catch{read=new Set();}
         }
@@ -543,16 +543,25 @@
             const n=feed.filter(item=>!read.has(token(item))).length;
             counter.hidden=!n;
             counter.textContent=String(n);
-            button.setAttribute('aria-label','Referral notifications, '+n+' unread');
+            button.setAttribute('aria-label','Notifications, '+n+' unread');
             mark.disabled=!n;
             list.replaceChildren();
-            if(!feed.length)add(list,'li',key?'No updates in the last 7 days.':'Updates unavailable.','notice-empty');
-            for(const item of feed.slice(0,expanded?50:5)){
+            if(!feed.length)add(list,'li',key?'No current updates.':'Updates unavailable.','notice-empty');
+            for(const item of feed.slice(0,expanded?feed.length:5)){
                 const row=add(add(list,'li',''),'button','','notice-item');
                 row.type='button';
                 row.dataset.unread=String(!read.has(token(item)));
                 const title=add(row,'strong',titles[item.kind]);
                 if(row.dataset.unread==='true')title.setAttribute('aria-label','Unread · '+titles[item.kind]);
+                if(item.kind==='classification'){
+                    add(row,'span','#REC-'+item.id+' · '+item.barangay);
+                    add(row,'small','Recorded '+item.date);
+                    row.onclick=()=>{
+                        seen([item]);panel.hidePopover();draw();
+                        window.dispatchEvent(new CustomEvent('health-intel:open-classification',{detail:item.id}));
+                    };
+                    continue;
+                }
                 add(row,'span','#INT-'+item.id+' · '+item.barangay);
                 add(row,'small',new Date(item.at_epoch*1000).toLocaleString('en-PH',{
                     timeZone:'Asia/Manila',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'
@@ -578,13 +587,25 @@
         });
         window.addEventListener('resize',position);
         window.addEventListener('storage',event=>{if(event.key===key){restore();draw();}});
+        function combine(){
+            feed=[...referrals.slice(0,2),...classifications.slice(0,2),...referrals.slice(2),...classifications.slice(2)];
+            if(classifications.length)feed.sort((a,b)=>Number(read.has(token(a)))-Number(read.has(token(b))));
+            draw();
+        }
+        if(document.getElementById('classification-pending')){
+            window.addEventListener('health-intel:classification-notices',event=>{
+                classifications=event.detail;
+                if(key)combine();
+            });
+        }
         return notices=>{
             const next=notices?'hi.referrals.read.'+notices.account:'';
             const items=notices?.items||[];
-            if(next&&next===key&&JSON.stringify(items)===JSON.stringify(feed))return;
+            if(next&&next===key&&JSON.stringify(items)===JSON.stringify(referrals))return;
             if(key!==next){key=next;restore();}
-            feed=items;
-            draw();
+            referrals=items;
+            if(next)combine();
+            else{feed=[];draw();}
         };
     }
     function initializeMunicipalReferrals() {

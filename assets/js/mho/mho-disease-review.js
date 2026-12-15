@@ -2,11 +2,28 @@
     const api='http://localhost:3000/api',field=id=>document.getElementById(id),safe=HealthIntelEncoding.escape;
     let rows=[],refreshId=0;
     async function request(url,body){const response=await fetch(api+url,{method:body?'PUT':'GET',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},...(body?{body:JSON.stringify(body)}:{})});const result=await response.json();if(!response.ok||!result.success)throw Error(result.error||'The request could not be completed.');return result;}
-    async function refresh(){
+    function updateAlerts(){
+        const pending=rows.filter(row=>!row.is_archived && row.disease_review_status==='Pending');
+        const badge=field('classification-pending');
+        badge.hidden=!pending.length;
+        badge.textContent=String(pending.length);
+        badge.title=pending.length+' awaiting MHO classification';
+        const nav=badge.closest('button');
+        nav.setAttribute('aria-label','Condition Classification, '+badge.title);
+        const items=pending.slice().reverse().map(row=>({
+            kind:'classification',id:Number(row.id),barangay:row.barangay_name,
+            version:row.version,date:HealthIntelDate.formatCaseDate(row.date_recorded)
+        }));
+        window.dispatchEvent(new CustomEvent('health-intel:classification-notices',{detail:items}));
+    }
+    async function refresh(background=false){
         const id=++refreshId,button=field('disease-review-refresh');
         button.disabled=true;
         field('disease-review-body').setAttribute('aria-busy','true');
-        try{const result=await request('/mho/disease-reviews');if(id!==refreshId)return;rows=result.data;field('disease-review-count').textContent=rows.length;field('disease-review-count').hidden=!rows.length;field('disease-review-status').textContent=`${rows.length} ${rows.length===1?'case needs':'cases need'} classification review.`;
+        try{const result=await request('/mho/disease-reviews');if(id!==refreshId)return;if(background===true && JSON.stringify(rows)===JSON.stringify(result.data))return;
+            rows=result.data;
+            updateAlerts();
+            field('disease-review-count').textContent=rows.length;field('disease-review-count').hidden=!rows.length;field('disease-review-status').textContent=`${rows.length} ${rows.length===1?'case needs':'cases need'} classification review.`;
 
             field('disease-review-body').innerHTML=rows.length?rows.map(row=>{
                 const id=Number(row.id),caseLabel=`#REC-${id}`;
@@ -19,6 +36,7 @@
                     <td><span class="hi-review-badge">${row.disease_review_status==='Clarification'?'Clarification requested':'Needs review'}</span>${row.disease_review_note?`<small class="hi-review-note">${safe(row.disease_review_note)}</small>`:''}${row.is_archived?'<small class="hi-review-note">Archived — restore before review</small>':''}</td>
                 </tr>`;
             }).join(''):'<tr><td colspan="4">No cases are awaiting classification review.</td></tr>';
+            return true;
         }catch(error){if(id===refreshId)field('disease-review-status').textContent=error.message;}
         finally{if(id===refreshId){button.disabled=false;field('disease-review-body').setAttribute('aria-busy','false');}}
     }
@@ -33,5 +51,18 @@
             preConfirm:async()=>{try{const body={version:row.version,action:field('review-action').value,disease_id:Number(field('review-disease').value),name:field('review-name').value.trim(),note:field('review-note').value.trim()};if(!body.note)throw Error('Explain the review decision or request.');if(body.action==='existing'&&!body.disease_id)throw Error('Select an approved condition.');const result=await request('/mho/disease-reviews/'+id,body);return result;}catch(error){Swal.showValidationMessage(error.message);return false;}}
         }).then(result=>{if(result.isConfirmed){window.dispatchEvent(new Event('health-intel:classification-reviewed'));window.dispatchEvent(new Event('health-intel:cases-changed'));Swal.fire({icon:'success',title:'Review saved',text:result.value.review_status==='Clarification'?'The case remains pending. The barangay worker can see your note and supply clarification.':'The same case now uses the reviewed category.'});}});
     }
-    document.addEventListener('DOMContentLoaded',()=>{if(!field('disease-review-body'))return;refresh();field('disease-review-refresh').addEventListener('click',refresh);document.querySelector('[data-target="view-review-center"]')?.addEventListener('click',refresh);field('disease-review-body').addEventListener('click',event=>{const button=event.target.closest('[data-review]');if(button)review(Number(button.dataset.review));});window.addEventListener('health-intel:cases-changed',refresh);});
+    let openingNotice=false;
+    window.addEventListener('health-intel:open-classification',async event=>{
+        openingNotice=true;
+        try{document.querySelector('[data-target="view-review-center"]').click();}finally{openingNotice=false;}
+        if(!await refresh())return;
+        if(rows.some(row=>Number(row.id)===event.detail && !row.is_archived && row.disease_review_status==='Pending')){
+            review(event.detail);
+        }
+    });
+    document.addEventListener('DOMContentLoaded',()=>{if(!field('disease-review-body'))return;
+        const poll=()=>{if(!document.hidden && !field('disease-review-refresh').disabled)refresh(true);};
+        setInterval(poll,60000);
+        document.addEventListener('visibilitychange',poll);
+        refresh();field('disease-review-refresh').addEventListener('click',refresh);document.querySelector('[data-target="view-review-center"]')?.addEventListener('click',event=>{if(!openingNotice)refresh();});field('disease-review-body').addEventListener('click',event=>{const button=event.target.closest('[data-review]');if(button)review(Number(button.dataset.review));});window.addEventListener('health-intel:cases-changed',refresh);});
 })();
