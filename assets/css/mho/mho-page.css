@@ -174,25 +174,55 @@
 /* Linked referrals use the existing assessment controls and validation. */
 #assessment-source:not([hidden]) {background:hsl(var(--muted));padding:.7rem .9rem;border-radius:.65rem;font-size:.85rem;overflow-wrap:anywhere}
 #assessment-readings :is(.ref-value,output)[hidden]{display:none}
-#assessment-readings.compare-readings {display:block;container-type:inline-size}
-#assessment-readings.compare-readings .hi-pressure-temperature-row {display:contents}
-#assessment-readings.compare-readings .walkin-field {
- display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) minmax(0,1fr);
- gap:.35rem .8rem;align-items:center;padding:.8rem 0;border-bottom:1px solid hsl(var(--border));
+#assessment-readings :is(.reading-head,.reading-entry-label){display:none}
+#assessment-readings.compare-readings {
+    display:block; container-type:inline-size;
+    --columns: minmax(0,1.2fr) minmax(0,1fr) minmax(0,2.25fr) minmax(0,.9fr);
+    --bhw-bg:#edf5ff; --bhw-text:#1e5089; --delta:#08685f;
+    border:1px solid hsl(var(--border)); border-radius:14px; margin-top:.8rem;
 }
-#assessment-readings.compare-readings .walkin-field > label {grid-column:1/-1;margin:0;font-size:.94rem;font-weight:600}
-#assessment-readings.compare-readings .walkin-field > :is(.hi-bp-inputs,input:not([type=hidden])) {grid-area:2/2;min-width:0;width:100%;gap:.55rem}
-#assessment-readings.compare-readings .walkin-field > :is(p,.walkin-field-error) {grid-column:1/-1;margin:0}
-#assessment-readings.compare-readings .ref-value {grid-area:2/1}
-#assessment-readings.compare-readings output {grid-area:2/3;text-align:right}
-#assessment-readings.compare-readings :is(output,.ref-value) {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#assessment-readings.compare-readings :is(output,.ref-value) span {display:block;font-size:.78rem;font-weight:500;color:hsl(var(--muted-foreground))}
-#assessment-readings.compare-readings output strong {color:#096c64}
-.dark #assessment-readings.compare-readings output strong {color:#7ce1d0}
-@container (max-width: 565px) {
- #assessment-readings.compare-readings .walkin-field {grid-template-columns:1fr 1fr}
- #assessment-readings.compare-readings output {grid-area:2/2}
- #assessment-readings.compare-readings .walkin-field > :is(.hi-bp-inputs,input:not([type=hidden])) {grid-area:3/1/4/-1}
+.dark #assessment-readings.compare-readings{--bhw-bg:#162f50;--bhw-text:#c0dcff;--delta:#7ce1d0}
+#assessment-readings.compare-readings .hi-pressure-temperature-row{display:contents}
+#assessment-readings.compare-readings :is(.reading-head,.walkin-field){
+    display:grid;grid-template-columns:var(--columns);column-gap:.9rem;align-items:center;
+    padding:.9rem 1rem;min-width:0;overflow-wrap:anywhere;
+}
+#assessment-readings.compare-readings .reading-head{
+    background:hsl(var(--muted));border-radius:13px 13px 0 0;
+    font-weight:600;font-size:.85rem;padding-block:.75rem;
+}
+#assessment-readings.compare-readings .walkin-field{border-top:1px solid hsl(var(--border));row-gap:.35rem}
+#assessment-readings.compare-readings .walkin-field > label{grid-area:1/1;text-wrap:balance;margin:0;font-size:.93rem;font-weight:600}
+#assessment-readings.compare-readings .walkin-field > :is(.hi-bp-inputs,input:not([type=hidden])){
+    grid-area:1/3;min-width:0;width:100%;gap:.55rem;box-sizing:border-box
+}
+#assessment-readings.compare-readings .hi-bp-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+#assessment-readings.compare-readings .hi-bp-inputs input{min-width:0;width:100%;box-sizing:border-box}
+#assessment-readings.compare-readings .walkin-field > p{grid-column:3/4;margin:0;line-height:1.45}
+#assessment-readings.compare-readings .ref-value{
+    grid-area:1/2;background:var(--bhw-bg);color:var(--bhw-text);padding:.65rem .55rem;
+    border-radius:.55rem;font-size:.92rem;
+}
+#assessment-readings.compare-readings output{grid-area:1/4;color:var(--delta);font-size:.9rem}
+#assessment-readings.compare-readings :is(output,.ref-value){font-variant-numeric:tabular-nums}
+#assessment-readings.compare-readings :is(output,.ref-value) span{
+    position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden
+}
+@container (max-width: 710px) {
+    #assessment-readings.compare-readings .reading-head{display:none}
+    #assessment-readings.compare-readings .walkin-field{grid-template-columns:repeat(2,minmax(0,1fr));padding:.85rem;gap:.55rem}
+    #assessment-readings.compare-readings .hi-bp-field{border-top:none}
+    #assessment-readings.compare-readings .walkin-field > label{grid-area:1/1/2/-1}
+    #assessment-readings.compare-readings .ref-value{grid-area:2/1}
+    #assessment-readings.compare-readings output{grid-area:2/2}
+    #assessment-readings.compare-readings :is(output,.ref-value) span,
+    #assessment-readings.compare-readings .reading-entry-label{
+        position:static;clip-path:none;width:auto;height:auto;display:block;
+        font-size:.8rem;font-weight:500;line-height:1.45
+    }
+    #assessment-readings.compare-readings .reading-entry-label{grid-area:3/1/4/-1;font-weight:600}
+    #assessment-readings.compare-readings .walkin-field > :is(.hi-bp-inputs,input:not([type=hidden])){grid-area:4/1/5/-1}
+    #assessment-readings.compare-readings .walkin-field > p{grid-column:1/-1}
 }
 #view-referrals .hi-referral-card {padding:1rem 1.15rem;box-shadow:0 2px 6px #12345608}
 #view-referrals .hi-referral-card-header {align-items:flex-start}
@@ -215,3 +245,34 @@
  #view-referrals .hi-referral-action {flex:1 1 auto}
  #view-referrals .hi-referral-primary {flex-basis:100%}
 }
+
+
+/* Read-only referral context in the MHO measurement step. */
+#bhw-summary {
+    --summary-bg:#eff9f7; --summary-accent:#06685f; --summary-line:#badfd9;
+    border:1px solid var(--summary-line); border-radius:14px; overflow:hidden;
+    margin:.75rem 0; min-width:0; text-align:left;
+}
+#bhw-summary[hidden]{display:none}
+.dark #bhw-summary{--summary-bg:#103332;--summary-accent:#91ebd9;--summary-line:#2d625d}
+#bhw-summary summary{
+    display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
+    gap:.8rem; padding:.85rem 1rem; background:var(--summary-bg); color:var(--summary-accent);
+    list-style:none; cursor:pointer; font-size:1rem; line-height:1.45;
+}
+#bhw-summary summary::-webkit-details-marker{display:none}
+#bhw-summary summary:focus-visible{outline:2px solid currentColor;outline-offset:-4px;border-radius:12px}
+#bhw-summary-meta{display:block;font-size:.83rem;font-weight:500;overflow-wrap:anywhere}
+#bhw-summary .summary-toggle{
+    display:grid;place-items:center;width:1.8rem;height:1.8rem;border:1px solid var(--summary-line);
+    border-radius:50%;font:500 1.25rem/1 system-ui;
+}
+#bhw-summary .summary-toggle::before{content:'+'}
+#bhw-summary[open] .summary-toggle::before{content:'−'}
+#bhw-summary summary:hover .summary-toggle,#bhw-summary[open] .summary-toggle{background:var(--summary-accent);color:var(--summary-bg)}
+#bhw-summary dl{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));
+    margin:0;gap:1rem 1.25rem;padding:1rem;border-top:1px solid var(--summary-line)
+}
+#bhw-summary dt{font-size:.83rem;font-weight:600;color:var(--summary-accent)}
+#bhw-summary dd{margin:.22rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.96rem;line-height:1.5}

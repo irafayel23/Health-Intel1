@@ -129,15 +129,7 @@
     function updateComparison(){
         const grid=field('assessment-readings');
         const readings=activeReferral?.bhw_measurements;
-        const note=field('assessment-source');
-        note.hidden=!activeReferral;
         grid.classList.toggle('compare-readings',!!readings);
-        const sent=Number(activeReferral?.request_epoch);
-        const when=sent>0 ? ' · Requested '+new Date(sent*1000).toLocaleString('en-PH',{
-            timeZone:'Asia/Manila',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'
-        })+' PHT' : '';
-        note.textContent=!activeReferral?'':!readings?'No BHW measurements were recorded for this referral.':
-            'BHW referral #INT-'+activeReferral.id+when+(readings.unavailable?' · Missing readings — '+readings.unavailable:'');
         for(const [id,key,unit,limits] of comparisonFields){
             const input=field('walkin-'+id);
             const row=input.closest('.walkin-field');
@@ -157,18 +149,47 @@
             const ref=document.createElement('div');
             ref.className='ref-value';
             ref.id='ref-'+id;
-            ref.innerHTML='<span>BHW referral</span><strong></strong>';
+            ref.innerHTML='<span>BHW reading </span><strong></strong>';
+            const caption=document.createElement('span');
+            caption.className='reading-entry-label';
+            caption.textContent='MHO reading';
+            caption.id='mho-reading-'+id;
             const change=document.createElement('output');
             change.setAttribute('for',controls.map(el=>el.id).join(' '));
             change.innerHTML='<span>Change</span><strong></strong>';
             for(const el of controls)el.setAttribute('aria-describedby',((el.getAttribute('aria-describedby')||'')+' '+ref.id).trim());
-            row.append(ref,change);
+            row.append(ref,change,caption);
         }
         grid.addEventListener('input',updateComparison);
         grid.addEventListener('change',updateComparison);
     }
 
+    function updateReferralSummary(){
+        const box=field('bhw-summary'),note=field('assessment-source');
+        const referral=activeReferral,readings=referral?.bhw_measurements;
+        if(!referral||box.dataset.referral!==String(referral.id))box.open=false;
+        box.dataset.referral=referral?String(referral.id):'';
+        box.hidden=!referral;
+        const sent=Number(referral?.request_epoch);
+        const requested=sent>0?new Date(sent*1000).toLocaleString('en-PH',{
+            timeZone:'Asia/Manila',year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'
+        })+' PHT':'';
+        const fields={
+            meta:referral?['#INT-'+referral.id,referral.barangay_name].filter(Boolean).join(' · '):'',
+            visit:referral?.concern,
+            reason:referral?.referral_reason,
+            worker:referral?.referring_bhw_id,
+            time:requested
+        };
+        for(const [key,text] of Object.entries(fields)){
+            field('bhw-summary-'+key).textContent=referral?(text||'Not recorded'):'';
+        }
+        note.textContent=!referral?'':!readings?'No BHW measurements were recorded for this referral.':
+            readings.unavailable?'Missing readings · '+readings.unavailable:'';
+        note.hidden=!note.textContent;
+    }
     function visitFields() {
+        updateReferralSummary();
         updateComparison();
         const linkedReferral=Boolean(activeReferral);
         const directFollowup=!linkedReferral && value('walkin-nature')==='Follow-up visit';
