@@ -29,7 +29,7 @@ test('Past periods retain previous rules and author is restricted to history',as
     assert.equal((await catalog(db))[0].bands.author,undefined);
     assert.equal((await catalog(db,undefined,true))[0].history.length,2);
 });
-const {preparedness}=require('../../assets/js/mho/mho-action-guidance');
+const {preparedness,tasksForBand}=require('../../assets/js/mho/mho-action-guidance');
 const D=require('../services/monthly-data');
 
 
@@ -40,6 +40,7 @@ test('Ten distinct checklists at each volume level and correct boundary handling
         for(const [n,band] of [[19,'Low'],[20,'Moderate'],[39,'Moderate'],[40,'High']]){
             const plan=preparedness(name,n,rule);
             assert.equal(plan.band,band);
+            assert.deepEqual(tasksForBand(name,plan.band),plan.tasks);
             assert.equal(plan.tasks.length,3);
             assert.ok(plan.tasks.every(task=>typeof task==='string' && task.trim().length>15));
             assert.equal(plan.action,plan.tasks.join(' '));

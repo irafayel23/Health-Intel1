@@ -188,3 +188,13 @@
 .prep-list .planning-basis,.prep-list details > div {font-size:.88rem}
 .prep-list .prediction-preparedness-card[data-volume="High"] .action-forecast,
 .prep-list .prediction-preparedness-card[data-volume="Moderate"] .action-forecast {border-inline-start:3px solid var(--tone)}
+
+.prep-list .plan-comparison > p{color:var(--fb-secondary);line-height:1.5}
+.prep-list .plan-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.8rem;margin-top:.75rem}
+.prep-list .plan-option{border:1px solid var(--line);border-radius:.75rem;padding:.9rem;min-width:0}
+.prep-list .plan-option h4{margin:0;color:#14593f;background:#dcfce7;border-radius:.45rem;padding:.5rem .65rem;font-size:.88rem;font-weight:650}
+.prep-list .plan-option[data-band="Moderate"] h4{background:#fff2cb;color:#784100}
+.prep-list .plan-option[data-band="High"] h4{background:#ffe4e6;color:#942332}
+.prep-list .plan-option dl{margin:0}
+.prep-list .plan-option dt{margin-top:.85rem;font-weight:650;color:var(--ink)}
+.prep-list .plan-option dd{margin:.15rem 0 0;color:var(--fb-secondary);line-height:1.5}

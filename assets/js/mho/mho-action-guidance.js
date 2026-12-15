@@ -287,6 +287,10 @@
              'Coordinate a review of staffing and condition-specific needs with the MHO.']
         ]
     };
+    function tasksForBand(disease,band) {
+        const index=['Low','Moderate','High'].indexOf(band);
+        return index>=0 && Object.hasOwn(plans,disease) ? plans[disease][index] : null;
+    }
     function preparedness(disease, mean, rule) {
         if (!Number.isFinite(mean) || mean < 0) return null;
         if (!Number.isInteger(rule?.moderate) || !Number.isInteger(rule.high) ||
@@ -295,10 +299,10 @@
         }
         const count = Math.round(mean);
         const level = count >= rule.high ? 2 : count >= rule.moderate ? 1 : 0;
-        const tasks = Object.hasOwn(plans,disease) ? plans[disease][level] : null;
+        const tasks = tasksForBand(disease,['Low','Moderate','High'][level]);
         const action = tasks ? tasks.join(' ') : 'No disease-specific checklist is available. Ask the MHO to review local requirements.';
         return {band:['Low','Moderate','High'][level],action,tasks};
     }
-    return { prediction, sources, preparedness };
+    return { prediction, sources, preparedness, tasksForBand };
 
 });

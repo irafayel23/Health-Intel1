@@ -1665,6 +1665,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     element('span', 'SARIMA estimate · ' + monthLabel(estimate.target)));
                 card.append(header, forecast);
                 if(plan){
+                    const labels = ['Supplies and space', 'Monitoring', 'Coordination'];
                     if (plan.tasks) {
                         const tasks = element('ol', undefined, 'prep-tasks');
                         const icons = [
@@ -1672,7 +1673,6 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                             'M3 3v18h18 M6 15l5-5 4 3 6-8',
                             'M2 20v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2 M5 7a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0 M16 4a3 3 0 0 1 0 6 M17 13a5 5 0 0 1 5 5v2'
                         ];
-                        const labels = ['Supplies and space', 'Monitoring', 'Coordination'];
                         plan.tasks.forEach((task,index)=>{
                             const item = element('li');
                             const icon = element('span', undefined, 'prep-icon');
@@ -1691,7 +1691,27 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     if (classified) {
                         const detail = element('div', undefined, 'planning-basis');
                         const bands = element('div', undefined, 'action-ranges');
-                        for (const [level, range] of [['Low','0–'+(rule.moderate-1)], ['Moderate',rule.moderate+'–'+(rule.high-1)], ['High',rule.high+'+']]) {
+                        const ranges = [['Low','0–'+(rule.moderate-1)], ['Moderate',rule.moderate+'–'+(rule.high-1)], ['High',rule.high+'+']];
+                        if(plan.tasks){
+                            const comparison=element('div',undefined,'plan-comparison');
+                            comparison.append(element('p','Current estimate · '+number(count)+' '+cases(count)+' ('+plan.band+'). The other plans are for reference only.'));
+                            const alternatives=element('div',undefined,'plan-options');
+                            for(const [level,range] of ranges){
+                                if(level===plan.band)continue;
+                                const option=element('div',undefined,'plan-option');
+                                option.dataset.band=level;
+                                option.append(element('h4',level+' · '+range+' cases per month'));
+                                const list=element('dl');
+                                window.HealthIntelActionGuidance.tasksForBand(row.disease,level).forEach((task,index)=>{
+                                    list.append(element('dt',labels[index]),element('dd',task));
+                                });
+                                option.append(list);
+                                alternatives.append(option);
+                            }
+                            comparison.append(alternatives);
+                            card.append(disclosure('Compare actions by volume',comparison));
+                        }
+                        for (const [level, range] of ranges) {
                             const cell = element('div');
                             if (level === plan.band) cell.setAttribute('aria-current','true');
                             cell.append(element('span', level), element('strong', range));
