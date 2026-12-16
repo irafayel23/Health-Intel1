@@ -42,20 +42,52 @@ async function loadDiseases() {
 }
 
 async function viewDiseaseDetails(entry, archived) {
+  let only=!!entry.bands && !archived;
+  const toggle=only?'<label style="display:flex;align-items:center;gap:10px;padding:12px;background:var(--surface-muted,transparent);border-radius:10px"><input type="checkbox" data-edit-cuts> Edit thresholds as well</label>':'';
+  const label=()=>only?'Save actions':'Save thresholds and actions';
   const result = await Swal.fire({
     titleText: 'Disease details',
     customClass: { popup: 'hi-dialog admin-personnel-dialog' },
     html: `<dl class="admin-personnel-facts">
       <div><dt>Disease name</dt><dd>${escapeText(entry.name)}</dd></div>
       <div><dt>Availability</dt><dd>${archived ? 'Archived' : 'Available for new cases'}</dd></div>
-    </dl>${archived?'':catalogEditor(entry)}`,
-    didOpen:()=>{if(!archived)bindCatalogEditor(Swal.getPopup(),entry);},
+    </dl>${archived?'':toggle+catalogEditor(entry)}`,
+    didOpen:()=>{
+      if(archived)return;
+      const host=Swal.getPopup();
+      bindCatalogEditor(host,entry);
+      if(!only)return;
+      const editor=host.querySelector('.catalog-editor');
+      const fields=editor.querySelector('.volume-actions');
+      const note=document.createElement('small');
+      note.textContent='Applies from this month. Current cutoffs and source stay unchanged.';
+      fields.before(note);
+      const check=host.querySelector('[data-edit-cuts]');
+      const drafts=new Map();
+      function showMode(){
+        only=!check.checked;
+        for(const el of editor.children)el.style.display=(el===fields||(el===note)===only)?'':'none';
+        Swal.getConfirmButton().textContent=label();
+        for(const field of fields.querySelectorAll('textarea')){
+          const key=field.dataset.actionLevel;
+          field.value=drafts.get(only)?.[key]??(only?entry.bands:entry.history?.[0])?.actions?.[key]??'';
+        }
+      }
+      check.onchange=()=>{
+        drafts.set(only,Object.fromEntries([...fields.querySelectorAll('textarea')].map(f=>[f.dataset.actionLevel,f.value])));
+        if(entry.bands.id===entry.history?.[0]?.id)drafts.set(!only,drafts.get(only));
+        Swal.resetValidationMessage();
+        showMode();
+      };
+      showMode();
+    },
     showDenyButton:!archived,denyButtonText:'Archive',denyButtonColor:'#b91c1c',
     showLoaderOnConfirm:true,
     preConfirm:async()=>{
       if(archived)return true;
       try{
-        const body=readCatalogEditor(Swal.getPopup());
+        const host=Swal.getPopup();
+        const body=only?{actionsOnly:true,version:entry.bands.id??null,actions:readCatalogActions(host)}:readCatalogEditor(host);
         const response=await fetch((window.HealthIntel?.apiOrigin||location.origin)+'/api/diseases/'+entry.id+'/thresholds',{
           method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
         });
@@ -68,7 +100,7 @@ async function viewDiseaseDetails(entry, archived) {
     showCancelButton: true,
     cancelButtonText: 'Close',
     cancelButtonColor: '#475569',
-    confirmButtonText: archived ? 'Restore' : 'Save thresholds and actions',
+    confirmButtonText: archived ? 'Restore' : label(),
     confirmButtonColor: '#047857',
     focusCancel: true
   });
@@ -78,7 +110,7 @@ async function viewDiseaseDetails(entry, archived) {
     if (archived) restoreDisease(id);
     else {
       await loadDiseases();
-      Swal.fire({icon:'success',title:'Thresholds and actions saved',timer:1500,showConfirmButton:false});
+      Swal.fire({icon:'success',title:only?'Recommended actions saved':'Thresholds and actions saved',timer:1500,showConfirmButton:false});
     }
   }
 }

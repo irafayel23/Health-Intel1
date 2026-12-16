@@ -29,7 +29,7 @@ function validate(input){
     return {...(actions?{actions}:{}),moderate,high,weeklyModerate,weeklyHigh,effective,source:plain(input.source,'source or rationale',240)};
 }
 async function prepare(db,rule){
-    if(rule?.actions)await db.execute('CREATE TABLE IF NOT EXISTS disease_band_actions (version_id INT PRIMARY KEY, low_action VARCHAR(400) NOT NULL, moderate_action VARCHAR(400) NOT NULL, high_action VARCHAR(400) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    if(rule?.actions && !(await db.execute('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', ['disease_band_actions']))[0].length)await db.execute('CREATE TABLE IF NOT EXISTS disease_band_actions (version_id INT PRIMARY KEY, low_action VARCHAR(400) NOT NULL, moderate_action VARCHAR(400) NOT NULL, high_action VARCHAR(400) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     const [tables] = await db.execute(
         'SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
         ['disease_band_versions']
@@ -48,7 +48,7 @@ async function save(c,id,b,user,role="Admin"){
     if(b.actions)await c.execute('INSERT INTO disease_band_actions(version_id,low_action,moderate_action,high_action) VALUES(?,?,?,?)',
         [version.insertId,b.actions.Low,b.actions.Moderate,b.actions.High]);
     await c.execute("INSERT INTO system_audit_logs(user_id,role,action,details) VALUES(?,?,'Registry Updated',?)",
-        [user,role,JSON.stringify({summary:'Saved monthly disease thresholds for '+b.effective,target_type:'Registry entry',target_id:String(id),outcome:'Succeeded',after:b})]);
+        [user,role,JSON.stringify({summary:(b.actionsOnly?'Updated recommended actions for ':'Saved monthly disease thresholds for ')+b.effective,target_type:'Registry entry',target_id:String(id),outcome:'Succeeded',after:b})]);
 }
 async function catalog(db,period=currentMonth(),history=false){
     const [rows]=await db.execute('SELECT id,name,is_archived,status FROM disease_registry ORDER BY name');

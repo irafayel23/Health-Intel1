@@ -30,14 +30,16 @@ function readCatalogEditor(host,preview=false){
     pair(data.moderate,data.high,'Monthly');
     if(data.weeklyModerate!==null||data.weeklyHigh!==null)pair(data.weeklyModerate,data.weeklyHigh,'Weekly');
     if(!preview&&(!data.effective||!data.source))throw Error('Enter an effective month and source or rationale.');
-    if(!preview){
+    if(!preview)data.actions=readCatalogActions(host);
+    return data;
+}
+function readCatalogActions(host){
         const fields=Array.from(host.querySelectorAll('[data-action-level]'));
         if(fields.some(el=>el.value.trim())){
             if(fields.some(el=>!el.value.trim()))throw Error('Complete all three recommended actions or leave all three blank.');
-            data.actions=Object.fromEntries(fields.map(el=>[el.dataset.actionLevel,el.value.trim().replace(/\s+/g,' ')]));
+            return Object.fromEntries(fields.map(el=>[el.dataset.actionLevel,el.value.trim().replace(/\s+/g,' ')]));
         }
-    }
-    return data;
+    return null;
 }
 function bindCatalogEditor(host,entry={}){
     for(const field of host.querySelectorAll('[data-action-level]'))field.value=(entry.history?.[0]||entry.bands)?.actions?.[field.dataset.actionLevel]||'';

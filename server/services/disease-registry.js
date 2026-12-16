@@ -9,15 +9,24 @@ function createDiseaseRegistryHandlers(db) {
         restoreDisease: archiveHandler(db, 'disease_registry', false),
         async thresholds(req,res){
             try {
-                const rule=bands.validate(req.body);
+                const only=req.body.actionsOnly===true;
+                let rule=only?{actions:req.body.actions}:bands.validate(req.body);
                 await bands.prepare(db,rule);
                 await transaction(db,async c=>{
                     const [rows]=await c.execute("SELECT id FROM disease_registry WHERE id=? AND is_archived=0 AND status='Active' FOR UPDATE",[req.params.id]);
                     if(!rows.length)throw invalid('Choose an active disease.',404);
+                    if(only){
+                        const effective=require('./monthly-data').currentMonth();
+                        const current=(await bands.catalog(c,effective)).find(d=>d.id===rows[0].id)?.bands;
+                        if(!current)throw invalid('Set monthly thresholds before adding actions.');
+                        if((current.id??null)!==req.body.version)throw invalid('Disease settings changed. Reopen the disease and try again.',409);
+                        if(!Object.hasOwn(req.body,'actions'))throw invalid('Provide recommended actions.');
+                        rule={...bands.validate({...current,effective,actions:req.body.actions}),actionsOnly:true};
+                    }
                     await bands.save(c,rows[0].id,rule,req.user.system_id);
                 },'disease-registry');
                 res.json({success:true});
-            }catch(error){respond(res,error,'Thresholds could not be saved.');}
+            }catch(error){respond(res,error,req.body?.actionsOnly?'Recommended actions could not be saved. Your thresholds are unchanged.':'Thresholds could not be saved.');}
         },
         async disease(req, res) {
             try {

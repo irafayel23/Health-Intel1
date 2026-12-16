@@ -135,6 +135,16 @@ test('mandatory cutoffs for both disease creation routes',async()=>{
  const plans=await require('../services/catalog-bands').forPeriods(db,[rule.effective]);
  assert.deepEqual(plans[rule.effective]['Test admin'].actions,actions);
  assert.deepEqual(plans[rule.effective]['Test mho'].actions,actions);
+ const catalog=()=>require('../services/catalog-bands').catalog(db).then(list=>list.find(d=>d.name==='Test admin'));
+ const original=await catalog();
+ const update=actions=>request('/diseases/'+original.id+'/thresholds','admin',{actionsOnly:true,version:original.bands.id,actions},'PUT');
+ assert.equal((await update({Low:'partial'})).status,400);
+ const edited={...actions,High:'Updated plan'};
+ const saved=await update(edited);
+ assert.equal(saved.status,200,JSON.stringify(saved.result));
+ const after=(await catalog()).bands;
+ assert.deepEqual(after,{...original.bands,id:after.id,actions:edited});
+ assert.equal((await update(actions)).status,409);
 });
 
 test('staff notices respect role boundaries',async()=>{

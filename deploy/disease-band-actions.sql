@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS disease_band_actions (version_id INT PRIMARY KEY, low_action VARCHAR(400) NOT NULL, moderate_action VARCHAR(400) NOT NULL, high_action VARCHAR(400) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
