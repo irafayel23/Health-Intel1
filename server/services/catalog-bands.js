@@ -79,13 +79,14 @@ function level(count,b){
     return count>=b.high?'High':count>=b.moderate?'Moderate':'Low';
 }
 
-async function forPeriods(db, periods) {
+async function forPeriods(db, periods, modeled) {
     const entries=await catalog(db,undefined,true);
     // A saved study can contain a disease absent from the live registry.
     for(const name of defaults.keys()){
         if(!entries.some(entry=>entry.name===name))entries.push({name,history:[baseline(name)]});
     }
-    return Object.fromEntries(periods.map(period=>[period,Object.fromEntries(entries.map(entry=>{
+    return Object.fromEntries(periods.map(period=>[period,Object.fromEntries(entries.filter(entry=>!modeled || modeled.has(entry.name) ||
+        (!entry.is_archived && entry.status==='Active')).map(entry=>{
         const version=entry.history.find(rule=>rule.effective<=period);
         if(!version)return [entry.name,null];
         const {moderate,high,weeklyModerate,weeklyHigh,source,effective}=version;

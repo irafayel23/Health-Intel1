@@ -32,13 +32,26 @@ function registerMonthlyPredictionRoutes(app,db,service){
   const data=await overview(s,r,undefined,admin);
   if(!data?.targets)return data;
   try{
-   const planningBands=await require('../services/catalog-bands').forPeriods(db,data.targets.map(t=>t.target));
+   const planningBands=await require('../services/catalog-bands').forPeriods(db,data.targets.map(t=>t.target),new Set(data.rows.map(row=>row.disease)));
    return {...data,planningBands};
   }catch(error){
    console.warn('Monthly cutoffs unavailable',error.code||'unknown');
    return {...data,planningBands:null};
   }
  }
+ // Only aggregate readiness is shared. Never return individual reports or drafts.
+ let pendingStatus;
+ function catalogStatus(service){
+  if(pendingStatus)return pendingStatus;
+  const current=D.currentMonth();
+  const back=n=>{const d=new Date(current+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-n);return d.toISOString().slice(0,7);};
+  const start=back(45),cutoff=back(1);
+  pendingStatus=service.eligibility({start,cutoff,history_enabled:'1'})
+   .then(({extra})=>({start,cutoff,extra})).finally(()=>{pendingStatus=null;});
+  return pendingStatus;
+ }
+ app.get(mho+'/catalog-status',handle('mho',catalogStatus));
+ app.get(admin+'/catalog-status',handle('admin',catalogStatus));
  app.get(mho+'/overview',handle('mho',(s,r)=>planning(s,r)));
  app.get(admin+'/overview',handle('admin',(s,r)=>planning(s,r,true)));
  app.get(admin+'/versions',handle('admin',(s,r)=>r.query?.history==='issued'?s.issuedVersions():s.publicationVersions()));

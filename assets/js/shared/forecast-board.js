@@ -755,6 +755,58 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         const diseases = [...new Set(rows.map(row => row.disease))];
         const all = '7 barangays';
         const allDiseases = 'All forecast diseases';
+        const extras = [...new Set(Object.values(data.planningBands || {}).flatMap(Object.keys))]
+            .filter(name=>!diseases.includes(name) && name!==allDiseases);
+        let catalogSelection = '';
+        let statusRequest;
+        function catalogPanel(name){
+            const article=element('article',undefined,'catalog-progress');
+            const target=periods[month].target;
+            const rule=data.planningBands?.[target]?.[name];
+            article.append(element('h2',name),element('strong','No prediction in this version'),
+                element('p',view===performanceTab?'No saved test results are available for this disease.':
+                    view===geography?'No barangay estimates are available for this disease.':
+                    'This disease is excluded from forecast totals until a version includes it.'));
+            const box=element('section',undefined,'catalog-check');
+            article.append(box);
+            function check(){
+                box.replaceChildren(element('strong','Checking confirmed monthly reports…'));
+                statusRequest ||= request('/catalog-status').catch(error=>{statusRequest=null;throw error;});
+                statusRequest.then(result=>{
+                    const entry=result.extra.find(row=>row.name===name);
+                    if(!entry)throw Error();
+                    const meter=element('progress');
+                    meter.max=45;meter.value=entry.covered;
+                    meter.setAttribute('aria-label','Complete months across all seven barangays');
+                    box.replaceChildren(element('strong',entry.covered+' of 45 months complete · All seven barangays'),meter,
+                        element('small',monthLabel(result.start)+' – '+monthLabel(result.cutoff)+' · '+entry.observed+' months with recorded cases'),
+                        element('p',entry.eligible?'Eligible for this period. Check Training Results for a run including this disease.':
+                            entry.covered<45?'Insufficient confirmed history. Review incomplete reports or enter verified historical counts.':
+                            'At least one month with recorded cases is required for training.'));
+                    box.append(element('small','Admin can check a different reporting period in Prediction Management. A published version is required for live predictions.'));
+                }).catch(()=>{
+                    const retry=element('button','Retry check','prediction-action');
+                    retry.type='button';retry.onclick=check;
+                    box.replaceChildren(element('p','History status unavailable. Check eligibility in Prediction Management.'),retry);
+                });
+            }
+            check();
+            if(view==='Recommended Actions'){
+                article.append(element('h3','Action plans · '+monthLabel(target)),element('p','Reference only. No volume level has been assigned.'));
+                if(!rule)article.append(element('p','No monthly thresholds are effective for this month.'));
+                else{
+                    const grid=element('div',undefined,'catalog-levels');
+                    for(const [level,range] of [['Low','0–'+(rule.moderate-1)],['Moderate',rule.moderate+'–'+(rule.high-1)],['High',rule.high+'+']]){
+                        const block=element('section');
+                        block.append(element('strong',level+' · '+range+' cases'),element('p',rule.actions?.[level] ||
+                            window.HealthIntelActionGuidance?.tasksForBand(name,level)?.join(' ') || 'No action saved for this level.'));
+                        grid.append(block);
+                    }
+                    article.append(grid,element('small','Effective '+monthLabel(rule.effective)+' · '+rule.source));
+                }
+            }
+            return article;
+        }
         const geography = data.barangay ? 'My Barangay' : 'Barangay Analysis';
         const selection = usesMhoLayout ? readPredictionSelection() : {};
         const performanceTab = usesMhoLayout ? 'Performance & Baselines' : 'Performance';
@@ -794,10 +846,11 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         function select(label,vals,v,field){return '<label class="prediction-field"><span>'+label+'</span><select id="prediction-field-'+field+'" aria-label="'+label+'" data-field="'+field+'">'+vals.map(([k,t])=>'<option value="'+esc(k)+'" '+(String(k)===String(v)?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>'}
         const options=a=>a.map(v=>[v,v]);
         const months=()=>select('Prediction month',periods.map((t,i)=>[i,monthLabel(t.target)+(t.previous?' · Previous prediction':'')]),month,'month');
+        const diseaseOptions=()=>[...options([allDiseases,...diseases]),...extras.map(name=>[name,name+' · No prediction'])];
         const ds=()=>view === 'Recommended Actions' && usesMhoLayout
-            ? select('Disease', options([allDiseases, ...diseases]), actionDisease, 'actionDisease')
-            : usesMhoLayout && (view === 'Overview' || view === performanceTab)
-            ? select('Disease', options([allDiseases, ...diseases]), overviewDisease(), 'disease')
+            ? select('Disease', diseaseOptions(), catalogSelection || actionDisease, 'actionDisease')
+            : usesMhoLayout
+            ? select('Disease', diseaseOptions(), catalogSelection || overviewDisease(), 'disease')
             : select('Disease', options(diseases), disease, 'disease');
         const ps=()=>select('Geographic scope',options(data.barangay?places:[all,...places]),place,'place');
         const ls=()=>select('Barangay',options(places),analysisPlace(),'local');
@@ -814,6 +867,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
         }
         const cell=(d,p,i,label)=>'<button aria-haspopup="dialog" aria-label="'+esc(d+' · '+p+' · '+monthLabel(periods[i].target)+' · '+label)+'" data-d="'+esc(d)+'" data-p="'+esc(p)+'" data-i="'+i+'">'+label+'</button>';
         function drawPlots() {
+            if(catalogSelection)return;
             const plot = $('plot');
             if (plot && modelsOpen) {
                 const selected = overviewDisease();
@@ -1625,7 +1679,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 return usesMhoLayout && value != null ? Math.round(value) : value;
             };
             const max = usesMhoLayout ? 0 : Math.max(0, ...rows.map(row => counts(row.disease, row.barangay)));
-            const matrix = diseases.map(name => [esc(name), ...places.map(barangay => {
+            const shown=usesMhoLayout && !overviewAll ? [disease] : diseases;
+            const matrix = shown.map(name => [esc(name), ...places.map(barangay => {
                 const value = counts(name, barangay);
                 if (value == null) return 'Unavailable';
                 const detailButton = cell(name, barangay, month, fmt(value));
@@ -1634,7 +1689,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                     (10 + 40 * value / Math.max(1, max)) + '%,var(--panel))">' + detailButton + '</span>';
             })]);
             const table = htmlTable(['Disease', ...places.map(esc)], matrix,
-                {region:'Predicted cases by barangay', currentRow:usesMhoLayout ? diseases.indexOf(disease) : -1});
+                {region:'Predicted cases by barangay', currentRow:usesMhoLayout ? shown.indexOf(disease) : -1});
             if (!usesMhoLayout) {
                 const count = barangay => counts(disease, barangay);
                 const sorted = places.slice().sort((a,b)=>(count(b)??-Infinity)-(count(a)??-Infinity)||a.localeCompare(b));
@@ -1648,7 +1703,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             }
             return '<article class="prediction-barangay-panel chart-first-geography">' +
                 sectionHeading('Predicted cases by barangay') +
-                '<p class="barangay-table-guide">All forecast diseases · ' + monthLabel(periods[month].target, 'long') +
+                '<p class="barangay-table-guide">' + esc(overviewDisease()) + ' · ' + monthLabel(periods[month].target, 'long') +
                 ' · Select a count for details. <span class="barangay-table-scroll-hint">Swipe to see all barangays.</span></p>' + table + '</article>';
         }
 
@@ -1939,10 +1994,15 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             if (usesMhoLayout) {
                 const scope = view === 'Overview' || view === performanceTab ? ps() : view === geography ? '' : ls();
                 const outlook = view === 'Overview' ? '<button type="button" class="prediction-action prediction-outlook-button" data-info="municipal-outlook" aria-haspopup="dialog"><span aria-hidden="true">i</span> Municipal outlook</button>' : '';
-                const diseaseFilter = view === geography ? '' : ds();
+                const diseaseFilter = ds();
                 $('filters').innerHTML = scope + diseaseFilter + months() + outlook;
             }
             $('nav').innerHTML=tabNames.map(t=>'<button data-tab="'+t+'" aria-current="'+(view===t)+'">'+t+'</button>').join('');
+            if(catalogSelection){
+                $('root').replaceChildren(catalogPanel(catalogSelection));
+                for(const control of workspace.querySelectorAll('select[data-field]'))window.HealthIntelEncoding?.enhanceSelect(control);
+                return;
+            }
             const content = view === 'Overview' ? (usesMhoLayout ? mhoOverview() : overview()) : view === geography ? barangayAnalysis() : view === performanceTab && usesMhoLayout
                 ? performanceComparison() : view === 'Recommended Actions' && usesMhoLayout ? recommendedActions() : scopedAnalysis();
             $('root').innerHTML = content;
@@ -2122,6 +2182,15 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             const { field } = event.target.dataset;
             const value = event.target.value;
             if (!field) return;
+            if(field==='actionDisease'||field==='disease'){
+                catalogSelection=extras.includes(value)?value:'';
+                if(catalogSelection){renderView();return;}
+                if(usesMhoLayout){
+                    overviewAll=value===allDiseases;
+                    actionDisease=value;
+                    if(!overviewAll)disease=value;
+                }
+            }
             switch (field) {
                 case 'month': month = Number(value); evaluationHorizon = null; break;
                 case 'actionDisease': actionDisease = value; break;

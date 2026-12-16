@@ -66,3 +66,14 @@ test('Preparing an existing threshold table only needs read privileges', async (
     await prepare(db);
     assert.deepEqual(calls, [['disease_band_versions']]);
 });
+
+test('catalog planning keeps modeled history and adds active diseases without predictions',async()=>{
+    const db={execute:async sql=>[sql.includes('FROM disease_registry')?[
+        {id:1,name:'Extra',status:'Active',is_archived:0},
+        {id:2,name:'Archived',status:'Archived',is_archived:1},
+        {id:3,name:'Historical',status:'Archived',is_archived:1}
+    ]:[]]};
+    const result=await forPeriods(db,['2027-01'],new Set(['Cough','Historical']));
+    assert.deepEqual(Object.keys(result['2027-01']).sort(),['Cough','Extra','Historical']);
+    assert.equal(result['2027-01'].Extra,null);
+});
