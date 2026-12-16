@@ -1656,7 +1656,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
             return '<article class="prediction-preparedness"><header class="prediction-preparedness-heading"><h2>Recommended surveillance actions</h2>' +
                 '<span>For MHO review</span></header><p class="prediction-section-context">' +
                 esc(analysisPlace()) + ' · ' + monthLabel(periods[month].target, 'long') +
-                ' · Review confirmed reports before adjusting services.</p><p class="planning-key">Monthly bands use rounded SARIMA estimates per barangay. They describe workload, not patient severity or outbreak status. Preparation lists are local proposals for MHO review.</p><div id="actionCards" class="prediction-preparedness-grid prep-list"></div></article>';
+                ' · Review confirmed reports before adjusting services.</p><p class="planning-key">Monthly bands use rounded SARIMA estimates per barangay. They describe workload, not patient severity or outbreak status. Local actions come from the disease catalog. Default checklists are proposals for MHO review.</p><div id="actionCards" class="prediction-preparedness-grid prep-list"></div></article>';
         }
 
         function renderActionCards(cards = $('actionCards'), selectedDisease = actionDisease, barangay = analysisPlace(), periodIndex = month) {
@@ -1697,7 +1697,12 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                 card.append(header, forecast);
                 if(plan){
                     const labels = ['Supplies and space', 'Monitoring', 'Coordination'];
-                    if (plan.tasks) {
+                    const custom=classified && rule.actions?.[plan.band];
+                    if(custom){
+                        const box=element('div',undefined,'planning-check');
+                        box.append(element('strong','Local action · '+plan.band+' volume'),element('p',custom));
+                        card.append(box);
+                    } else if (plan.tasks) {
                         const tasks = element('ol', undefined, 'prep-tasks');
                         const icons = [
                             'M3 7h18v14H3z M8 7V3h8v4 M9 14h6 M12 11v6',
@@ -1723,7 +1728,7 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                         const detail = element('div', undefined, 'planning-basis');
                         const bands = element('div', undefined, 'action-ranges');
                         const ranges = [['Low','0–'+(rule.moderate-1)], ['Moderate',rule.moderate+'–'+(rule.high-1)], ['High',rule.high+'+']];
-                        if(plan.tasks){
+                        if(custom || plan.tasks){
                             const comparison=element('div',undefined,'plan-comparison');
                             comparison.append(element('p','Current estimate · '+number(count)+' '+cases(count)+' ('+plan.band+'). The other plans are for reference only.'));
                             const alternatives=element('div',undefined,'plan-options');
@@ -1733,7 +1738,8 @@ document.querySelectorAll('[data-forecast-board]').forEach(function mountForecas
                                 option.dataset.band=level;
                                 option.append(element('h4',level+' · '+range+' cases per month'));
                                 const list=element('dl');
-                                window.HealthIntelActionGuidance.tasksForBand(row.disease,level).forEach((task,index)=>{
+                                if(custom)list.append(element('dt','Local action'),element('dd',rule.actions[level]));
+                                else window.HealthIntelActionGuidance.tasksForBand(row.disease,level).forEach((task,index)=>{
                                     list.append(element('dt',labels[index]),element('dd',task));
                                 });
                                 option.append(list);

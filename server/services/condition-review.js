@@ -3,6 +3,8 @@ const { transaction } = require('./database-transaction');
 const { caseAuditDetails } = require('./case-audit');
 const { PENDING_DISEASE, reviewVersion } = require('./disease-review');
 
+const bands = require('./catalog-bands');
+
 function createConditionReview(db) {
     return {
         async clarify(id, user, reported, source) {
@@ -41,6 +43,8 @@ function createConditionReview(db) {
         },
 
         async resolve(id, input, note, user) {
+            const rule = input.action === 'new' ? bands.validate(input.bands) : null;
+            if (rule) await bands.prepare(db,rule);
             const result = await transaction(
                 db,
                 async (connection) => {
@@ -98,6 +102,7 @@ function createConditionReview(db) {
                                 : "INSERT INTO disease_registry(name,category,classification,status,is_archived) VALUES(?,'morbidity','Standard','Active',0)",
                             [name]
                         );
+                        await bands.save(connection, created.insertId, rule, user.system_id, 'MHO');
                         registry = { id: created.insertId, name };
                         await connection.execute(
                             "INSERT INTO system_audit_logs(user_id,role,action,details) VALUES(?,'MHO','Registry Updated',?)",

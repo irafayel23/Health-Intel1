@@ -26,7 +26,8 @@
     <link rel="stylesheet" href="assets/css/shared/portal-responsive.css?v=20261120-loading">
   <link rel="stylesheet" href="assets/css/shared/account-settings.css?v=20261129-password-visibility">
     <link rel="stylesheet" href="assets/css/shared/mobile-portal-layout.css?v=20261119-scroll">
-  </head>
+  <link rel="stylesheet" href="assets/css/shared/staff-updates.css?v=20261216">
+</head>
   <body class="[&_.swal2-popup]:!rounded-2xl [&_.swal2-confirm]:!rounded-lg [&_.swal2-cancel]:!rounded-lg [&_.swal2-input::placeholder]:!text-slate-600 dark:[&_.swal2-input::placeholder]:!text-neutral-300 [&_.swal2-popup]:!bg-white [&_.swal2-popup]:!text-slate-900 dark:[&_.swal2-popup]:!bg-neutral-900 dark:[&_.swal2-popup]:!text-neutral-100 [&_.swal2-title]:!text-slate-900 dark:[&_.swal2-title]:!text-white [&_.swal2-html-container]:!text-slate-600 dark:[&_.swal2-html-container]:!text-neutral-300 [&_.swal2-confirm]:!bg-slate-900 [&_.swal2-confirm]:!text-white dark:[&_.swal2-confirm]:!bg-white dark:[&_.swal2-confirm]:!text-neutral-950 [&_.swal2-cancel]:!bg-slate-100 [&_.swal2-cancel]:!text-slate-700 dark:[&_.swal2-cancel]:!bg-neutral-800 dark:[&_.swal2-cancel]:!text-neutral-100 [&_.swal2-input]:!text-slate-900 dark:[&_.swal2-input]:!text-neutral-100 [&_.swal2-input]:!border-slate-400 dark:[&_.swal2-input]:!border-neutral-500 hi-superadmin-dialogs hi-portal hi-role-readable flex h-screen w-full bg-slate-100 dark:bg-neutral-950 text-slate-900 dark:text-neutral-100">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
     
@@ -74,6 +75,8 @@
             <h1 id="superadmin-view-title" class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Superadmin Portal</h1>
         </div>
         <div class="superadmin-header-controls ml-auto flex min-w-0 items-center gap-3">
+          <button type="button" id="staff-bell" data-role="superadmin" aria-label="Notifications" aria-expanded="false" popovertarget="staff-inbox"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 7-3 9h18c0-2-3-3-3-9M10 21a3 3 0 0 0 4 0"/></svg><span hidden></span></button>
+          <section popover="auto" id="staff-inbox" aria-label="Notifications"><div><strong>Notifications</strong><button type="button" disabled>Mark all read</button></div><small role="status">Checking for updates…</small><ul></ul></section>
           <button type="button" id="theme-toggle-btn" data-theme-toggle aria-label="Switch to dark mode" onclick="toggleSuperTheme()" class="superadmin-header-theme"><i data-lucide="moon" class="w-4 h-4" aria-hidden="true"></i></button>
           <span id="overview-account-id" class="max-w-xs truncate text-sm font-semibold text-slate-700 dark:text-slate-300">Superadmin</span>
           <button type="button" id="account-profile" onclick="HealthIntelAccount.open()" aria-label="Open profile and password settings" title="Profile and security" class="superadmin-header-profile"><i data-lucide="user" class="h-5 w-5" aria-hidden="true"></i></button>
@@ -332,5 +335,6 @@
     <script src="assets/js/superadmin/superadmin-startup.js?v=20261124-fast-staff"></script>
     <script src="assets/js/shared/portal-navigation.js?v=20261120-loading"></script>
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
-  </body>
+  <script src="assets/js/shared/staff-updates.js?v=20261216"></script>
+</body>
 </html>

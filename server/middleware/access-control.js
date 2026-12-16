@@ -22,6 +22,7 @@ const rules = [
     ['GET', /^\/mho\/sarima-demo(?:\/options)?$/, ['mho']],
     ['GET', /^\/admin\/analytics\/(datasets|heatmap(?:\/options)?|historical\.csv|template\.csv|predictions(?:\/(?:demo|published|runs\/[a-f0-9-]{36}))?)$/, ['admin']],
     ['POST', /^\/admin\/analytics\/(datasets\/(?:preview|save)|predictions\/runs)$/, ['admin']],
+    ['GET', /^\/staff-notices$/, ['admin','superadmin']],
     ['GET', /^\/session$/, ['bhw', 'mho', 'admin', 'superadmin']],
     ['POST', /^\/session\/activity$/, ['bhw', 'mho', 'admin', 'superadmin']],
     ['POST', /^\/logout$/, ['bhw', 'mho', 'admin', 'superadmin']],

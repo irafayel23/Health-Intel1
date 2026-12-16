@@ -10,6 +10,40 @@ const { auditMetadata } = require('../services/system-audit');
 
 function registerIdentityRoutes(app, db, dbConfig, {notify=sendEmail,mailReady=emailConfigured,changeStatus=accountStatus}={}) {
     const directory = createAccountDirectory(db);
+    app.get('/api/staff-notices',async(req,res)=>{
+        res.set('Cache-Control','no-store');
+        const {role,system_id}=req.user;
+        if(!['admin','superadmin'].includes(role))return res.sendStatus(403);
+        const items=[];
+        let partial=false;
+        async function check(sql,render){
+            try{const [rows]=await db.execute(sql);render(rows);}
+            catch{partial=true;}
+        }
+        if(role==='superadmin'){
+            await check("SELECT role,COUNT(*) n,MAX(created_at) stamp FROM users WHERE status='pending' AND role IN ('bhw','mho','admin') GROUP BY role",rows=>{
+                for(const row of rows)items.push(['users',row.role.toUpperCase()+' account requests',row.n+' pending review',row.stamp,row.role]);
+            });
+            await check("SELECT COUNT(*) n,MAX(created_at) stamp FROM staff_activations",([row])=>{
+                if(Number(row.n))items.push(['users','Staff activation',row.n+' awaiting activation',row.stamp,'activation']);
+            });
+            await check("SELECT action,COUNT(*) n,MAX(timestamp) stamp FROM system_audit_logs WHERE timestamp>=NOW()-INTERVAL 24 HOUR AND action IN ('Login Rate Limited','Concurrent Sign-in Detected','Session Replaced','User Suspended','Backup Failed') GROUP BY action",rows=>{
+                for(const row of rows)items.push(['audit',row.action,row.n+' in the last 24 hours',row.stamp]);
+            });
+        }else{
+            await check("SELECT id,status,start_month FROM prediction_runs WHERE status IN ('ready','failed') AND created_at>=NOW()-INTERVAL 7 DAY ORDER BY created_at DESC LIMIT 5",rows=>{
+                for(const row of rows)items.push(['admin-analytics',row.status==='ready'?'Prediction ready for review':'Prediction training failed','Start month · '+row.start_month,row.id]);
+            });
+            try{
+                const entries=await require('../services/catalog-bands').catalog(db,undefined,true);
+                for(const row of entries.filter(x=>!x.is_archived && x.status==='Active' && !x.study)){
+                    const latest=row.history[0];
+                    if(!latest || !latest.actions)items.push(['diseases',row.name,latest?'Review recommended actions':'Set monthly thresholds',latest?.id||row.id]);
+                }
+            }catch{partial=true;}
+        }
+        res.json({success:true,account:system_id,items,partial});
+    });
     app.get('/api/admin/registration-evidence/:id',async(req,res)=>{
         res.set('Cache-Control','no-store');
         try{const [rows]=await db.execute('SELECT role,created_at FROM users WHERE system_id=?',[req.params.id]);if(!rows.length)return res.status(404).json({success:false,error:'Account not found.'});if(!['admin','superadmin'].includes(req.user.role)||(rows[0].role==='admin'&&req.user.role!=='superadmin'))return res.status(403).json({success:false,error:'Not authorized.'});const e=store.read(req.params.id);const [metadata]=await registrationHistory(db,[{system_id:req.params.id,created_at:rows[0].created_at}]);res.json({success:true,data:e?{employee_photo:e.employee_photo,selfie_photo:e.selfie_photo,submitted_at:e.submitted_at,submission:e.submission,submission_count:metadata.submission_count,last_submitted_at:metadata.last_submitted_at,previous_rejection_reason:metadata.previous_rejection_reason,registration_history:metadata.registration_history}:null});}catch{res.status(503).json({success:false,error:'Registration evidence unavailable.'});}

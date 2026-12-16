@@ -23,6 +23,7 @@ before(async()=>{
 });
 after(async()=>{if(server)await new Promise(r=>server.close(r));if(appDb)await appDb.end();if(db)await db.end();if(root){try{assert.match(name,/^health_intel_disease_verify_\d+$/);assert.notEqual(name,source.database);await root.query('DROP DATABASE `'+name+'`');}finally{await root.end();}}});
 async function request(route,role='mho',body,method){const response=await fetch(base+'/api'+route,{method:method||(body?'PUT':'GET'),headers:{Authorization:'Bearer '+tokens[role],...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:response.status,result:await response.json()};}
+const bands={moderate:4,high:12,effective:require('../services/monthly-data').currentMonth(),source:'Test fixture'};
 const patient=(last='One')=>require('./helpers/consultation-fixture').withConsultation({first_name:'Disposable',last_name:last,birthdate:'2000-01-01',date_recorded:'2025-09-01',purok:'Fixture Zone',severity:'Mild',condition_not_listed:true,reported_condition:'Unlisted fixture condition',condition_source:'Synthetic clinic referral'});
 async function save(data=patient(),role='bhw'){const response=await request(role==='mho'?'/mho/walk-in-cases':'/patients',role,{...data,...(role==='mho'?{barangay_id:own}:{})},'POST');assert.equal(response.status,201,JSON.stringify(response.result));return response.result.id;}
 async function queue(id){return (await request('/mho/disease-reviews')).result.data.find(row=>row.id===id);}
@@ -54,9 +55,9 @@ test('MHO classification retains identity/source/status/severity, updates the sa
     for(const role of ['bhw','admin','superadmin']){assert.equal((await request('/mho/disease-reviews',role)).status,403);assert.equal((await request('/mho/disease-reviews/'+id,role,{action:'new'})).status,403);}
 });
 test('new category approval is atomic, prevents duplicates, becomes selectable, and cannot silently resolve another pending case',async()=>{
-    const id=await save(patient('New'));const name='Review Newly Approved';assert.equal((await review(id,{action:'new',name})).status,200);const options=(await request('/bhw/encoding-options','bhw')).result.data;assert.ok(options.some(d=>d.name===name));
-    const next=await save(patient('Still Pending'));assert.equal((await review(next,{action:'new',name:name.toLowerCase()})).status,409);assert.equal((await queue(next)).disease_review_status,'Pending');
-    assert.equal((await review(next,{action:'new',name:PENDING_DISEASE})).status,400);
+    const id=await save(patient('New'),'mho');const name='Review Newly Approved';assert.equal((await review(id,{action:'new',name})).status,400);assert.equal((await review(id,{action:'new',bands,name})).status,200);const options=(await request('/bhw/encoding-options','bhw')).result.data;assert.ok(options.some(d=>d.name===name));
+    const next=await save(patient('Still Pending'),'mho');assert.equal((await review(next,{action:'new',bands,name:name.toLowerCase()})).status,409);assert.equal((await queue(next)).disease_review_status,'Pending');
+    assert.equal((await review(next,{action:'new',bands,name:PENDING_DISEASE})).status,400);
 });
 test('clarification returns to the same BHW case; other barangays and stale reviewers cannot overwrite it',async()=>{
     const id=await save(patient('Clarify')),stale=await queue(id);assert.equal((await review(id,{action:'clarification',note:'Please identify the source of the reported condition'})).status,200);
@@ -69,10 +70,10 @@ test('concurrent reviewers have one winner; duplicate or archived cases cannot b
     const id=await save(patient('Concurrent')),row=await queue(id),body={version:row.version,action:'existing',disease_id:diseaseId,note:'Checked original fixture information'};
     const results=await Promise.all([request('/mho/disease-reviews/'+id,'mho',body),request('/mho/disease-reviews/'+id,'mho',body)]);assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
     const duplicate=await save({...patient('Concurrent'),reported_condition:'Possible duplicate condition'});assert.equal((await review(duplicate,{action:'existing',disease_id:diseaseId})).status,409);
-    const archived=await save(patient('Archived'));await request('/patients/'+archived+'/archive','bhw',{},'PUT');assert.equal((await review(archived,{action:'new',name:'Must not survive archive refusal'})).status,409);const [[count]]=await db.query("SELECT COUNT(*) n FROM disease_registry WHERE name='Must not survive archive refusal'");assert.equal(count.n,0);
+    const archived=await save(patient('Archived'));await request('/patients/'+archived+'/archive','bhw',{},'PUT');assert.equal((await review(archived,{action:'new',bands,name:'Must not survive archive refusal'})).status,409);const [[count]]=await db.query("SELECT COUNT(*) n FROM disease_registry WHERE name='Must not survive archive refusal'");assert.equal(count.n,0);
     const collision=await save(patient('Collision'));
     await db.query("INSERT INTO health_cases(patient_name,first_name,last_name,birthdate,resident_id,barangay_id,purok,disease,date_recorded,severity,status,encoded_by) SELECT patient_name,first_name,last_name,birthdate,resident_id,barangay_id,purok,'Collision category',date_recorded,severity,status,encoded_by FROM health_cases WHERE id=?",[collision]);
-    assert.equal((await review(collision,{action:'new',name:'Collision category'})).status,409);
+    assert.equal((await review(collision,{action:'new',bands,name:'Collision category'})).status,409);
     const [[rolledBack]]=await db.query("SELECT COUNT(*) n FROM disease_registry WHERE name='Collision category'");assert.equal(rolledBack.n,0);assert.equal((await queue(collision)).disease_review_status,'Pending');
 });
 
@@ -93,9 +94,10 @@ test('disease choices rank recorded cases in the authorized scope, keep the full
     assert.equal((await request('/bhw/encoding-options','bhw')).result.data.find(d=>d.name===names[0]).recorded_count,30,'Consultations must not inflate disease-case rankings');
 });
 
-test('name-only catalog entries reach both consultation forms; archive retains cases and restore re-enables choices',async()=>{
+test('catalog entries with mandatory thresholds reach both consultation forms; archive retains cases and restore re-enables choices',async()=>{
     const name='Catalog Name Only Fixture';
-    const created=await request('/diseases','admin',{name},'POST');
+    assert.equal((await request('/diseases','admin',{name},'POST')).status,400);
+    const created=await request('/diseases','admin',{bands,name},'POST');
     assert.equal(created.status,200,JSON.stringify(created.result));
     const [[entry]]=await db.query('SELECT * FROM disease_registry WHERE name=?',[name]);
     assert.equal(entry.category,'morbidity');assert.equal(entry.classification,'Standard');
@@ -104,16 +106,52 @@ test('name-only catalog entries reach both consultation forms; archive retains c
         (await request('/mho/walk-in-options')).result.data.diseases
     ];
     for(const list of await choices())assert.ok(list.some(row=>row.id===entry.id||row.name===name));
-    const id=await save({...patient('Catalog'),condition_not_listed:false,disease:name});
-    assert.equal((await request('/diseases','admin',{name:' '+name.toLowerCase()+' '},'POST')).status,409);
+    const id=await save({...patient('Catalog'),condition_not_listed:false,disease:name},'mho');
+    assert.equal((await request('/diseases','admin',{bands,name:' '+name.toLowerCase()+' '},'POST')).status,409);
     assert.equal((await request('/diseases/'+entry.id+'/archive','admin',{},'PUT')).status,200);
     for(const list of await choices())assert.ok(!list.some(row=>row.name===name));
     const [[retained]]=await db.query('SELECT disease,severity,is_archived FROM health_cases WHERE id=?',[id]);
     assert.equal(retained.disease,name);assert.equal(retained.severity,'Mild');assert.equal(Number(retained.is_archived),0);
-    assert.equal((await request('/diseases','admin',{name},'POST')).status,409);
+    assert.equal((await request('/diseases','admin',{bands,name},'POST')).status,409);
     assert.equal((await request('/diseases/'+entry.id+'/restore','admin',{},'PUT')).status,200);
     for(const list of await choices())assert.ok(list.some(row=>row.name===name));
     await request('/diseases/'+entry.id+'/archive','admin',{},'PUT');
 });
 async function review(id,body){const current=await queue(id);return request('/mho/disease-reviews/'+id,'mho',{version:current.version,note:'Checked the synthetic source information',...body});}
 
+
+test('mandatory cutoffs for both disease creation routes',async()=>{
+ const actions={Low:'Low plan',Moderate:'Middle plan',High:'High plan'};
+ const rule={actions,moderate:4,high:12,effective:require('../services/monthly-data').currentMonth(),source:'Synthetic test'};
+ const [c]=await db.execute("INSERT INTO health_cases(patient_name,barangay_id,disease,date_recorded,status,severity,encoded_by,disease_review_status,disease_reported,condition_source) VALUES('Synthetic',?,?,'2026-01-01','Active','Mild','REVIEW-MHO','Pending','Fixture','Test')",[own,PENDING_DISEASE]);
+ const version=(await request('/mho/disease-reviews')).result.data.find(r=>r.id===c.insertId).version;
+ for(const role of ['admin','mho']){
+ const send=bands=>role==='admin'?request('/diseases',role,{name:'Test admin',bands},'POST'):request('/mho/disease-reviews/'+c.insertId,role,{name:'Test mho',action:'new',version,note:'Fixture note',bands});
+ for(const bad of [undefined,{...rule,actions:{Low:'Incomplete'}},{...rule,high:3},{...rule,source:''}])assert.equal((await send(bad)).status,400);
+ const ok=await send(rule);assert.equal(ok.status,200,JSON.stringify(ok.result));
+ }
+ const [rules]=await db.query("SELECT moderate,high_start FROM disease_band_versions WHERE source='Synthetic test'");
+ assert.equal(rules.length,2);
+ const plans=await require('../services/catalog-bands').forPeriods(db,[rule.effective]);
+ assert.deepEqual(plans[rule.effective]['Test admin'].actions,actions);
+ assert.deepEqual(plans[rule.effective]['Test mho'].actions,actions);
+});
+
+test('staff notices respect role boundaries',async()=>{
+ await db.query('CREATE TABLE IF NOT EXISTS prediction_runs(id VARCHAR(36),status VARCHAR(30),start_month VARCHAR(7),created_at TIMESTAMP)');
+ await db.query('CREATE TABLE IF NOT EXISTS staff_activations(system_id VARCHAR(30),created_at TIMESTAMP)');
+ await db.query("INSERT INTO users(system_id,first_name,last_name,role,barangay_id,password_hash,status) SELECT 'TEST-PENDING','Synthetic','Test','bhw',barangay_id,password_hash,'pending' FROM users WHERE role='bhw' LIMIT 1");
+ await db.query("INSERT INTO system_audit_logs(user_id,role,action,details) VALUES('REVIEW-MHO','MHO','Session Replaced','Test')");
+
+ for(const role of ['admin','superadmin']){
+    const response=await request('/staff-notices',role);
+    assert.equal(response.status,200);
+    assert.ok(response.result.items.every(([target])=>(role==='admin'?['diseases','admin-analytics']:['audit','users']).includes(target)));
+    assert.equal(response.result.partial,false);
+    if(role==='superadmin'){
+        assert.ok(response.result.items.some(([target])=>target==='users'));
+        assert.ok(response.result.items.some(([target])=>target==='audit'));
+    }
+ }
+ for(const role of ['bhw','mho'])assert.equal((await request('/staff-notices',role)).status,403);
+});

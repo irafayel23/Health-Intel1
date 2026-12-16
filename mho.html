@@ -49,6 +49,7 @@
     <link rel="stylesheet" href="assets/css/shared/forecast-board.css?v=20261215-jan-chart" />
       <link rel="stylesheet" href="assets/css/shared/planning.css?v=20261215-band-compare">
     <link rel="stylesheet" href="assets/css/shared/referral-review.css?v=20261215-ownership">
+<link rel="stylesheet" href="assets/css/shared/staff-updates.css?v=20261216">
 </head>
   <body class="hi-portal hi-role-readable hi-clinical-readable h-screen flex overflow-hidden antialiased selection:bg-emerald-500/30 bg-slate-100 dark:bg-neutral-950">
     <a class="hi-skip-link" href="#portal-main">Skip to main content</a>
@@ -511,7 +512,17 @@
             <button id="disease-review-refresh" class="hi-referral-action hi-referral-icon-action" type="button" aria-label="Refresh classification queue" data-mho-hint="Refresh list"><i data-lucide="refresh-cw" class="h-5 w-5" aria-hidden="true"></i></button>
           </div>
         <section id="view-disease-review">
-          <div class="walkin-card mho-review-queue"><p class="hi-field-help">Catalog review standardizes the recorded condition. It does not establish or confirm a clinical diagnosis. Use established MHO channels for urgent reporting.</p><p id="disease-review-status" role="status" class="hi-review-message"></p><div class="mho-directory-table" role="region" aria-label="Disease review queue" tabindex="0"><table class="walkin-table"><thead class="[&_th]:!text-slate-700 dark:[&_th]:!text-slate-300"><tr><th>Case / patient</th><th>Barangay / date</th><th>Reported condition / source</th><th>Review status</th></tr></thead><tbody id="disease-review-body"></tbody></table></div></div>
+          <div class="walkin-card mho-review-queue"><p class="hi-field-help">Catalog review standardizes the recorded condition. It does not establish or confirm a clinical diagnosis. Use established MHO channels for urgent reporting.</p><p id="disease-review-status" role="status" class="hi-review-message"></p>
+<form id="case-filters" class="case-filters">
+<label>Patient or record ID<input type="search" name="query" placeholder="Name or REC-123"></label>
+<label>Barangay<select name="place"><option value="">All barangays</option></select></label>
+<label>Review status<select name="state"><option value="">All statuses</option><option value="Pending">Needs review</option><option value="Clarification">Clarification requested</option></select></label>
+<label>Recorded from<input type="date" name="start"></label>
+<label>Through<input type="date" name="end"></label>
+<label>Records<select name="archive"><option value="">All records</option><option value="active">Active</option><option value="archived">Archived</option></select></label>
+<button type="reset">Clear filters</button>
+</form>
+<div class="mho-directory-table" role="region" aria-label="Disease review queue" tabindex="0"><table class="walkin-table"><thead class="[&_th]:!text-slate-700 dark:[&_th]:!text-slate-300"><tr><th>Case / patient</th><th>Barangay / date</th><th>Reported condition / source</th><th>Review status</th></tr></thead><tbody id="disease-review-body"></tbody></table></div></div>
         </section>
         </section>
       </div>
@@ -628,7 +639,8 @@
     <script src="assets/js/shared/patient-referrals.js?v=20261215-classification"></script>
     <script src="assets/js/mho/mho-walkins.js?v=20261215-reading-type"></script>
     <div id="mho-cursor-tooltip" aria-hidden="true"></div>
-    <script src="assets/js/mho/mho-disease-review.js?v=20261215-classification"></script>
+    <script src="assets/js/admin/catalog-editor.js?v=20261216-required"></script>
+    <script src="assets/js/mho/mho-disease-review.js?v=20261216-filter"></script>
     <script src="assets/js/shared/patient-case-download.js?v=20261120-placeholder"></script>
     <script src="assets/js/mho/mho-patients.js?v=20261209-visit-type"></script>
     <script src="assets/js/shared/followup-tracking.js?v=20261214-readings"></script>
@@ -647,7 +659,7 @@
     <script src="assets/js/shared/portal-history.js?v=20261108-history"></script>
     <script src="assets/js/shared/dataset-analytics.js?v=20261113-dataset"></script>
     <script src="assets/js/mho/mho-action-guidance.js?v=20261215-band-compare"></script>
-    <script src="assets/js/shared/forecast-board.js?v=20261215-jan-chart"></script>
+    <script src="assets/js/shared/forecast-board.js?v=20261216-plans"></script>
   </body>
 </html>
 

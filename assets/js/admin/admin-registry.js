@@ -49,7 +49,7 @@ async function viewDiseaseDetails(entry, archived) {
       <div><dt>Disease name</dt><dd>${escapeText(entry.name)}</dd></div>
       <div><dt>Availability</dt><dd>${archived ? 'Archived' : 'Available for new cases'}</dd></div>
     </dl>${archived?'':catalogEditor(entry)}`,
-    didOpen:()=>{if(!archived)bindCatalogEditor(Swal.getPopup());},
+    didOpen:()=>{if(!archived)bindCatalogEditor(Swal.getPopup(),entry);},
     showDenyButton:!archived,denyButtonText:'Archive',denyButtonColor:'#b91c1c',
     showLoaderOnConfirm:true,
     preConfirm:async()=>{
@@ -68,7 +68,7 @@ async function viewDiseaseDetails(entry, archived) {
     showCancelButton: true,
     cancelButtonText: 'Close',
     cancelButtonColor: '#475569',
-    confirmButtonText: archived ? 'Restore' : 'Save thresholds',
+    confirmButtonText: archived ? 'Restore' : 'Save thresholds and actions',
     confirmButtonColor: '#047857',
     focusCancel: true
   });
@@ -78,7 +78,7 @@ async function viewDiseaseDetails(entry, archived) {
     if (archived) restoreDisease(id);
     else {
       await loadDiseases();
-      Swal.fire({icon:'success',title:'Thresholds saved',timer:1500,showConfirmButton:false});
+      Swal.fire({icon:'success',title:'Thresholds and actions saved',timer:1500,showConfirmButton:false});
     }
   }
 }
@@ -86,8 +86,7 @@ async function viewDiseaseDetails(entry, archived) {
       function openDiseaseModal() {
         document.querySelector('input[name="history-choice"][value="skip"]').checked=true;
         const host=document.getElementById('catalog-settings');
-        host.innerHTML='<label><input type="checkbox" id="catalog-enable"> Set monthly thresholds</label><div hidden>'+catalogEditor({})+'</div>';
-        host.querySelector('input').onchange=e=>{host.querySelector('div').hidden=!e.target.checked;};
+        host.innerHTML=catalogEditor({});
         bindCatalogEditor(host);
         document.getElementById("new_disease_name").value = "";
         document.getElementById("disease-form-error").hidden = true;
@@ -101,16 +100,14 @@ async function viewDiseaseDetails(entry, archived) {
         if (button.disabled) return;
         errorNotice.hidden = true;
         const payload = { name: input.value.trim() };
-        if(document.getElementById('catalog-enable').checked){
-          try{payload.bands=readCatalogEditor(document.getElementById('catalog-settings'));}
-          catch(error){errorNotice.textContent=error.message;errorNotice.hidden=false;errorNotice.scrollIntoView({block:'nearest'});return;}
-        }
         if (!payload.name || payload.name.length > 255) {
           errorNotice.textContent = 'Enter a disease name using 1–255 characters.';
           errorNotice.hidden = false;
           input.focus();
           return;
         }
+        try{payload.bands=readCatalogEditor(document.getElementById('catalog-settings'));}
+        catch(error){errorNotice.textContent=error.message;errorNotice.hidden=false;errorNotice.scrollIntoView({block:'nearest'});return;}
         const addHistory=document.getElementById('history-now').checked;
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
